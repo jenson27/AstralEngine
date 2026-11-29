@@ -1,9 +1,9 @@
-import { AssetBrowserPanel } from "./panels/asset-browser/asset-browser-panel.js";
-import { ConsolePanel } from "./panels/diagnostics/console-panel.js";
-import { MemoryTrackerPanel } from "./panels/diagnostics/memory-tracker/panel.js";
-import { ProfilerPanel } from "./panels/diagnostics/profiler/panel.js";
-import { InspectorPanel } from "./panels/inspector/panel.js";
-import { SceneHierarchyPanel } from "./panels/scene-hierarchy-panel.js";
+import { AssetBrowserPanel } from "./asset-browser/asset-browser-panel.js";
+import { ConsolePanel } from "./diagnostics/console-panel.js";
+import { MemoryTrackerPanel } from "./diagnostics/memory-tracker/panel.js";
+import { ProfilerPanel } from "./diagnostics/profiler/panel.js";
+import { InspectorPanel } from "./inspector/panel.js";
+import { SceneHierarchyPanel } from "./scene-hierarchy-panel.js";
 
 export function RegisterEditorPanels(editorShell) {
     if (!editorShell || typeof editorShell.RegisterPanel !== "function") {
@@ -18,8 +18,9 @@ export function RegisterEditorPanels(editorShell) {
         create: (contentElement, context) =>
             new AssetBrowserPanel(contentElement, {
                 logger: context.logger,
-                getAssetCatalog: context.getAssetCatalog,
+                getAssetMetadata: context.getAssetMetadata,
                 onOpenScene: context.openScene,
+                onOpenSpriteAnimation: context.openSpriteAnimation,
             }),
     });
     editorShell.RegisterPanel("console", {
@@ -35,7 +36,7 @@ export function RegisterEditorPanels(editorShell) {
             new ProfilerPanel(
                 context.profiler,
                 contentElement,
-                context.renderer,
+                context.gpuTiming,
             ),
     });
     editorShell.RegisterPanel("memory-tracker", {
@@ -63,7 +64,7 @@ export function RegisterEditorPanels(editorShell) {
                 context.sceneManager,
                 context.selection,
                 contentElement,
-                context.getAssetCatalog,
+                context.getAssetMetadata,
                 context.commandHistory,
                 context.componentCatalog,
                 context.sceneAuthoringController,

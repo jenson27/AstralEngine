@@ -5,12 +5,19 @@ import { AstralLogger } from "../diagnostics/logger.js";
 import { Material } from "./material.js";
 import { GpuTimingTracker } from "./gpu-timing-tracker.js";
 import { WebGpuResourceCache } from "./webgpu-resource-cache.js";
+import { WebGpuSpriteRenderer } from "./webgpu-sprite-renderer.js";
 import { CreateWebGpuPipeline } from "./webgpu-pipeline-builder.js";
 import { SetNormalMatrix4 } from "../math/matrix4.js";
 
 const shaderUrl = new URL("./shaders/triangle.wgsl", import.meta.url);
 const mipmapShaderUrl = new URL("./shaders/mipmap.wgsl", import.meta.url);
 const EMPTY_RESOURCE_SET = new Set();
+
+function ThrowIfAborted(signal) {
+    if (signal?.aborted) {
+        throw signal.reason ?? new Error("WebGPU initialization was aborted.");
+    }
+}
 
 export class WebGPURenderer {
     constructor(canvas, memoryTracker = null, profiler = null) {
@@ -46,6 +53,7 @@ export class WebGPURenderer {
         this._format = null;
         this._pipeline = null;
         this._gpuResourceCache = null;
+        this._spriteRenderer = null;
         this._drawItems = [];
         this._frameBindGroupLayout = null;
         this._transformBindGroupLayout = null;
@@ -78,14 +86,17 @@ export class WebGPURenderer {
     }
 
     // Initialize the WebGPU renderer by requesting a GPU adapter and device, and configuring the canvas context.
-    async Initialize() {
-        await this._InitializeDevice();
+    async Initialize({ signal } = {}) {
+        ThrowIfAborted(signal);
+        await this._InitializeDevice(signal);
+        ThrowIfAborted(signal);
         this._ConfigureCanvasContext();
 
         const [shaderCode, mipmapShaderCode] = await Promise.all([
-            this._LoadShader(shaderUrl, "triangle"),
-            this._LoadShader(mipmapShaderUrl, "mipmap"),
+            this._LoadShader(shaderUrl, "triangle", signal),
+            this._LoadShader(mipmapShaderUrl, "mipmap", signal),
         ]);
+        ThrowIfAborted(signal);
 
         const pipelineResources = await CreateWebGpuPipeline({
             device: this._device,
@@ -96,6 +107,7 @@ export class WebGPURenderer {
             shaderCode,
             mipmapShaderCode,
         });
+        ThrowIfAborted(signal);
         this._pipeline = pipelineResources.pipeline;
         this._frameBindGroupLayout =
             pipelineResources.frameBindGroupLayout;
@@ -130,16 +142,31 @@ export class WebGPURenderer {
             destroyGpuResource: (resource, memoryToken) =>
                 this._DestroyTrackedResource(resource, memoryToken),
         });
+        this._spriteRenderer = new WebGpuSpriteRenderer({
+            device: this._device,
+            format: this._format,
+            depthFormat: this._depthFormat,
+            resourceCache: this._gpuResourceCache,
+            memoryTracker: this._memoryTracker,
+            trackGpuResource: (label, resourceType, bytes) =>
+                this._TrackGpuResource(label, resourceType, bytes),
+            destroyGpuResource: (resource, memoryToken) =>
+                this._DestroyTrackedResource(resource, memoryToken),
+        });
+        await this._spriteRenderer.Initialize({ signal });
+        ThrowIfAborted(signal);
         this._InitializeFrameResources();
         this._InitializeTransformResources();
     }
 
-    async _InitializeDevice() {
+    async _InitializeDevice(signal) {
+        ThrowIfAborted(signal);
         if (!navigator.gpu) {
             throw new Error("WebGPU is not available in this browser.");
         }
 
         const adapter = await navigator.gpu.requestAdapter();
+        ThrowIfAborted(signal);
 
         if (!adapter) {
             throw new Error("The browser could not access a GPU adapter.");
@@ -151,6 +178,7 @@ export class WebGPURenderer {
         this._device = await adapter.requestDevice(
             requiredFeatures.length > 0 ? { requiredFeatures } : undefined,
         );
+        ThrowIfAborted(signal);
         this._deviceLostInfo = null;
         this._gpuTimingTracker.Initialize(this._device);
 
@@ -195,8 +223,8 @@ export class WebGPURenderer {
         this.EnsureDepthTexture();
     }
 
-    async _LoadShader(url, shaderName) {
-        const shaderResponse = await fetch(url);
+    async _LoadShader(url, shaderName, signal) {
+        const shaderResponse = await fetch(url, { signal });
 
         if (!shaderResponse.ok) {
             throw new Error(
@@ -245,6 +273,7 @@ export class WebGPURenderer {
         viewMatrix,
         projectionMatrix,
         lighting = {},
+        spriteRenderItems = [],
     ) {
         if (!Array.isArray(renderItems)) {
             throw new TypeError("Render items must be an array.");
@@ -365,18 +394,42 @@ export class WebGPURenderer {
             );
         }
 
-        this._gpuResourceCache.Prune(activeMeshes, activeMaterials);
+        if (this._spriteRenderer) {
+            this._spriteRenderer.SetRenderItems(
+                spriteRenderItems,
+                viewMatrix,
+                projectionMatrix,
+            );
+        } else {
+            if (spriteRenderItems.length > 0) {
+                throw new Error("Sprite renderer is not initialized.");
+            }
+        }
+
+        this._PruneRenderResources(activeMeshes, activeMaterials);
     }
 
     ClearRenderItems() {
-        if (this._drawItems.length === 0) {
+        this._drawItems.length = 0;
+        this._spriteRenderer?.ClearRenderItems();
+        this._PruneRenderResources(
+            EMPTY_RESOURCE_SET,
+            EMPTY_RESOURCE_SET,
+        );
+    }
+
+    _PruneRenderResources(activeMeshes, activeMaterials) {
+        if (!this._gpuResourceCache) {
             return;
         }
 
-        this._drawItems.length = 0;
-        this._gpuResourceCache?.Prune(
-            EMPTY_RESOURCE_SET,
-            EMPTY_RESOURCE_SET,
+        const activeSpriteImages =
+            this._spriteRenderer?.ActiveImages ?? EMPTY_RESOURCE_SET;
+        this._spriteRenderer?.Prune(activeSpriteImages);
+        this._gpuResourceCache.Prune(
+            activeMeshes,
+            activeMaterials,
+            activeSpriteImages,
         );
     }
 
@@ -556,6 +609,8 @@ export class WebGPURenderer {
             }
         }
 
+        this._spriteRenderer?.Draw(renderPass);
+
         renderPass.end();
 
         timingFrame?.Resolve(commandEncoder);
@@ -574,6 +629,8 @@ export class WebGPURenderer {
     Shutdown() {
         this._context?.unconfigure();
         this._gpuTimingTracker.Destroy();
+        this._spriteRenderer?.Dispose();
+        this._spriteRenderer = null;
         this._gpuResourceCache?.Dispose();
         this._gpuResourceCache = null;
         this._drawItems.length = 0;

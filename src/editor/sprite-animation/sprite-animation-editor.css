@@ -1,0 +1,62 @@
+.sprite-animation-editor { display:flex; flex:1; flex-direction:column; min-width:0; min-height:0; color:#e8eaf0; background:#101318; }
+.sprite-animation-toolbar { display:flex; align-items:center; gap:.5rem; min-height:2.75rem; padding:.4rem .65rem; border-bottom:1px solid #303946; background:#171c24; }
+.sprite-animation-toolbar button, .sprite-animation-editor button, .sprite-animation-editor input, .sprite-animation-editor select { color:inherit; font:inherit; }
+.sprite-animation-toolbar button, .sprite-animation-editor button { border:1px solid #3b4655; border-radius:.25rem; padding:.35rem .55rem; background:#252e3b; cursor:pointer; }
+.sprite-animation-editor button:hover:not(:disabled), .sprite-animation-editor button:focus-visible { border-color:#72b7ff; background:#303c4d; }
+.sprite-animation-editor button:disabled { opacity:.5; cursor:default; }
+.sprite-animation-title { flex:0 0 auto; margin:0 auto 0 0; font-size:.95rem; font-weight:600; }
+.sprite-animation-status { min-width:0; overflow:hidden; color:#9eabba; font-size:.8rem; text-overflow:ellipsis; white-space:nowrap; }
+.sprite-animation-status[data-state="error"] { color:#ff9a91; }
+.sprite-animation-layout { display:grid; flex:1; grid-template-columns:minmax(13rem,17rem) minmax(18rem,1fr) minmax(15rem,18rem); min-width:0; min-height:0; }
+.sprite-animation-sidebar, .sprite-animation-inspector { min-width:0; min-height:0; overflow:auto; padding:.7rem; background:#171c24; }
+.sprite-animation-sidebar { display:flex; flex-direction:column; gap:.8rem; border-right:1px solid #303946; }
+.sprite-animation-inspector { border-left:1px solid #303946; }
+.sprite-animation-editor h2, .sprite-animation-editor h3 { margin:0 0 .55rem; font-size:.82rem; font-weight:600; }
+.sprite-animation-clips, .sprite-animation-sheet { min-width:0; }
+.sprite-animation-add-clip, .sprite-animation-event-add { display:flex; gap:.35rem; margin-bottom:.5rem; }
+.sprite-animation-editor input, .sprite-animation-editor select { min-width:0; border:1px solid #3b4655; border-radius:.2rem; padding:.35rem; background:#101318; }
+.sprite-animation-add-clip input, .sprite-animation-event-add input { flex:1; }
+.sprite-animation-clip-list { display:flex; flex-direction:column; gap:.25rem; max-height:10rem; overflow:auto; }
+.sprite-animation-clip { width:100%; text-align:left; }
+.sprite-animation-clip[aria-pressed="true"], .sprite-animation-sheet-cell[aria-pressed="true"], .sprite-animation-frame[aria-pressed="true"] { outline:1px solid #72b7ff; background:#303c4d; }
+.sprite-animation-sheet { display:flex; flex:1; flex-direction:column; min-height:8rem; }
+.sprite-animation-sheet-grid { display:grid; grid-template-columns:repeat(var(--sprite-sheet-columns), minmax(0,1fr)); gap:.25rem; overflow:auto; padding:.1rem; }
+.sprite-animation-sheet-cell { display:grid; place-items:center; min-width:0; min-height:4rem; padding:.2rem !important; color:#9eabba !important; font-size:.7rem !important; }
+.sprite-animation-sheet-cell canvas, .sprite-animation-frame-image { width:100%; max-width:4.5rem; aspect-ratio:1; object-fit:contain; image-rendering:pixelated; }
+.sprite-animation-add-frames { width:100%; margin-top:.45rem; }
+.sprite-animation-center { display:flex; flex-direction:column; min-width:0; min-height:0; }
+.sprite-animation-preview { display:flex; flex:1; flex-direction:column; align-items:center; justify-content:center; min-height:10rem; padding:.7rem; }
+.sprite-animation-preview h2 { align-self:flex-start; }
+.sprite-animation-preview-canvas { width:min(100%,32rem); height:100%; min-height:8rem; max-height:32rem; }
+.sprite-animation-preview-message, .sprite-animation-muted { color:#8794a5; font-size:.78rem; }
+.sprite-animation-timeline { flex:0 0 auto; max-height:15rem; overflow:hidden; border-top:1px solid #303946; background:#171c24; }
+.sprite-animation-timeline-heading { display:flex; justify-content:space-between; align-items:center; padding:.55rem .7rem; color:#9eabba; font-size:.78rem; }
+.sprite-animation-timeline-heading h2 { margin:0; color:#e8eaf0; }
+.sprite-animation-track { display:flex; align-items:stretch; gap:.35rem; min-height:7rem; overflow:auto; padding:.5rem .7rem .7rem; }
+.sprite-animation-frame { position:relative; display:flex; flex:0 0 auto; flex-direction:column; align-items:center; gap:.25rem; min-width:5.25rem; min-height:6rem; padding:.35rem !important; }
+.sprite-animation-frame-image { height:3.5rem; }
+.sprite-animation-frame-number, .sprite-animation-frame-duration { color:#aab7c8; font-size:.68rem; }
+.sprite-animation-frame-trigger { position:absolute; top:.2rem; right:.2rem; color:#f2c66d; font-size:.62rem; }
+.sprite-animation-field { display:flex; flex-direction:column; gap:.3rem; margin:.65rem 0; color:#aab7c8; font-size:.75rem; }
+.sprite-animation-field input, .sprite-animation-field select { width:100%; }
+.sprite-animation-checkbox { display:flex; align-items:center; gap:.45rem; margin:.75rem 0; color:#aab7c8; font-size:.78rem; }
+.sprite-animation-events { margin-top:1rem; }
+.sprite-animation-event-row { display:grid; grid-template-columns:minmax(3rem,1fr) minmax(4rem,1fr) 2rem; gap:.3rem; align-items:center; margin:.35rem 0; }
+.sprite-animation-event-name { overflow:hidden; color:#aab7c8; font-size:.72rem; text-overflow:ellipsis; }
+.sprite-animation-icon-button { padding:.2rem !important; }
+.sprite-animation-danger { margin:.55rem 0; color:#ffaaa2 !important; }
+.sprite-animation-trigger-note { color:#f2c66d; font-size:.72rem; line-height:1.4; }
+.sprite-animation-error, .sprite-animation-conflict, .sprite-animation-empty { margin:auto; padding:1.25rem; color:#aab7c8; }
+.sprite-animation-error { color:#ffaaa2; }
+.sprite-animation-conflict { display:flex; align-items:center; gap:.5rem; }
+@media (max-width:900px) {
+    .sprite-animation-layout { grid-template-columns:minmax(12rem,16rem) minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; }
+    .sprite-animation-inspector { grid-column:1 / -1; max-height:13rem; border-top:1px solid #303946; border-left:0; }
+}
+@media (max-width:600px) {
+    .sprite-animation-layout { display:flex; flex-direction:column; overflow:auto; }
+    .sprite-animation-sidebar { max-height:45vh; border-right:0; border-bottom:1px solid #303946; }
+    .sprite-animation-center { flex:0 0 24rem; }
+    .sprite-animation-inspector { flex:0 0 auto; max-height:none; }
+    .sprite-animation-status { display:none; }
+}

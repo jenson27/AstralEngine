@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MeshRenderer } from "../../src/components/graphics/mesh-renderer.js";
-import { EditorCommandHistory } from "../../src/editor/editor-command-history.js";
-import { EditorSelection } from "../../src/editor/editor-selection.js";
+import { EditorCommandHistory } from "../../src/editor/state/editor-command-history.js";
+import { EditorSelection } from "../../src/editor/state/editor-selection.js";
 import {
     CreateEditorComponentAuthoringCatalog,
     EditorComponentAuthoringCatalog,
-} from "../../src/editor/component-authoring-catalog.js";
-import { EditorSceneAssetTracker } from "../../src/editor/editor-scene-asset-tracker.js";
+} from "../../src/editor/component-authoring/catalog.js";
+import { EditorSceneAssetTracker } from "../../src/editor/scene/editor-scene-asset-tracker.js";
 import { InspectorEditController } from "../../src/editor/panels/inspector/edit-controller.js";
 
 const ENTITY_ID = "10203040-aaaa-4aaa-8aaa-102030405060";

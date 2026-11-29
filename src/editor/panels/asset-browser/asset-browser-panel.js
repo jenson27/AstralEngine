@@ -9,14 +9,15 @@ export class AssetBrowserPanel {
         {
             logger = AstralLogger,
             fetcher = globalThis.fetch?.bind(globalThis),
-            getAssetCatalog = () => null,
+            getAssetMetadata = () => null,
             onOpenScene = () => {},
+            onOpenSpriteAnimation = () => {},
         } = {},
     ) {
         if (!(rootElement instanceof HTMLElement)) {
             throw new TypeError("AssetBrowserPanel requires a root element.");
         }
-        if (typeof getAssetCatalog !== "function") {
+        if (typeof getAssetMetadata !== "function") {
             throw new TypeError(
                 "AssetBrowserPanel requires an asset catalog getter.",
             );
@@ -26,9 +27,12 @@ export class AssetBrowserPanel {
                 "AssetBrowserPanel scene opener must be a function.",
             );
         }
+        if (typeof onOpenSpriteAnimation !== "function") {
+            throw new TypeError("AssetBrowserPanel sprite animation opener must be a function.");
+        }
 
         this._logger = logger;
-        this._getAssetCatalog = getAssetCatalog;
+        this._getAssetMetadata = getAssetMetadata;
         this._refreshRevision = 0;
         this._statusMessage = "";
         this._statusState = "";
@@ -42,8 +46,11 @@ export class AssetBrowserPanel {
                 this._SelectGridDirectory(path),
             onOpenDirectory: (path) => this._SelectDirectory(path),
             onOpenScene,
+            onOpenSpriteAnimation,
             onRetryDirectory: (path) => void this._RetryDirectory(path),
             getCatalogAssetIds: (path) => this._GetCatalogAssetIds(path),
+            getCatalogAssetDescriptor: (path) =>
+                this._GetCatalogAssetDescriptor(path),
         });
         this._directoryState = new AssetBrowserDirectoryState({
             fetcher,
@@ -169,7 +176,7 @@ export class AssetBrowserPanel {
     }
 
     _GetCatalogAssetIds(relativePath) {
-        const assetCatalog = this._getAssetCatalog();
+        const assetCatalog = this._getAssetMetadata();
         if (typeof assetCatalog?.GetAssetIdsBySourcePath !== "function") {
             return [];
         }
@@ -179,9 +186,36 @@ export class AssetBrowserPanel {
         );
     }
 
+    _GetCatalogAssetDescriptor(relativePath) {
+        const catalog = this._getAssetMetadata();
+        if (
+            typeof catalog?.GetAssetIdsBySourcePath !== "function" ||
+            typeof catalog.GetRequired !== "function"
+        ) {
+            return null;
+        }
+        const assetIds = catalog.GetAssetIdsBySourcePath(
+            GetAssetFileUrl(relativePath),
+        );
+        return assetIds
+            .map((assetId) => catalog.GetRequired(assetId))
+            .find((descriptor) =>
+                ["scene", "sprite-animation"].includes(descriptor.typeId),
+            ) ?? null;
+    }
+
     _GetViewState() {
+        const snapshot = this._directoryState.GetSnapshot();
         return {
-            ...this._directoryState.GetSnapshot(),
+            ...snapshot,
+            entries: snapshot.entries.map((entry) => {
+                const descriptor = entry.kind === "file"
+                    ? this._GetCatalogAssetDescriptor(entry.relativePath)
+                    : null;
+                return descriptor
+                    ? { ...entry, type: descriptor.typeId }
+                    : entry;
+            }),
             statusMessage: this._statusMessage,
             statusState: this._statusState,
         };

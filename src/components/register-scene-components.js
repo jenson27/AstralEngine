@@ -10,6 +10,8 @@ import { MeshRenderer } from "./graphics/mesh-renderer.js";
 import { ModelRenderer } from "./graphics/model-renderer.js";
 import { DirectionalLight } from "./graphics/directional-light.js";
 import { AngularVelocity } from "./angular-velocity.js";
+import { SpriteRenderer } from "./graphics/sprite-renderer.js";
+import { SpriteAnimator } from "./graphics/sprite-animator.js";
 
 function ReadVector3(value, name) {
     if (
@@ -165,19 +167,17 @@ export function CreateSceneComponentRegistry() {
         "meshRenderer",
         MeshRenderer,
         (data, context) => {
-            const resolveMeshHandle = context.RequireService(
-                "ResolveMeshHandle",
+            const resolveAssetHandle = context.RequireService(
+                "ResolveAssetHandle",
             );
-            const resolveMaterialHandle = context.RequireService(
-                "ResolveMaterialHandle",
-            );
-            const meshHandle = resolveMeshHandle(data.meshAssetId);
+            const meshHandle = resolveAssetHandle(data.meshAssetId, "mesh");
             const mesh = meshHandle.Current;
             let materialHandlesBySlot;
 
             if (data.defaultMaterialAssetId !== undefined) {
-                const defaultMaterialHandle = resolveMaterialHandle(
+                const defaultMaterialHandle = resolveAssetHandle(
                     data.defaultMaterialAssetId,
+                    "material",
                 );
                 materialHandlesBySlot = Object.fromEntries(
                     mesh.Submeshes.map(({ materialSlot }) => [
@@ -200,7 +200,7 @@ export function CreateSceneComponentRegistry() {
                     Object.entries(data.materialsBySlot).map(
                         ([materialSlot, materialAssetId]) => [
                             materialSlot,
-                            resolveMaterialHandle(materialAssetId),
+                            resolveAssetHandle(materialAssetId, "material"),
                         ],
                     ),
                 );
@@ -250,10 +250,12 @@ export function CreateSceneComponentRegistry() {
         "modelRenderer",
         ModelRenderer,
         (data, context) => {
-            const resolveModelHandle = context.RequireService(
-                "ResolveModelHandle",
+            const resolveAssetHandle = context.RequireService(
+                "ResolveAssetHandle",
             );
-            return new ModelRenderer(resolveModelHandle(data.modelAssetId));
+            return new ModelRenderer(
+                resolveAssetHandle(data.modelAssetId, "model"),
+            );
         },
         {
             Version: 1,
@@ -273,5 +275,59 @@ export function CreateSceneComponentRegistry() {
         },
     );
 
+    registry.Register(
+        "spriteRenderer",
+        SpriteRenderer,
+        (data) => new SpriteRenderer(data),
+        {
+            Version: 1,
+            Serialize: (spriteRenderer) => ({
+                billboardMode: spriteRenderer.billboardMode,
+                tint: ReadVector4(spriteRenderer.tint, "Sprite tint"),
+                renderOrder: spriteRenderer.renderOrder,
+            }),
+        },
+    );
+
+    registry.Register(
+        "spriteAnimator",
+        SpriteAnimator,
+        (data, context) => {
+            const resolveAssetHandle = context.RequireService(
+                "ResolveAssetHandle",
+            );
+            return new SpriteAnimator(
+                resolveAssetHandle(
+                    data.animationAssetId,
+                    "sprite-animation",
+                ),
+                data.initialClip ?? null,
+            );
+        },
+        {
+            Version: 1,
+            Serialize: (spriteAnimator) => {
+                const data = {
+                    animationAssetId: spriteAnimator.AnimationHandle.AssetId,
+                };
+                if (spriteAnimator.InitialClip !== null) {
+                    data.initialClip = spriteAnimator.InitialClip;
+                }
+                return data;
+            },
+        },
+    );
+
     return registry;
+}
+
+function ReadVector4(value, name) {
+    if (
+        !Array.isArray(value) ||
+        value.length !== 4 ||
+        !value.every(Number.isFinite)
+    ) {
+        throw new TypeError(name + " must contain four finite numbers.");
+    }
+    return [...value];
 }

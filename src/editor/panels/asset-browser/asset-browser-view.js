@@ -29,8 +29,10 @@ export class AssetBrowserView {
             onSelectGridDirectory,
             onOpenDirectory,
             onOpenScene,
+            onOpenSpriteAnimation,
             onRetryDirectory,
             getCatalogAssetIds,
+            getCatalogAssetDescriptor = () => null,
         },
     ) {
         this._rootElement = rootElement;
@@ -42,9 +44,11 @@ export class AssetBrowserView {
             onSelectGridDirectory,
             onOpenDirectory,
             onOpenScene,
+            onOpenSpriteAnimation,
             onRetryDirectory,
         };
         this._getCatalogAssetIds = getCatalogAssetIds;
+        this._getCatalogAssetDescriptor = getCatalogAssetDescriptor;
         this._entryButtons = new Map();
         this._treeButtons = new Map();
         this._entryState = {
@@ -715,16 +719,20 @@ export class AssetBrowserView {
             return true;
         }
 
-        if (button.dataset.assetType !== "scene") {
-            return false;
-        }
-
         const relativePath = button.dataset.assetPath;
-        this._handlers.onOpenScene(
-            GetAssetFileUrl(relativePath),
-            relativePath,
-        );
-        return true;
+        const descriptor = this._getCatalogAssetDescriptor(relativePath);
+        if (descriptor?.typeId === "scene" || button.dataset.assetType === "scene") {
+            this._handlers.onOpenScene(GetAssetFileUrl(relativePath), relativePath);
+            return true;
+        }
+        if (descriptor?.typeId === "sprite-animation") {
+            this._handlers.onOpenSpriteAnimation(
+                relativePath,
+                descriptor.id,
+            );
+            return true;
+        }
+        return false;
     }
 
     _HandleBreadcrumbClick(event) {

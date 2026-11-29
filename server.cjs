@@ -5,6 +5,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { HandleAssetDirectoryRequest } = require("./server/asset-directory-api.cjs");
+const { HandleProjectJsonRequest } = require("./server/project-json-api.cjs");
 
 const rootDirectory = process.cwd();
 const logDirectory = path.join(rootDirectory, "logs");
@@ -372,6 +373,16 @@ function HandleRequest(request, response) {
 
         if (requestUrl.pathname === "/api/assets") {
             void HandleAssetDirectoryRequest(
+                request,
+                response,
+                requestUrl,
+                assetDirectory,
+            );
+            return;
+        }
+
+        if (requestUrl.pathname === "/api/project-json") {
+            void HandleProjectJsonRequest(
                 request,
                 response,
                 requestUrl,

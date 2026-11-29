@@ -82,8 +82,8 @@
 - `src/editor/panels/inspector/component-view.js`
 - `src/editor/panels/asset-browser/asset-browser-panel.js`
 - `src/editor/panels/asset-browser/asset-browser-model.js`
-- `src/editor/editor-scene-asset-tracker.js`
-- `src/editor/component-authoring-catalog.js`
+- `src/editor/scene/editor-scene-asset-tracker.js`
+- `src/editor/component-authoring/catalog.js`
 - `src/editor/panels/diagnostics/snapshot-comparison-model.js`
 - `src/editor/panels/diagnostics/diagnostic-panel-utils.js`
 - `server/asset-directory-api.cjs`

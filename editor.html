@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/src/editor/panels/scene-hierarchy-panel.css" />
     <link rel="stylesheet" href="/src/editor/panels/inspector/inspector-panel.css" />
     <link rel="stylesheet" href="/src/editor/panels/asset-browser/asset-browser-panel.css" />
+    <link rel="stylesheet" href="/src/editor/sprite-animation/sprite-animation-editor.css" />
   </head>
   <body>
     <main id="editor-shell">
@@ -49,21 +50,24 @@
           tabindex="0"
         ></div>
         <section
-          id="editor-scene-viewport"
+          id="editor-document-view"
           class="editor-viewport"
-          aria-label="Scene viewport"
+          aria-label="Editor document"
         >
           <nav
-            id="editor-scene-tabs"
+            id="editor-document-tabs"
             class="editor-scene-tabs"
             role="tablist"
-            aria-label="Open scenes"
+            aria-label="Open documents"
           ></nav>
-          <canvas id="game-canvas" aria-label="Game view" tabindex="0"></canvas>
-          <div class="editor-empty-scene" data-role="empty-scene" hidden>
-            No scene is open. Double-click a scene in Asset Browser or import a scene.
+          <div id="editor-scene-document-view" class="editor-scene-document-view">
+            <canvas id="game-canvas" aria-label="Game view" tabindex="0"></canvas>
+            <div class="editor-empty-scene" data-role="empty-scene" hidden>
+              No scene is open. Double-click a scene in Asset Browser or import a scene.
+            </div>
+            <output id="engine-status" aria-live="polite">Starting...</output>
           </div>
-          <output id="engine-status" aria-live="polite">Starting...</output>
+          <div id="editor-sprite-animation-workspace" hidden></div>
         </section>
       </div>
       <div
@@ -120,6 +124,20 @@
         <button type="button" data-unsaved-action="discard">Discard</button>
         <button type="button" data-unsaved-action="cancel">Cancel</button>
       </div>
+    </dialog>
+    <dialog
+      id="editor-animation-unsaved-close-dialog"
+      class="editor-unsaved-close-dialog"
+      aria-labelledby="editor-animation-unsaved-close-title"
+      aria-describedby="editor-animation-unsaved-close-message"
+    >
+      <h2 id="editor-animation-unsaved-close-title">Unsaved animation changes</h2>
+      <p id="editor-animation-unsaved-close-message" data-role="animation-unsaved-message"></p>
+      <form method="dialog" class="editor-unsaved-close-actions">
+        <button value="save">Save</button>
+        <button value="discard">Discard</button>
+        <button value="cancel">Cancel</button>
+      </form>
     </dialog>
     <script type="module" src="/src/editor/main.js"></script>
   </body>

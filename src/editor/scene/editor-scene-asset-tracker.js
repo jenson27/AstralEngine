@@ -1,4 +1,4 @@
-import { AstralLogger } from "../diagnostics/logger.js";
+import { AstralLogger } from "../../diagnostics/logger.js";
 
 function HaveSameAssetIds(left, right) {
     return (

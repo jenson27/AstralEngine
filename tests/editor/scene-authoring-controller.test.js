@@ -5,13 +5,13 @@ import { Parent } from "../../src/components/parent.js";
 import { Transform } from "../../src/components/transform.js";
 import { CreateSceneComponentRegistry } from "../../src/components/register-scene-components.js";
 import { SceneLoader } from "../../src/core/scene/scene-loader.js";
-import { EditorCommandHistory } from "../../src/editor/editor-command-history.js";
-import { EditorSelection } from "../../src/editor/editor-selection.js";
+import { EditorCommandHistory } from "../../src/editor/state/editor-command-history.js";
+import { EditorSelection } from "../../src/editor/state/editor-selection.js";
 import {
     CreateEditorComponentAuthoringCatalog,
     EditorComponentAuthoringCatalog,
-} from "../../src/editor/component-authoring-catalog.js";
-import { EditorSceneAuthoringController } from "../../src/editor/scene-authoring-controller.js";
+} from "../../src/editor/component-authoring/catalog.js";
+import { EditorSceneAuthoringController } from "../../src/editor/scene/scene-authoring-controller.js";
 
 const CAMERA_ENTITY_ID = "10203040-aaaa-4aaa-8aaa-102030405060";
 const ROOT_ENTITY_ID = "20304050-bbbb-4bbb-9bbb-203040506070";

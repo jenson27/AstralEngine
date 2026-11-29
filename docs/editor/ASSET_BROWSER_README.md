@@ -126,7 +126,7 @@
 - `src/editor/panels/asset-browser/asset-browser-directory-state.js`
 - `src/editor/panels/asset-browser/asset-browser-view.js`
 - `src/editor/panels/asset-browser/asset-browser-model.js`
-- `src/editor/editor-scene-workspace.js`
+- `src/editor/scene/editor-scene-workspace.js`
 - `src/editor/ui/scene-document-tabs.js`
 - `src/core/assets/asset-catalog.js`
 - `src/editor/main.js`
