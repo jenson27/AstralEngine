@@ -143,7 +143,7 @@ The sprite systems load sprite-sheet animation data, advance animation clips, an
 - `src/systems/render-system.js`
 - `src/components/register-scene-components.js`
 - `src/core/scene/scene-asset-references.js`
-- `src/editor/component-authoring-catalog.js`
+- `src/editor/component-authoring/catalog.js`
 - `src/editor/component-authoring/sprite-animator-authoring.js`
 - `src/editor/panels/inspector/components/sprite-renderer-inspector.js`
 - `src/editor/panels/inspector/components/sprite-animator-inspector.js`

@@ -119,7 +119,7 @@
 - `src/components/register-scene-components.js`
 - `src/systems/render-system.js`
 - `src/graphics/webgpu-renderer.js`
-- `src/editor/component-authoring-catalog.js`
+- `src/editor/component-authoring/catalog.js`
 - `src/editor/panels/asset-browser/asset-browser-model.js`
 - `src/editor/panels/asset-browser/asset-browser-view.js`
 - `src/core/scene/scene-loader.js`

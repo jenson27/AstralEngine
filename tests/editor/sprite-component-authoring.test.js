@@ -4,7 +4,7 @@ import { SpriteAnimator } from "../../src/components/graphics/sprite-animator.js
 import { SpriteRenderer } from "../../src/components/graphics/sprite-renderer.js";
 import { Transform } from "../../src/components/transform.js";
 import { SpriteAnimationAsset } from "../../src/graphics/sprite-animation-asset.js";
-import { CreateEditorComponentAuthoringCatalog } from "../../src/editor/component-authoring-catalog.js";
+import { CreateEditorComponentAuthoringCatalog } from "../../src/editor/component-authoring/catalog.js";
 
 const ANIMATION_ASSET_ID = "sprite-animation:test";
 

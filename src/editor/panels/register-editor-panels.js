@@ -1,9 +1,9 @@
-import { AssetBrowserPanel } from "./panels/asset-browser/asset-browser-panel.js";
-import { ConsolePanel } from "./panels/diagnostics/console-panel.js";
-import { MemoryTrackerPanel } from "./panels/diagnostics/memory-tracker/panel.js";
-import { ProfilerPanel } from "./panels/diagnostics/profiler/panel.js";
-import { InspectorPanel } from "./panels/inspector/panel.js";
-import { SceneHierarchyPanel } from "./panels/scene-hierarchy-panel.js";
+import { AssetBrowserPanel } from "./asset-browser/asset-browser-panel.js";
+import { ConsolePanel } from "./diagnostics/console-panel.js";
+import { MemoryTrackerPanel } from "./diagnostics/memory-tracker/panel.js";
+import { ProfilerPanel } from "./diagnostics/profiler/panel.js";
+import { InspectorPanel } from "./inspector/panel.js";
+import { SceneHierarchyPanel } from "./scene-hierarchy-panel.js";
 
 export function RegisterEditorPanels(editorShell) {
     if (!editorShell || typeof editorShell.RegisterPanel !== "function") {
@@ -20,6 +20,7 @@ export function RegisterEditorPanels(editorShell) {
                 logger: context.logger,
                 getAssetMetadata: context.getAssetMetadata,
                 onOpenScene: context.openScene,
+                onOpenSpriteAnimation: context.openSpriteAnimation,
             }),
     });
     editorShell.RegisterPanel("console", {

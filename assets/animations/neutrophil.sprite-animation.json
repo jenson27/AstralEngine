@@ -5,11 +5,20 @@
         "frameWidth": 128,
         "frameHeight": 128,
         "columns": 6,
-        "margin": [0, 0],
-        "spacing": [0, 0]
+        "margin": [
+            0,
+            0
+        ],
+        "spacing": [
+            0,
+            0
+        ]
     },
     "pixelsPerUnit": 128,
-    "pivot": [0.5, 0],
+    "pivot": [
+        0.5,
+        0
+    ],
     "defaultClip": "idle",
     "eventToClip": {
         "attack": "attack"
@@ -17,10 +26,14 @@
     "clips": {
         "idle": {
             "priority": 0,
-            "loop": true,
-            "frameRate": 4,
-            "startFrame": 0,
-            "endFrameExclusive": 3
+            "loop": false,
+            "frames": [
+                {
+                    "frame": 0,
+                    "durationMs": 250,
+                    "triggers": []
+                }
+            ]
         },
         "attack": {
             "priority": 1,
@@ -28,7 +41,10 @@
             "replayOnEvent": true,
             "returnToDefault": true,
             "frames": [
-                { "frame": 3, "durationMs": 100 },
+                {
+                    "frame": 3,
+                    "durationMs": 100
+                },
                 {
                     "frame": 4,
                     "durationMs": 100,
@@ -42,7 +58,26 @@
                         }
                     ]
                 },
-                { "frame": 5, "durationMs": 100 }
+                {
+                    "frame": 5,
+                    "durationMs": 100
+                }
+            ]
+        },
+        "walk": {
+            "priority": 0,
+            "loop": true,
+            "replayOnEvent": false,
+            "returnToDefault": false,
+            "frames": [
+                {
+                    "frame": 1,
+                    "durationMs": 250
+                },
+                {
+                    "frame": 2,
+                    "durationMs": 250
+                }
             ]
         }
     }

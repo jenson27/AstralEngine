@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EditorCommandHistory } from "../../src/editor/editor-command-history.js";
-import { EditorSceneWorkspace } from "../../src/editor/editor-scene-workspace.js";
+import { EditorCommandHistory } from "../../src/editor/state/editor-command-history.js";
+import { EditorSceneWorkspace } from "../../src/editor/scene/editor-scene-workspace.js";
 
 class FakeSceneManager {
     constructor() {

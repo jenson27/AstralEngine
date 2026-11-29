@@ -6,15 +6,19 @@ import { MemoryTracker } from "../diagnostics/profiling/memory-tracker.js";
 import { Profiler } from "../diagnostics/profiling/profiler.js";
 import { CreateSceneComponentRegistry } from "../components/register-scene-components.js";
 import { EcsDocumentAdapter } from "../serialization/adapters/ecs-document-adapter.js";
-import { EditorSelection } from "./editor-selection.js";
-import { EditorCommandHistory } from "./editor-command-history.js";
-import { EditorSceneAssetTracker } from "./editor-scene-asset-tracker.js";
-import { EditorSceneWorkspace } from "./editor-scene-workspace.js";
-import { EditorSceneDocumentController } from "./editor-scene-document-controller.js";
-import { CreateEditorComponentAuthoringCatalog } from "./component-authoring-catalog.js";
-import { EditorSceneAuthoringController } from "./scene-authoring-controller.js";
+import { EditorSelection } from "./state/editor-selection.js";
+import { EditorCommandHistory } from "./state/editor-command-history.js";
+import { EditorSceneAssetTracker } from "./scene/editor-scene-asset-tracker.js";
+import { EditorSceneWorkspace } from "./scene/editor-scene-workspace.js";
+import { EditorSceneDocumentController } from "./scene/editor-scene-document-controller.js";
+import { EditorDocumentWorkspace } from "./documents/editor-document-workspace.js";
+import { ProjectJsonFileStore } from "./documents/project-json-file-store.js";
+import { SpriteAnimationWorkspace } from "./sprite-animation/sprite-animation-workspace.js";
+import { SpriteAnimationEditorPanel } from "./sprite-animation/sprite-animation-editor-panel.js";
+import { CreateEditorComponentAuthoringCatalog } from "./component-authoring/catalog.js";
+import { EditorSceneAuthoringController } from "./scene/scene-authoring-controller.js";
 import { EditorShell } from "./ui/editor-shell.js";
-import { RegisterEditorPanels } from "./register-editor-panels.js";
+import { RegisterEditorPanels } from "./panels/register-editor-panels.js";
 import { NeutrophilGame } from "../games/neutrophil-game.js";
 
 const root = document.getElementById("editor-shell");
@@ -37,6 +41,9 @@ let editorSceneAuthoringController = null;
 let editorSceneAssetTracker = null;
 let editorSceneWorkspace = null;
 let editorSceneDocumentController = null;
+let spriteAnimationWorkspace = null;
+let spriteAnimationEditorPanel = null;
+let editorDocumentWorkspace = null;
 let isDisposed = false;
 const startupAbortController = new AbortController();
 
@@ -48,12 +55,18 @@ function DisposeEditor() {
     startupAbortController.abort();
     editorSceneDocumentController?.Dispose();
     editorSceneDocumentController = null;
+    spriteAnimationEditorPanel?.Dispose();
+    spriteAnimationEditorPanel = null;
+    editorDocumentWorkspace?.Dispose();
+    editorDocumentWorkspace = null;
     editorSceneAssetTracker?.Dispose();
     editorSceneAssetTracker = null;
 
     try {
         editorShell.Dispose();
     } finally {
+        spriteAnimationWorkspace?.Dispose();
+        spriteAnimationWorkspace = null;
         editorSceneWorkspace?.Dispose();
         editorSceneWorkspace = null;
         void application?.Dispose();
@@ -88,15 +101,37 @@ async function MountRunningApplication(runningApplication) {
             !editorSceneAuthoringController?.IsBusy,
         logger: AstralLogger,
     });
+    const fileStore = new ProjectJsonFileStore();
+    spriteAnimationWorkspace = new SpriteAnimationWorkspace({
+        getAssetMetadata: () => runningApplication.GetAssetMetadata(),
+        fileStore,
+    });
+    editorDocumentWorkspace = new EditorDocumentWorkspace({
+        rootElement: root,
+        sceneWorkspace: editorSceneWorkspace,
+        animationWorkspace: spriteAnimationWorkspace,
+        onCloseDocument: (document) =>
+            document.kind === "scene"
+                ? editorSceneDocumentController.CloseDocument(document.id)
+                : spriteAnimationEditorPanel.CloseDocument(document.id),
+    });
     editorSceneDocumentController = new EditorSceneDocumentController({
         rootElement: root,
         workspace: editorSceneWorkspace,
+        documentWorkspace: editorDocumentWorkspace,
         documentAdapter: editorDocumentAdapter,
         canChangeScene: () =>
             !editorSceneAuthoringController?.IsBusy,
         logger: AstralLogger,
     });
     editorSceneDocumentController.Mount();
+    spriteAnimationEditorPanel = new SpriteAnimationEditorPanel({
+        rootElement: root.querySelector("#editor-sprite-animation-workspace"),
+        workspace: spriteAnimationWorkspace,
+        documentWorkspace: editorDocumentWorkspace,
+        fileStore,
+        logger: AstralLogger,
+    });
 
     editorShell.Mount({
         profiler,
@@ -115,6 +150,26 @@ async function MountRunningApplication(runningApplication) {
                 url,
                 relativePath,
             ),
+        openSpriteAnimation: (relativePath, assetId) => {
+            void spriteAnimationEditorPanel
+                ?.OpenAsset(relativePath, assetId)
+                .then((document) =>
+                    editorDocumentWorkspace?.ActivateDocument(document.Id),
+                )
+                .catch((error) => {
+                    AstralLogger.Error(
+                        "Sprite animation asset failed to open.",
+                        error,
+                    );
+                    const documentStatus = root.querySelector(
+                        '[data-role="editor-document-status"]',
+                    );
+                    if (documentStatus) {
+                        documentStatus.textContent =
+                            `Could not open sprite animation: ${error.message}`;
+                    }
+                });
+        },
     });
 }
 

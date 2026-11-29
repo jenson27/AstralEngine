@@ -1,4 +1,4 @@
-import { EditorCommandHistory } from "../../editor-command-history.js";
+import { EditorCommandHistory } from "../../state/editor-command-history.js";
 import { InspectorEditController } from "./edit-controller.js";
 import { InspectorComponentView } from "./component-view.js";
 

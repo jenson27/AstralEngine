@@ -3,7 +3,7 @@ import test from "node:test";
 import { CreateSceneComponentRegistry } from "../../src/components/register-scene-components.js";
 import { HitPoints } from "../../src/components/gameplay/hit-points.js";
 import { PlayerControlled } from "../../src/components/gameplay/player-controlled.js";
-import { CreateEditorComponentAuthoringCatalog } from "../../src/editor/component-authoring-catalog.js";
+import { CreateEditorComponentAuthoringCatalog } from "../../src/editor/component-authoring/catalog.js";
 import { NeutrophilGame } from "../../src/games/neutrophil-game.js";
 import { Scene } from "../../src/core/scene/scene.js";
 import { SpriteActionRegistry } from "../../src/systems/sprite-action-registry.js";

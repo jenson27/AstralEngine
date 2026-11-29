@@ -1,5 +1,5 @@
-import { AstralLogger } from "../diagnostics/logger.js";
-import { EditorDocumentSession } from "./editor-document-session.js";
+import { AstralLogger } from "../../diagnostics/logger.js";
+import { EditorDocumentSession } from "../documents/editor-document-session.js";
 
 function GetFileName(path) {
     return path.split("/").filter(Boolean).at(-1) ?? "Scene";

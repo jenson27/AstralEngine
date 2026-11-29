@@ -59,7 +59,7 @@
 
 - `src/components/graphics/directional-light.js`
 - `src/components/register-scene-components.js`
-- `src/editor/component-authoring-catalog.js`
+- `src/editor/component-authoring/catalog.js`
 - `src/editor/panels/inspector/components/directional-light-inspector.js`
 - `src/systems/render-system.js`
 - `src/graphics/webgpu-renderer.js`

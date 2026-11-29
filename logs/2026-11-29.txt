@@ -29,3 +29,19 @@
 [29 Nov 2026, 12:02 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.9862999999995736,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.019666666722741196,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.0030000000560745296,"elapsedTimeSeconds":629.0166666664232}
 [29 Nov 2026, 12:02 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.9792999999999665,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.031766666721932166,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.0151000000552655,"elapsedTimeSeconds":629.316666666423}
 [29 Nov 2026, 12:03 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.6667999999999665,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.020200000055758862,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.0035333333890921956,"elapsedTimeSeconds":629.6333333330894}
+[29 Nov 2026, 11:56 pm] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[29 Nov 2026, 11:56 pm] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[29 Nov 2026, 11:56 pm] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[29 Nov 2026, 11:56 pm] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":2138,"canvasHeight":877}
+[29 Nov 2026, 11:56 pm] [INFO] Asset reload staged. {"assetIds":["texture:neutrophil-sheet","texture:grass-top","texture:grass","texture:dirt","sprite-animation:neutrophil","material:grass","material:grass-top","material:dirt"]}
+[29 Nov 2026, 11:56 pm] [INFO] Assets hot reloaded. {"assetIds":["texture:neutrophil-sheet","texture:grass-top","texture:grass","texture:dirt","sprite-animation:neutrophil","material:grass","material:grass-top","material:dirt"]}
+[29 Nov 2026, 11:56 pm] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[29 Nov 2026, 11:56 pm] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[29 Nov 2026, 11:56 pm] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[29 Nov 2026, 11:56 pm] [INFO] Scene hot reloaded. {"sceneName":"main","sceneUrl":"/assets/scenes/main.scene.json"}
+[29 Nov 2026, 11:56 pm] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.722199999999999,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.02491133333333424,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.008244666666667573,"elapsedTimeSeconds":8.91666666666669}
+[29 Nov 2026, 11:56 pm] [WARN] Hot-reload stream disconnected. The browser will retry.
+[29 Nov 2026, 11:59 pm] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[29 Nov 2026, 11:59 pm] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[29 Nov 2026, 11:59 pm] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[29 Nov 2026, 11:59 pm] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":1}

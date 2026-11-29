@@ -1,37 +1,37 @@
-import { AngularVelocity } from "../components/angular-velocity.js";
-import { CameraController } from "../components/graphics/camera-controller.js";
-import { Camera } from "../components/graphics/camera.js";
-import { DirectionalLight } from "../components/graphics/directional-light.js";
-import { MeshRenderer } from "../components/graphics/mesh-renderer.js";
-import { ModelRenderer } from "../components/graphics/model-renderer.js";
-import { SpriteAnimator } from "../components/graphics/sprite-animator.js";
-import { SpriteRenderer } from "../components/graphics/sprite-renderer.js";
-import { Parent } from "../components/parent.js";
-import { Transform } from "../components/transform.js";
-import { GetSceneAssetReferences } from "../core/scene/scene-asset-references.js";
-import { InspectorComponentRegistry } from "./panels/inspector/component-registry.js";
-import { AngularVelocityInspector } from "./panels/inspector/components/angular-velocity-inspector.js";
-import { CameraControllerInspector } from "./panels/inspector/components/camera-controller-inspector.js";
-import { CameraInspector } from "./panels/inspector/components/camera-inspector.js";
-import { DirectionalLightInspector } from "./panels/inspector/components/directional-light-inspector.js";
-import { MeshRendererInspector } from "./panels/inspector/components/mesh-renderer-inspector.js";
-import { ModelRendererInspector } from "./panels/inspector/components/model-renderer-inspector.js";
-import { SpriteAnimatorInspector } from "./panels/inspector/components/sprite-animator-inspector.js";
-import { SpriteRendererInspector } from "./panels/inspector/components/sprite-renderer-inspector.js";
-import { ParentInspector } from "./panels/inspector/components/parent-inspector.js";
-import { TransformInspector } from "./panels/inspector/components/transform-inspector.js";
+import { AngularVelocity } from "../../components/angular-velocity.js";
+import { CameraController } from "../../components/graphics/camera-controller.js";
+import { Camera } from "../../components/graphics/camera.js";
+import { DirectionalLight } from "../../components/graphics/directional-light.js";
+import { MeshRenderer } from "../../components/graphics/mesh-renderer.js";
+import { ModelRenderer } from "../../components/graphics/model-renderer.js";
+import { SpriteAnimator } from "../../components/graphics/sprite-animator.js";
+import { SpriteRenderer } from "../../components/graphics/sprite-renderer.js";
+import { Parent } from "../../components/parent.js";
+import { Transform } from "../../components/transform.js";
+import { GetSceneAssetReferences } from "../../core/scene/scene-asset-references.js";
+import { InspectorComponentRegistry } from "../panels/inspector/component-registry.js";
+import { AngularVelocityInspector } from "../panels/inspector/components/angular-velocity-inspector.js";
+import { CameraControllerInspector } from "../panels/inspector/components/camera-controller-inspector.js";
+import { CameraInspector } from "../panels/inspector/components/camera-inspector.js";
+import { DirectionalLightInspector } from "../panels/inspector/components/directional-light-inspector.js";
+import { MeshRendererInspector } from "../panels/inspector/components/mesh-renderer-inspector.js";
+import { ModelRendererInspector } from "../panels/inspector/components/model-renderer-inspector.js";
+import { SpriteAnimatorInspector } from "../panels/inspector/components/sprite-animator-inspector.js";
+import { SpriteRendererInspector } from "../panels/inspector/components/sprite-renderer-inspector.js";
+import { ParentInspector } from "../panels/inspector/components/parent-inspector.js";
+import { TransformInspector } from "../panels/inspector/components/transform-inspector.js";
 import {
     CreateMeshRenderer,
     RenderMeshRendererAddFields,
-} from "./component-authoring/mesh-renderer-authoring.js";
+} from "./mesh-renderer-authoring.js";
 import {
     CreateModelRenderer,
     RenderModelRendererAddFields,
-} from "./component-authoring/model-renderer-authoring.js";
+} from "./model-renderer-authoring.js";
 import {
     CreateSpriteAnimator,
     RenderSpriteAnimatorAddFields,
-} from "./component-authoring/sprite-animator-authoring.js";
+} from "./sprite-animator-authoring.js";
 
 function ValidateAssetIds(assetIds) {
     if (

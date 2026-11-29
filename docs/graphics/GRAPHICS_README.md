@@ -145,7 +145,7 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 - `src/components/graphics/sprite-renderer.js`
 - `src/components/graphics/sprite-animator.js`
 - `src/components/register-scene-components.js`
-- `src/editor/component-authoring-catalog.js`
+- `src/editor/component-authoring/catalog.js`
 - `src/editor/panels/inspector/components/directional-light-inspector.js`
 - `src/editor/panels/inspector/components/sprite-renderer-inspector.js`
 - `src/editor/panels/inspector/components/sprite-animator-inspector.js`

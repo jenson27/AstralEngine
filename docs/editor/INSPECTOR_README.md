@@ -114,9 +114,9 @@
 - `src/editor/panels/inspector/components/sprite-renderer-inspector.js`
 - `src/editor/panels/inspector/components/sprite-animator-inspector.js`
 - `src/editor/component-authoring/sprite-animator-authoring.js`
-- `src/editor/editor-selection.js`
-- `src/editor/editor-command-history.js`
-- `src/editor/editor-scene-asset-tracker.js`
+- `src/editor/state/editor-selection.js`
+- `src/editor/state/editor-command-history.js`
+- `src/editor/scene/editor-scene-asset-tracker.js`
 - `src/core/scene/scene-manager.js`
-- `src/editor/component-authoring-catalog.js`
-- `src/editor/scene-authoring-controller.js`
+- `src/editor/component-authoring/catalog.js`
+- `src/editor/scene/scene-authoring-controller.js`

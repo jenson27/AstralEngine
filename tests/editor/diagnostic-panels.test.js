@@ -6,7 +6,7 @@ import { ConsolePanel } from "../../src/editor/panels/diagnostics/console-panel.
 import { MemoryTrackerPanel } from "../../src/editor/panels/diagnostics/memory-tracker/panel.js";
 import { ProfilerPanel } from "../../src/editor/panels/diagnostics/profiler/panel.js";
 import { SceneHierarchyPanel } from "../../src/editor/panels/scene-hierarchy-panel.js";
-import { EditorSelection } from "../../src/editor/editor-selection.js";
+import { EditorSelection } from "../../src/editor/state/editor-selection.js";
 import { SetOptions } from "../../src/editor/panels/diagnostics/diagnostic-panel-utils.js";
 import { Scene } from "../../src/core/scene/scene.js";
 import { SceneManager } from "../../src/core/scene/scene-manager.js";

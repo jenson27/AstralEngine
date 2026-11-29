@@ -1,5 +1,5 @@
-import { Parent } from "../components/parent.js";
-import { Transform } from "../components/transform.js";
+import { Parent } from "../../components/parent.js";
+import { Transform } from "../../components/transform.js";
 
 export class EditorSceneAuthoringController {
     constructor({
