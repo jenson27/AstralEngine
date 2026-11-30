@@ -29,8 +29,11 @@ export class BrowserRuntime {
         signal = null,
         createRuntimeModules,
         createEngine = (...args) => new Engine(...args),
-        createHotReloadClient = (assetRuntime, sceneManager) =>
-            new HotReloadClient(assetRuntime, sceneManager),
+        createHotReloadClient = (assetRuntime, sceneManager, options) =>
+            new HotReloadClient(assetRuntime, sceneManager, options),
+        shouldDeferManifestReload = () => false,
+        onManifestReloadDeferred = () => {},
+        onManifestReloaded = () => {},
     }) {
         RequireMethod(platform, "Start", "a platform");
         RequireMethod(platform, "Stop", "a platform");
@@ -54,6 +57,15 @@ export class BrowserRuntime {
                 "BrowserRuntime hot-reload factory must be a function.",
             );
         }
+        if (typeof shouldDeferManifestReload !== "function") {
+            throw new TypeError("BrowserRuntime requires a manifest reload guard.");
+        }
+        if (typeof onManifestReloadDeferred !== "function") {
+            throw new TypeError("BrowserRuntime requires a deferred reload callback.");
+        }
+        if (typeof onManifestReloaded !== "function") {
+            throw new TypeError("BrowserRuntime requires a manifest reload callback.");
+        }
         if (
             signal !== null &&
             (typeof signal.aborted !== "boolean" ||
@@ -74,6 +86,9 @@ export class BrowserRuntime {
         this._createRuntimeModules = createRuntimeModules;
         this._createEngine = createEngine;
         this._createHotReloadClient = createHotReloadClient;
+        this._shouldDeferManifestReload = shouldDeferManifestReload;
+        this._onManifestReloadDeferred = onManifestReloadDeferred;
+        this._onManifestReloaded = onManifestReloaded;
         this._inputSource = null;
         this._inputManager = null;
         this._assetRuntime = null;
@@ -134,6 +149,8 @@ export class BrowserRuntime {
             SceneManager: this._sceneManager,
             GetAssetMetadata: () => this.GetAssetMetadata(),
             GpuTiming: this._gpuTiming,
+            NotifyManifestReloadMayProceed: () =>
+                this._hotReloadClient?.NotifyManifestReloadMayProceed(),
         });
     }
 
@@ -181,6 +198,13 @@ export class BrowserRuntime {
             this._hotReloadClient = this._createHotReloadClient(
                 this._assetRuntime,
                 this._sceneManager,
+                {
+                    canReloadManifest: () =>
+                        !this._shouldDeferManifestReload(),
+                    onManifestReloadDeferred: (isDeferred) =>
+                        this._onManifestReloadDeferred(isDeferred),
+                    onManifestReloaded: () => this._onManifestReloaded(),
+                },
             );
             this._hotReloadClient.Connect();
             this._inputSource.Start();

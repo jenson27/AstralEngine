@@ -125,12 +125,15 @@ export class SceneManager {
         }
     }
 
-    LoadSceneDataSession(data) {
+    LoadSceneDataSession(data, sourceUrl = null) {
         if (typeof this._sceneLoader.LoadDataAsync !== "function") {
             throw new TypeError("Scene loader cannot load scene data.");
         }
+        if (sourceUrl !== null && (typeof sourceUrl !== "string" || sourceUrl.trim() === "")) {
+            throw new TypeError("Scene source URL must be a non-empty string or null.");
+        }
 
-        return this._LoadCandidate(null, (options) =>
+        return this._LoadCandidate(sourceUrl, (options) =>
             this._sceneLoader.LoadDataAsync(data, options),
         );
     }
@@ -152,6 +155,34 @@ export class SceneManager {
             session,
         });
         return previousSession;
+    }
+
+    SetSceneSessionUrl(session, url) {
+        this._RequireNotDisposed();
+        if (
+            !this._sceneSessions.has(session) ||
+            typeof url !== "string" ||
+            url.trim() === ""
+        ) {
+            throw new TypeError("Scene session and source URL are required.");
+        }
+        if (session.Url === url) {
+            return session;
+        }
+
+        const updatedSession = Object.freeze({ Scene: session.Scene, Url: url });
+        const assetScope = this._sceneSessions.get(session);
+        this._sceneSessions.delete(session);
+        this._sceneSessions.set(updatedSession, assetScope);
+        if (this._activeSceneSession === session) {
+            this._activeSceneSession = updatedSession;
+            this._Notify({
+                type: "active-session",
+                previousSession: session,
+                session: updatedSession,
+            });
+        }
+        return updatedSession;
     }
 
     DisposeSceneSession(session) {

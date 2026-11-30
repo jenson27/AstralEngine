@@ -70,7 +70,19 @@ function CountTriggers(frames) {
 }
 
 export class SpriteAnimationDocument {
-    constructor({ assetId, relativePath, content, hash, texture, loadError = null }) {
+    constructor({
+        assetId,
+        relativePath,
+        content,
+        hash,
+        texture,
+        loadError = null,
+        isDraft = false,
+        manifestDescriptor = null,
+        textureRegistration = null,
+        id = null,
+        title = null,
+    }) {
         if (typeof assetId !== "string" || assetId.trim() === "") {
             throw new TypeError("Sprite animation document requires an asset ID.");
         }
@@ -81,13 +93,19 @@ export class SpriteAnimationDocument {
             throw new TypeError("Sprite animation document content must be text.");
         }
 
-        this.Id = `sprite-animation-document:${relativePath}`;
+        this.Id = id ?? `sprite-animation-document:${relativePath}`;
         this.AssetId = assetId;
         this.RelativePath = relativePath;
-        this.Title = relativePath.split("/").at(-1);
+        this.Title = title ?? relativePath.split("/").at(-1);
         this.Texture = texture ?? null;
         this._hash = hash;
         this._loadError = loadError;
+        this._isDraft = isDraft;
+        this._manifestDescriptor = manifestDescriptor
+            ? CloneJson(manifestDescriptor)
+            : null;
+        this._texturesByAssetId = new Map();
+        this._textureRegistrationsByAssetId = new Map();
         this._listeners = new Set();
         this._undoStack = [];
         this._redoStack = [];
@@ -96,13 +114,26 @@ export class SpriteAnimationDocument {
         this._parseError = null;
         this._isDisposed = false;
         this._LoadContent(content);
+        if (this._definition?.textureAssetId && this.Texture) {
+            this._texturesByAssetId.set(
+                this._definition.textureAssetId,
+                this.Texture,
+            );
+            if (textureRegistration) {
+                this._textureRegistrationsByAssetId.set(
+                    this._definition.textureAssetId,
+                    CloneJson(textureRegistration),
+                );
+            }
+        }
     }
 
     get IsDirty() {
         return Boolean(
-            this._definition &&
-            JSON.stringify(this._definition) !==
-                JSON.stringify(this._savedDefinition),
+            this._isDraft ||
+            (this._definition &&
+                JSON.stringify(this._definition) !==
+                    JSON.stringify(this._savedDefinition)),
         );
     }
 
@@ -129,6 +160,7 @@ export class SpriteAnimationDocument {
             parseError: this._parseError,
             canUndo: this.CanUndo,
             canRedo: this.CanRedo,
+            isDraft: this._isDraft,
         };
     }
 
@@ -138,6 +170,31 @@ export class SpriteAnimationDocument {
 
     GetSelectedTexture() {
         return this.Texture;
+    }
+
+    GetManifestDescriptor() {
+        return this._manifestDescriptor
+            ? CloneJson(this._manifestDescriptor)
+            : null;
+    }
+
+    GetCurrentTextureRegistration() {
+        const assetId = this._definition?.textureAssetId;
+        const descriptor = this._textureRegistrationsByAssetId.get(assetId);
+        return descriptor ? CloneJson(descriptor) : null;
+    }
+
+    RenameDraft(name) {
+        if (!this._isDraft) {
+            throw new Error("Only a new sprite animation draft can be renamed.");
+        }
+        if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(name ?? "")) {
+            throw new TypeError("Use letters, numbers, underscores, or hyphens for the asset name.");
+        }
+        this.AssetId = `sprite-animation:${name}`;
+        this.RelativePath = `animations/${name}.sprite-animation.json`;
+        this.Title = `${name}.sprite-animation.json`;
+        this._Notify();
     }
 
     Subscribe(listener) {
@@ -246,6 +303,59 @@ export class SpriteAnimationDocument {
         });
     }
 
+    SetGrid(grid) {
+        if (!grid || typeof grid !== "object" || Array.isArray(grid)) {
+            throw new TypeError("Sprite sheet grid must be an object.");
+        }
+        this._ApplyEdit("Change sprite sheet grid", (definition) => {
+            definition.grid = {
+                ...definition.grid,
+                ...CloneJson(grid),
+            };
+        });
+    }
+
+    SetTexture(assetId, texture, registration = null) {
+        if (typeof assetId !== "string" || assetId.trim() === "") {
+            throw new TypeError("Sprite texture asset ID must be a non-empty string.");
+        }
+        if (
+            !texture?.bitmap ||
+            !Number.isSafeInteger(texture.width) ||
+            texture.width <= 0 ||
+            !Number.isSafeInteger(texture.height) ||
+            texture.height <= 0
+        ) {
+            throw new TypeError("Sprite texture image is invalid.");
+        }
+        if (!this._definition) {
+            throw new Error("Sprite animation JSON must be valid before editing.");
+        }
+        if (this._definition.textureAssetId === assetId) {
+            if (texture !== this.Texture) {
+                texture.bitmap.close?.();
+            }
+            return false;
+        }
+        if (registration !== null) {
+            if (!registration || registration.typeId !== "texture") {
+                throw new TypeError("Sprite texture registration is invalid.");
+            }
+            this._textureRegistrationsByAssetId.set(assetId, CloneJson(registration));
+        } else {
+            this._textureRegistrationsByAssetId.delete(assetId);
+        }
+        if (this._definition?.textureAssetId) {
+            this._texturesByAssetId.set(this._definition.textureAssetId, this.Texture);
+        }
+        this._texturesByAssetId.set(assetId, texture);
+        this.Texture = texture;
+        this._ApplyEdit("Change sprite sheet image", (definition) => {
+            definition.textureAssetId = assetId;
+        });
+        return true;
+    }
+
     AddFrames(clipName, frameIndices, selectedStep = null) {
         this._RequireClip(clipName);
         if (
@@ -331,6 +441,8 @@ export class SpriteAnimationDocument {
         }
         this._definition = CloneJson(edit.before);
         this._redoStack.push(edit);
+        this._SyncTextureToDefinition();
+        this._PruneUnusedTextures();
         this._Notify();
         return true;
     }
@@ -342,6 +454,8 @@ export class SpriteAnimationDocument {
         }
         this._definition = CloneJson(edit.after);
         this._undoStack.push(edit);
+        this._SyncTextureToDefinition();
+        this._PruneUnusedTextures();
         this._Notify();
         return true;
     }
@@ -353,12 +467,19 @@ export class SpriteAnimationDocument {
         return JSON.stringify(this._definition, null, 4) + "\n";
     }
 
-    MarkSaved(hash, savedDefinition) {
+    MarkSaved(hash, savedDefinition, manifestDescriptor = this._manifestDescriptor) {
         if (!/^[a-f0-9]{64}$/.test(hash ?? "")) {
             throw new TypeError("Saved sprite animation hash is invalid.");
         }
         this._savedDefinition = CloneJson(savedDefinition);
         this._hash = hash;
+        this._isDraft = false;
+        this._manifestDescriptor = manifestDescriptor
+            ? CloneJson(manifestDescriptor)
+            : null;
+        this._textureRegistrationsByAssetId.delete(
+            this._definition?.textureAssetId,
+        );
         this._Notify();
     }
 
@@ -366,16 +487,36 @@ export class SpriteAnimationDocument {
         return this._hash;
     }
 
-    Reload(content, hash, texture = this.Texture) {
+    Reload(content, hash, texture = this.Texture, manifestDescriptor = this._manifestDescriptor) {
         this._undoStack.length = 0;
         this._redoStack.length = 0;
         this._hash = hash;
         this._loadError = null;
-        if (texture !== this.Texture) {
-            this.Texture?.bitmap?.close?.();
-            this.Texture = texture ?? null;
+        this._isDraft = false;
+        this._manifestDescriptor = manifestDescriptor
+            ? CloneJson(manifestDescriptor)
+            : null;
+        for (const previousTexture of new Set(this._texturesByAssetId.values())) {
+            if (previousTexture !== texture) {
+                previousTexture?.bitmap?.close?.();
+            }
         }
+        if (
+            this.Texture !== texture &&
+            ![...this._texturesByAssetId.values()].includes(this.Texture)
+        ) {
+            this.Texture?.bitmap?.close?.();
+        }
+        this.Texture = texture ?? null;
+        this._texturesByAssetId.clear();
+        this._textureRegistrationsByAssetId.clear();
         this._LoadContent(content);
+        if (this._definition?.textureAssetId && this.Texture) {
+            this._texturesByAssetId.set(
+                this._definition.textureAssetId,
+                this.Texture,
+            );
+        }
         this._Notify();
     }
 
@@ -384,8 +525,15 @@ export class SpriteAnimationDocument {
             return;
         }
         this._isDisposed = true;
-        this.Texture?.bitmap?.close?.();
+        for (const texture of new Set(this._texturesByAssetId.values())) {
+            texture?.bitmap?.close?.();
+        }
+        if (!this._texturesByAssetId.has(this._definition?.textureAssetId)) {
+            this.Texture?.bitmap?.close?.();
+        }
         this.Texture = null;
+        this._texturesByAssetId.clear();
+        this._textureRegistrationsByAssetId.clear();
         this._listeners.clear();
     }
 
@@ -466,6 +614,36 @@ export class SpriteAnimationDocument {
         definition.clips[clipName].frames = frames;
     }
 
+    _SyncTextureToDefinition() {
+        const assetId = this._definition?.textureAssetId;
+        this.Texture = this._texturesByAssetId.get(assetId) ?? null;
+    }
+
+    _PruneUnusedTextures() {
+        const retainedAssetIds = new Set();
+        const retainDefinitionTexture = (definition) => {
+            if (typeof definition?.textureAssetId === "string") {
+                retainedAssetIds.add(definition.textureAssetId);
+            }
+        };
+        retainDefinitionTexture(this._definition);
+        for (const edit of [...this._undoStack, ...this._redoStack]) {
+            retainDefinitionTexture(edit.before);
+            retainDefinitionTexture(edit.after);
+        }
+
+        for (const [assetId, texture] of this._texturesByAssetId) {
+            if (retainedAssetIds.has(assetId)) {
+                continue;
+            }
+            this._texturesByAssetId.delete(assetId);
+            this._textureRegistrationsByAssetId.delete(assetId);
+            if (![...this._texturesByAssetId.values()].includes(texture)) {
+                texture?.bitmap?.close?.();
+            }
+        }
+    }
+
     _ApplyEdit(label, apply) {
         if (!this._definition) {
             throw new Error("Sprite animation JSON must be valid before editing.");
@@ -482,6 +660,7 @@ export class SpriteAnimationDocument {
             this._undoStack.shift();
         }
         this._redoStack.length = 0;
+        this._PruneUnusedTextures();
         this._Notify();
         return true;
     }

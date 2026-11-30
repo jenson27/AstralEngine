@@ -13,6 +13,7 @@ import { EditorSceneWorkspace } from "./scene/editor-scene-workspace.js";
 import { EditorSceneDocumentController } from "./scene/editor-scene-document-controller.js";
 import { EditorDocumentWorkspace } from "./documents/editor-document-workspace.js";
 import { ProjectJsonFileStore } from "./documents/project-json-file-store.js";
+import { ProjectImagePicker } from "./documents/project-image-picker.js";
 import { SpriteAnimationWorkspace } from "./sprite-animation/sprite-animation-workspace.js";
 import { SpriteAnimationEditorPanel } from "./sprite-animation/sprite-animation-editor-panel.js";
 import { CreateEditorComponentAuthoringCatalog } from "./component-authoring/catalog.js";
@@ -44,6 +45,7 @@ let editorSceneDocumentController = null;
 let spriteAnimationWorkspace = null;
 let spriteAnimationEditorPanel = null;
 let editorDocumentWorkspace = null;
+let projectImagePicker = null;
 let isDisposed = false;
 const startupAbortController = new AbortController();
 
@@ -59,6 +61,8 @@ function DisposeEditor() {
     spriteAnimationEditorPanel = null;
     editorDocumentWorkspace?.Dispose();
     editorDocumentWorkspace = null;
+    projectImagePicker?.Dispose();
+    projectImagePicker = null;
     editorSceneAssetTracker?.Dispose();
     editorSceneAssetTracker = null;
 
@@ -93,15 +97,17 @@ async function MountRunningApplication(runningApplication) {
         getAssetMetadata: runningApplication.GetAssetMetadata,
         assetTracker: editorSceneAssetTracker,
     });
+    const fileStore = new ProjectJsonFileStore();
+    projectImagePicker = new ProjectImagePicker();
     editorSceneWorkspace = new EditorSceneWorkspace({
         sceneManager: runningApplication.SceneManager,
         commandHistory: editorCommandHistory,
         selection: editorSelection,
+        fileStore,
         canChangeActiveScene: () =>
             !editorSceneAuthoringController?.IsBusy,
         logger: AstralLogger,
     });
-    const fileStore = new ProjectJsonFileStore();
     spriteAnimationWorkspace = new SpriteAnimationWorkspace({
         getAssetMetadata: () => runningApplication.GetAssetMetadata(),
         fileStore,
@@ -120,6 +126,8 @@ async function MountRunningApplication(runningApplication) {
         workspace: editorSceneWorkspace,
         documentWorkspace: editorDocumentWorkspace,
         documentAdapter: editorDocumentAdapter,
+        fileStore,
+        onSceneSaved: () => runningApplication.NotifyManifestReloadMayProceed(),
         canChangeScene: () =>
             !editorSceneAuthoringController?.IsBusy,
         logger: AstralLogger,
@@ -130,6 +138,7 @@ async function MountRunningApplication(runningApplication) {
         workspace: spriteAnimationWorkspace,
         documentWorkspace: editorDocumentWorkspace,
         fileStore,
+        imagePicker: projectImagePicker,
         logger: AstralLogger,
     });
 
@@ -206,6 +215,18 @@ StartBrowserEditor({
     memoryTracker,
     game: NeutrophilGame,
     signal: startupAbortController.signal,
+    shouldDeferManifestReload: () =>
+        Boolean(editorSceneWorkspace?.ActiveDocument?.documentSession.IsDirty),
+    onManifestReloadDeferred: (isDeferred) => {
+        const reloadStatus = root?.querySelector('[data-role="manifest-reload-status"]');
+        if (reloadStatus) {
+            reloadStatus.textContent = isDeferred
+                ? "Asset refresh pending · save or discard the active scene"
+                : "";
+        }
+    },
+    onManifestReloaded: () =>
+        window.dispatchEvent(new Event("astral:project-assets-changed")),
 })
     .then(MountRunningApplication)
     .catch(HandleEditorStartupFailure);

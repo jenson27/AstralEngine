@@ -11,6 +11,9 @@ export class HotReloadClient {
             fetchFunction = globalThis.fetch?.bind(globalThis),
             endpoint = "/api/hot-reload",
             manifestUrl = "/assets/asset-manifest.json",
+            canReloadManifest = () => true,
+            onManifestReloadDeferred = () => {},
+            onManifestReloaded = () => {},
             logger = AstralLogger,
         } = {},
     ) {
@@ -60,6 +63,15 @@ export class HotReloadClient {
         if (!logger || typeof logger.Error !== "function") {
             throw new TypeError("Hot-reload client requires a logger.");
         }
+        if (typeof canReloadManifest !== "function") {
+            throw new TypeError("Hot-reload client requires a manifest reload guard.");
+        }
+        if (typeof onManifestReloadDeferred !== "function") {
+            throw new TypeError("Hot-reload client requires a deferred reload callback.");
+        }
+        if (typeof onManifestReloaded !== "function") {
+            throw new TypeError("Hot-reload client requires a manifest reload callback.");
+        }
 
         this._assetRuntime = assetRuntime;
         this._sceneManager = sceneManager;
@@ -67,6 +79,9 @@ export class HotReloadClient {
         this._fetchFunction = fetchFunction;
         this._endpoint = endpoint;
         this._manifestUrl = manifestUrl;
+        this._canReloadManifest = canReloadManifest;
+        this._onManifestReloadDeferred = onManifestReloadDeferred;
+        this._onManifestReloaded = onManifestReloaded;
         this._logger = logger;
         this._eventSource = null;
         this._pendingAssetIds = new Set();
@@ -74,6 +89,7 @@ export class HotReloadClient {
         this._pendingManifestReload = false;
         this._isReloadBusy = false;
         this._isManifestReloading = false;
+        this._isManifestReloadDeferred = false;
         this._isReloadReady = false;
         this._isDisposed = false;
         this._hasReportedConnectionError = false;
@@ -133,6 +149,7 @@ export class HotReloadClient {
 
     CommitAtFrameBoundary() {
         if (!this._isReloadReady) {
+            this._ProcessPendingReloads();
             return false;
         }
 
@@ -176,6 +193,10 @@ export class HotReloadClient {
             });
 
         return true;
+    }
+
+    NotifyManifestReloadMayProceed() {
+        this._ProcessPendingReloads();
     }
 
     Dispose() {
@@ -266,6 +287,24 @@ export class HotReloadClient {
         }
 
         if (this._pendingManifestReload) {
+            let canReload;
+            try {
+                canReload = this._canReloadManifest();
+            } catch (error) {
+                this._logger.Error("Manifest reload guard failed; reload remains pending.", error);
+                canReload = false;
+            }
+            if (!canReload) {
+                if (!this._isManifestReloadDeferred) {
+                    this._isManifestReloadDeferred = true;
+                    this._NotifyManifestReloadDeferred(true);
+                }
+                return;
+            }
+            if (this._isManifestReloadDeferred) {
+                this._isManifestReloadDeferred = false;
+                this._NotifyManifestReloadDeferred(false);
+            }
             this._pendingManifestReload = false;
             void this._ReloadPendingManifest();
             return;
@@ -378,6 +417,11 @@ export class HotReloadClient {
             this._logger.Info?.("Asset manifest hot reloaded.", {
                 sceneUrl,
             });
+            try {
+                this._onManifestReloaded();
+            } catch (callbackError) {
+                this._logger.Error("Manifest reload notification failed.", callbackError);
+            }
         } catch (error) {
             if (
                 candidateRuntimeActive &&
@@ -465,6 +509,14 @@ export class HotReloadClient {
             ).pathname;
         } catch {
             return "";
+        }
+    }
+
+    _NotifyManifestReloadDeferred(isDeferred) {
+        try {
+            this._onManifestReloadDeferred(isDeferred);
+        } catch (error) {
+            this._logger.Error("Manifest reload status notification failed.", error);
         }
     }
 }

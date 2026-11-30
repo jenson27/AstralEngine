@@ -1,0 +1,89 @@
+{
+  "format": "astral-scene",
+  "version": 1,
+  "name": "Untitled Scene",
+  "activeCameraEntityId": "2d9cd431-f825-4cf5-8d37-1972b2e2d927",
+  "assets": [
+    "builtin:cube",
+    "material:grass"
+  ],
+  "entities": [
+    {
+      "name": "Main Camera",
+      "id": "2d9cd431-f825-4cf5-8d37-1972b2e2d927",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [
+              0,
+              0,
+              3
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "typeId": "camera",
+          "version": 1,
+          "data": {
+            "projectionType": "perspective",
+            "fieldOfView": 1.0471975511965976,
+            "orthographicSize": 5,
+            "nearPlane": 0.1,
+            "farPlane": 100
+          }
+        }
+      ]
+    },
+    {
+      "name": "Entity",
+      "id": "c8269ffe-057c-4e54-a871-343d33e4163e",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "typeId": "meshRenderer",
+          "version": 1,
+          "data": {
+            "meshAssetId": "builtin:cube",
+            "materialsBySlot": {
+              "side": "material:grass",
+              "top": "material:grass",
+              "bottom": "material:grass"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

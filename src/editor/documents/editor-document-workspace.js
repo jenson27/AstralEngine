@@ -45,8 +45,9 @@ export class EditorDocumentWorkspace {
         this._sceneView = rootElement.querySelector("#editor-scene-document-view");
         this._animationView = rootElement.querySelector("#editor-sprite-animation-workspace");
         this._status = rootElement.querySelector('[data-role="editor-document-status"]');
-        this._sceneExportButton = rootElement.querySelector("#editor-export-scene");
-        this._sceneImportButton = rootElement.querySelector("#editor-import-scene");
+        this._sceneSaveButton = rootElement.querySelector("#editor-save-scene");
+        this._sceneSaveAsButton = rootElement.querySelector("#editor-save-scene-as");
+        this._sceneFileMenu = rootElement.querySelector("#editor-file-menu");
         this._unsubscribers = [
             sceneWorkspace.Subscribe(() => this._HandleProviderChange("scene")),
             animationWorkspace.Subscribe(() => this._HandleProviderChange("sprite-animation")),
@@ -205,17 +206,20 @@ export class EditorDocumentWorkspace {
         const activeDocument = this.GetDocument(snapshot.activeDocumentId);
         const isAnimation = activeDocument?.kind === "sprite-animation";
         this._root.dataset.activeDocumentKind = activeDocument?.kind ?? "none";
+        if (this._sceneFileMenu) {
+            this._sceneFileMenu.hidden = isAnimation;
+        }
         if (this._sceneView) {
             this._sceneView.hidden = isAnimation;
         }
         if (this._animationView) {
             this._animationView.hidden = !isAnimation;
         }
-        if (this._sceneExportButton) {
-            this._sceneExportButton.hidden = isAnimation;
+        if (this._sceneSaveButton) {
+            this._sceneSaveButton.hidden = isAnimation;
         }
-        if (this._sceneImportButton) {
-            this._sceneImportButton.hidden = isAnimation;
+        if (this._sceneSaveAsButton) {
+            this._sceneSaveAsButton.hidden = isAnimation;
         }
         if (this._status) {
             this._status.textContent = activeDocument

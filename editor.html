@@ -11,28 +11,34 @@
     <link rel="stylesheet" href="/src/editor/panels/inspector/inspector-panel.css" />
     <link rel="stylesheet" href="/src/editor/panels/asset-browser/asset-browser-panel.css" />
     <link rel="stylesheet" href="/src/editor/sprite-animation/sprite-animation-editor.css" />
+    <link rel="stylesheet" href="/src/editor/documents/project-image-picker.css" />
   </head>
   <body>
     <main id="editor-shell">
       <header class="editor-toolbar">
-        <strong>Astral Engine</strong>
-        <span>Editor · Version 1</span>
+        <div class="editor-project-menus" aria-label="Project actions">
+          <details class="editor-menu">
+            <summary>New</summary>
+            <div class="editor-menu-items" role="menu">
+              <button id="editor-create-scene" type="button" role="menuitem">Scene</button>
+              <button id="editor-create-sprite-animation" type="button" role="menuitem">Sprite Animation</button>
+            </div>
+          </details>
+          <details id="editor-file-menu" class="editor-menu">
+            <summary>File</summary>
+            <div class="editor-menu-items" role="menu">
+              <button id="editor-save-scene" type="button" role="menuitem" disabled>Save</button>
+              <button id="editor-save-scene-as" type="button" role="menuitem" disabled>Save As…</button>
+            </div>
+          </details>
+        </div>
+        <span class="editor-version">Editor · Version 1</span>
         <div class="editor-document-controls" aria-label="Editor document">
           <output data-role="editor-document-status" aria-live="polite">
             Editor document · Loading
           </output>
-          <button id="editor-export-scene" type="button" disabled>
-            Export Scene JSON
-          </button>
-          <button id="editor-import-scene" type="button" disabled>
-            Import Scene JSON
-          </button>
-          <input
-            id="editor-import-scene-file"
-            type="file"
-            accept=".json,application/json"
-            hidden
-          />
+          <output data-role="manifest-reload-status" aria-live="polite"></output>
+          <strong class="editor-brand">Astral Engine</strong>
         </div>
       </header>
       <div class="editor-workspace">
@@ -120,6 +126,7 @@
       <h2 id="editor-unsaved-close-title">Unsaved scene changes</h2>
       <p id="editor-unsaved-close-message"></p>
       <div class="editor-unsaved-close-actions">
+        <button type="button" data-unsaved-action="save">Save</button>
         <button type="button" data-unsaved-action="export">Export Copy</button>
         <button type="button" data-unsaved-action="discard">Discard</button>
         <button type="button" data-unsaved-action="cancel">Cancel</button>
@@ -138,6 +145,41 @@
         <button value="discard">Discard</button>
         <button value="cancel">Cancel</button>
       </form>
+    </dialog>
+    <dialog id="editor-save-scene-as-dialog" class="editor-project-dialog" aria-labelledby="editor-save-scene-as-title">
+      <h2 id="editor-save-scene-as-title">Save Scene As</h2>
+      <label class="editor-project-field">
+        Project path
+        <input data-role="scene-save-path" type="text" autocomplete="off" spellcheck="false" />
+      </label>
+      <p data-role="scene-save-message" aria-live="polite"></p>
+      <div class="editor-project-dialog-actions">
+        <button type="button" data-scene-save-action="cancel">Cancel</button>
+        <button type="button" data-scene-save-action="save">Save</button>
+      </div>
+    </dialog>
+    <dialog id="editor-create-animation-dialog" class="editor-project-dialog" aria-labelledby="editor-create-animation-title">
+      <h2 id="editor-create-animation-title">Create Sprite Animation</h2>
+      <label class="editor-project-field">
+        Asset name
+        <input data-role="animation-create-name" type="text" autocomplete="off" spellcheck="false" placeholder="hero" />
+      </label>
+      <div class="editor-project-field">
+        <span>Sprite sheet image</span>
+        <button type="button" data-animation-create-action="choose-image">Choose Image…</button>
+        <output data-role="animation-create-image">No image selected</output>
+      </div>
+      <fieldset class="editor-grid-fields">
+        <legend>Frame grid</legend>
+        <label>Frame width <input data-role="animation-grid-width" type="number" min="1" step="1" value="64" /></label>
+        <label>Frame height <input data-role="animation-grid-height" type="number" min="1" step="1" value="64" /></label>
+        <label>Columns <input data-role="animation-grid-columns" type="number" min="1" step="1" value="1" /></label>
+      </fieldset>
+      <p data-role="animation-create-message" aria-live="polite"></p>
+      <div class="editor-project-dialog-actions">
+        <button type="button" data-animation-create-action="cancel">Cancel</button>
+        <button type="button" data-animation-create-action="create">Create Draft</button>
+      </div>
     </dialog>
     <script type="module" src="/src/editor/main.js"></script>
   </body>

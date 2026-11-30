@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { EditorCommandHistory } from "../../src/editor/state/editor-command-history.js";
 import { EditorSceneWorkspace } from "../../src/editor/scene/editor-scene-workspace.js";
+import { EditorSceneDocumentController } from "../../src/editor/scene/editor-scene-document-controller.js";
 
 class FakeSceneManager {
     constructor() {
@@ -81,6 +82,30 @@ function CreateWorkspace() {
     });
     return { commandHistory, sceneManager, workspace };
 }
+
+test("scene creation reports asynchronous workspace failures", async () => {
+    const messages = [];
+    const errors = [];
+    const controller = Object.create(EditorSceneDocumentController.prototype);
+    Object.assign(controller, {
+        _isDisposed: false,
+        _workspace: {
+            async CreateScene() {
+                throw new Error("Scene loading failed.");
+            },
+        },
+        _SetDocumentMessage(message) {
+            messages.push(message);
+        },
+        _LogError(message, error) {
+            errors.push({ message, error });
+        },
+    });
+
+    assert.equal(await controller.CreateScene(), null);
+    assert.match(messages[0], /Could not create scene: Scene loading failed\./);
+    assert.equal(errors[0].error.message, "Scene loading failed.");
+});
 
 test("opening an asset scene twice activates its existing document", async (context) => {
     const { sceneManager, workspace } = CreateWorkspace();

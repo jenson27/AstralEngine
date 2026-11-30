@@ -157,6 +157,34 @@ function GetPanelElements(root) {
     };
 }
 
+test("panel supports a missing window and disposes its project asset listener", (context) => {
+    InstallFakeDom(context);
+    assert.equal(typeof globalThis.window, "undefined");
+
+    const addedListeners = [];
+    const removedListeners = [];
+    const eventTarget = {
+        addEventListener(type, listener) {
+            addedListeners.push({ type, listener });
+        },
+        removeEventListener(type, listener) {
+            removedListeners.push({ type, listener });
+        },
+    };
+    const panel = new AssetBrowserPanel(new FakeElement(), {
+        eventTarget,
+        fetcher: async () => CreateAssetResponse([]),
+    });
+    context.after(() => panel.Dispose());
+
+    assert.equal(addedListeners.length, 1);
+    assert.equal(addedListeners[0].type, "astral:project-assets-changed");
+
+    panel.Dispose();
+
+    assert.deepEqual(removedListeners, addedListeners);
+});
+
 test("panel status counts filtered files and visible folders", async (context) => {
     InstallFakeDom(context);
     const entries = [

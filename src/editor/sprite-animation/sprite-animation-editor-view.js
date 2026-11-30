@@ -79,11 +79,19 @@ export class SpriteAnimationEditorView {
 
         const toolbar = CreateElement("header", "sprite-animation-toolbar");
         const heading = CreateElement("h1", "sprite-animation-title", snapshot?.title ?? "Sprite Animation");
+        if (snapshot?.isDraft) {
+            const draftName = CreateElement("input", "sprite-animation-draft-name");
+            draftName.type = "text";
+            draftName.value = snapshot.title.replace(/\.sprite-animation\.json$/, "");
+            draftName.dataset.role = "draft-name";
+            draftName.setAttribute("aria-label", "Sprite animation asset name");
+            toolbar.append(draftName, CreateButton("rename-draft", "Use Name"));
+        }
         const undo = CreateButton("undo", "Undo");
         undo.disabled = !snapshot?.canUndo;
         const redo = CreateButton("redo", "Redo");
         redo.disabled = !snapshot?.canRedo;
-        const save = CreateButton("save", "Save");
+        const save = CreateButton("save", snapshot?.isDraft ? "Create Asset" : "Save");
         save.disabled = !snapshot?.isDirty || Boolean(snapshot?.validationError);
         const status = CreateElement("output", "sprite-animation-status");
         status.setAttribute("aria-live", "polite");
@@ -101,12 +109,26 @@ export class SpriteAnimationEditorView {
 
         if (state.conflict) {
             const conflictPanel = CreateElement("section", "sprite-animation-conflict");
-            conflictPanel.append(
-                CreateElement("p", "", "This file changed outside the editor."),
-                CreateButton("reload-latest", "Reload latest file"),
-                CreateButton("overwrite-latest", "Overwrite with editor version"),
-            );
+            conflictPanel.append(CreateElement(
+                "p",
+                "",
+                state.conflict.canOverwrite
+                    ? "This file changed outside the editor."
+                    : "The asset manifest entry changed. Save or discard the scene before retrying, or rename this draft if its ID is in use.",
+            ));
+            conflictPanel.append(CreateButton("reload-latest", "Reload latest file"));
+            if (state.conflict.canOverwrite) {
+                conflictPanel.append(CreateButton("overwrite-latest", "Overwrite with editor version"));
+            }
             editor.append(conflictPanel);
+        }
+
+        if (snapshot.isDraft) {
+            editor.append(CreateElement(
+                "p",
+                "sprite-animation-draft-notice",
+                "This is a new draft. Create Asset writes the animation file and registers it in the project.",
+            ));
         }
 
         if (snapshot.parseError || !snapshot.definition) {
@@ -135,8 +157,8 @@ export class SpriteAnimationEditorView {
         const layout = CreateElement("div", "sprite-animation-layout");
 
         const left = CreateElement("aside", "sprite-animation-sidebar");
-        left.append(this._RenderClipList(definition, clipName));
         left.append(this._RenderSpriteSheet(definition, texture, selectedSheetFrames));
+        left.append(this._RenderClipList(definition, clipName));
 
         const center = CreateElement("div", "sprite-animation-center");
         const preview = CreateElement("section", "sprite-animation-preview");
@@ -194,12 +216,20 @@ export class SpriteAnimationEditorView {
         const section = CreateElement("section", "sprite-animation-sheet");
         section.append(CreateElement("h2", "", "Sprite sheet"));
         const grid = definition.grid;
+        section.append(CreateButton("change-image", "Change Image…", "sprite-animation-change-image"));
+        const gridSettings = CreateElement("details", "sprite-animation-grid-settings");
+        gridSettings.append(
+            CreateElement("summary", "", "Grid settings"),
+            this._RenderGridFields(grid),
+        );
+        section.append(gridSettings);
         const rows = GetRows(texture, grid);
         const frameCount = rows * (grid?.columns ?? 0);
         if (!texture?.bitmap || frameCount <= 0) {
             section.append(CreateElement("p", "sprite-animation-muted", "Sprite sheet preview is unavailable."));
             return section;
         }
+        section.append(CreateElement("h3", "sprite-animation-frames-heading", "Frames"));
         const cells = CreateElement("div", "sprite-animation-sheet-grid");
         cells.style.setProperty("--sprite-sheet-columns", grid.columns);
         for (let frameIndex = 0; frameIndex < frameCount; frameIndex += 1) {
@@ -216,6 +246,41 @@ export class SpriteAnimationEditorView {
         const add = CreateButton("add-frames", "Add selected frames to clip", "sprite-animation-add-frames");
         add.disabled = selectedSheetFrames.size === 0;
         section.append(cells, add);
+        return section;
+    }
+
+    _RenderGridFields(grid = {}) {
+        const section = CreateElement("fieldset", "sprite-animation-grid-fields");
+        section.append(CreateElement("legend", "", "Frame grid"));
+        const fields = [
+            ["frameWidth", "Frame width"],
+            ["frameHeight", "Frame height"],
+            ["columns", "Columns"],
+            ["marginX", "Margin X"],
+            ["marginY", "Margin Y"],
+            ["spacingX", "Spacing X"],
+            ["spacingY", "Spacing Y"],
+        ];
+        for (const [field, label] of fields) {
+            const wrapper = CreateElement("label", "sprite-animation-grid-field", label);
+            const input = CreateElement("input");
+            input.type = "number";
+            input.step = "1";
+            input.min = field.startsWith("margin") || field.startsWith("spacing") ? "0" : "1";
+            input.value = field === "marginX"
+                ? grid.margin?.[0] ?? 0
+                : field === "marginY"
+                    ? grid.margin?.[1] ?? 0
+                    : field === "spacingX"
+                        ? grid.spacing?.[0] ?? 0
+                        : field === "spacingY"
+                            ? grid.spacing?.[1] ?? 0
+                            : grid[field] ?? "";
+            input.dataset.gridField = field;
+            input.setAttribute("aria-label", label);
+            wrapper.append(input);
+            section.append(wrapper);
+        }
         return section;
     }
 

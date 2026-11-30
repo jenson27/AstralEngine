@@ -1,4 +1,5 @@
 import { AstralLogger } from "../../diagnostics/logger.js";
+import { JsonFormat } from "../../serialization/json-format.js";
 import { EditorDocumentSession } from "../documents/editor-document-session.js";
 
 function GetFileName(path) {
@@ -21,11 +22,19 @@ function GetAssetRelativePath(url) {
     }
 }
 
+function GetAssetUrl(relativePath) {
+    return "/assets/" + relativePath
+        .split("/")
+        .map((segment) => encodeURIComponent(segment))
+        .join("/");
+}
+
 export class EditorSceneWorkspace {
     constructor({
         sceneManager,
         commandHistory,
         selection,
+        fileStore = null,
         canChangeActiveScene = () => true,
         logger = AstralLogger,
     }) {
@@ -66,6 +75,7 @@ export class EditorSceneWorkspace {
         this._sceneManager = sceneManager;
         this._history = commandHistory;
         this._selection = selection;
+        this._fileStore = fileStore;
         this._canChangeActiveScene = canChangeActiveScene;
         this._logger = logger;
         this._documents = new Map();
@@ -88,6 +98,9 @@ export class EditorSceneWorkspace {
                 relativePath,
                 relativePath ? GetFileName(relativePath) : activeSession.Scene.Name,
             );
+            if (relativePath && this._fileStore) {
+                document.fileHashPromise = this._LoadFileHash(document);
+            }
             this._activeDocumentId = document.id;
             this._history.SetScene(activeSession.Scene);
         }
@@ -156,12 +169,113 @@ export class EditorSceneWorkspace {
                 return currentDocument;
             }
 
-            const sceneSession = await this._sceneManager.LoadSceneSession(url);
+            let sceneSession;
+            let fileHash = null;
+            if (this._fileStore) {
+                const fileData = await this._fileStore.Read(relativePath);
+                fileHash = fileData.hash;
+                sceneSession = await this._sceneManager.LoadSceneDataSession(
+                    JsonFormat.Parse(fileData.content),
+                    url,
+                );
+            } else {
+                sceneSession = await this._sceneManager.LoadSceneSession(url);
+            }
             return this._RegisterAndActivate(sceneSession, {
                 relativePath,
                 title: GetFileName(relativePath),
+                fileHash,
             });
         });
+    }
+
+    CreateScene(name = "Untitled Scene") {
+        this._RequireNotDisposed();
+        if (typeof name !== "string" || name.trim() === "") {
+            throw new TypeError("New scene name must be a non-empty string.");
+        }
+        if (typeof globalThis.crypto?.randomUUID !== "function") {
+            throw new Error("This browser cannot create a scene entity ID.");
+        }
+        const cameraId = globalThis.crypto.randomUUID();
+        const data = {
+            format: "astral-scene",
+            version: 1,
+            name: name.trim(),
+            assets: [],
+            activeCameraEntityId: cameraId,
+            entities: [
+                {
+                    name: "Main Camera",
+                    id: cameraId,
+                    components: [
+                        {
+                            typeId: "transform",
+                            version: 1,
+                            data: {
+                                position: [0, 0, 3],
+                                rotation: [0, 0, 0],
+                                scale: [1, 1, 1],
+                            },
+                        },
+                        {
+                            typeId: "camera",
+                            version: 1,
+                            data: {
+                                fieldOfView: Math.PI / 3,
+                                nearPlane: 0.1,
+                                farPlane: 100,
+                            },
+                        },
+                    ],
+                },
+            ],
+        };
+        return this.OpenImportedScene(data, `${data.name}.scene.json`).then(
+            (document) => {
+                document.documentSession.MarkDirty(document.sceneSession.Scene);
+                return document;
+            },
+        );
+    }
+
+    SetDocumentPath(documentId, relativePath, fileHash, savedRevision) {
+        this._RequireNotDisposed();
+        const document = this._documents.get(documentId);
+        if (!document) {
+            throw new Error("Scene document is no longer open.");
+        }
+        if (
+            typeof relativePath !== "string" ||
+            relativePath.trim() === "" ||
+            !/^[a-f0-9]{64}$/.test(fileHash ?? "")
+        ) {
+            throw new TypeError("Saved scene path and hash are invalid.");
+        }
+        const existing = this._documentsByPath.get(relativePath);
+        if (existing && existing !== document) {
+            throw new Error("A scene document is already open at this path.");
+        }
+        if (typeof this._sceneManager.SetSceneSessionUrl === "function") {
+            document.sceneSession = this._sceneManager.SetSceneSessionUrl(
+                document.sceneSession,
+                GetAssetUrl(relativePath),
+            );
+        }
+        if (document.relativePath) {
+            this._documentsByPath.delete(document.relativePath);
+        }
+        document.relativePath = relativePath;
+        document.title = GetFileName(relativePath);
+        document.fileHash = fileHash;
+        document.fileHashPromise = Promise.resolve();
+        this._documentsByPath.set(relativePath, document);
+        document.documentSession.MarkSaved(
+            document.sceneSession.Scene,
+            savedRevision,
+        );
+        this._Notify({ type: "document", documentId });
+        return document;
     }
 
     OpenImportedScene(data, fileName) {
@@ -208,7 +322,7 @@ export class EditorSceneWorkspace {
         }
         if (document.documentSession.IsDirty && !discardChanges) {
             throw new Error(
-                "Export or discard unsaved changes before closing this scene.",
+                "Save or discard unsaved changes before closing this scene.",
             );
         }
 
@@ -265,7 +379,7 @@ export class EditorSceneWorkspace {
         return queuedOperation;
     }
 
-    async _RegisterAndActivate(sceneSession, { relativePath, title }) {
+    async _RegisterAndActivate(sceneSession, { relativePath, title, fileHash = null }) {
         if (this._isDisposed) {
             await this._sceneManager.DisposeSceneSession(sceneSession);
             throw new Error("Editor scene workspace has been disposed.");
@@ -281,6 +395,7 @@ export class EditorSceneWorkspace {
             sceneSession,
             relativePath,
             title,
+            fileHash,
         );
         try {
             this.ActivateDocument(document.id);
@@ -292,11 +407,13 @@ export class EditorSceneWorkspace {
         }
     }
 
-    _CreateDocument(sceneSession, relativePath, title) {
+    _CreateDocument(sceneSession, relativePath, title, fileHash = null) {
         const document = {
             id: `scene-document-${this._nextDocumentId++}`,
             title,
             relativePath,
+            fileHash,
+            fileHashPromise: Promise.resolve(),
             sceneSession,
             documentSession: new EditorDocumentSession(
                 this._history,
@@ -316,6 +433,15 @@ export class EditorSceneWorkspace {
             }),
         );
         return document;
+    }
+
+    async _LoadFileHash(document) {
+        try {
+            const fileData = await this._fileStore.Read(document.relativePath);
+            document.fileHash = fileData.hash;
+        } catch (error) {
+            this._logger?.Warn?.("Could not read the scene save hash.", error);
+        }
     }
 
     _GetUniqueImportedTitle(fileName) {
@@ -367,10 +493,13 @@ export class EditorSceneWorkspace {
                         ? GetFileName(relativePath)
                         : session.Scene.Name,
                 );
+                if (relativePath && this._fileStore) {
+                    document.fileHashPromise = this._LoadFileHash(document);
+                }
             }
         }
 
-        if (previousSession !== session) {
+        if (previousSession?.Scene !== session?.Scene) {
             this._selection.Clear();
         }
         this._activeDocumentId = document?.id ?? null;
@@ -379,6 +508,10 @@ export class EditorSceneWorkspace {
     }
 
     _ReplaceDocumentSession(document, sceneSession) {
+        if (document.sceneSession.Scene === sceneSession.Scene) {
+            document.sceneSession = sceneSession;
+            return;
+        }
         const previousScene = document.sceneSession.Scene;
         document.unsubscribeDocument?.();
         document.documentSession.Dispose();
@@ -391,9 +524,14 @@ export class EditorSceneWorkspace {
         const relativePath = GetAssetRelativePath(sceneSession.Url);
         document.sceneSession = sceneSession;
         document.relativePath = relativePath;
+        document.fileHash = null;
+        document.fileHashPromise = Promise.resolve();
         if (relativePath) {
             document.title = GetFileName(relativePath);
             this._documentsByPath.set(relativePath, document);
+            if (this._fileStore) {
+                document.fileHashPromise = this._LoadFileHash(document);
+            }
         } else {
             document.title = sceneSession.Scene.Name;
         }

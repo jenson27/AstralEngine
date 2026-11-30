@@ -36,11 +36,73 @@ export class ProjectJsonFileStore {
         return { content: result.content, hash: result.hash };
     }
 
+    async Exists(relativePath) {
+        const response = await this._fetcher(
+            "/api/project-json?path=" + encodeURIComponent(relativePath),
+            { cache: "no-store" },
+        );
+        if (response.status === 404) {
+            return false;
+        }
+        const result = await response.json();
+        if (!response.ok) {
+            throw new Error(
+                result?.error?.message ??
+                    `Could not check project JSON. HTTP ${response.status}.`,
+            );
+        }
+        return true;
+    }
+
     async Save(relativePath, content, expectedHash) {
+        return this._WriteJson({ path: relativePath, content, expectedHash });
+    }
+
+    async Create(relativePath, content) {
+        return this._WriteJson({ path: relativePath, content, expectedHash: null });
+    }
+
+    async SaveAssetTransaction({ files, manifestUpserts }) {
+        const response = await this._fetcher("/api/project-assets", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ files, manifestUpserts }),
+            cache: "no-store",
+        });
+        const result = await response.json();
+        if (response.status === 409) {
+            throw new ProjectJsonConflictError(
+                result?.error?.message ?? "Project asset changed outside the editor.",
+                result.currentHash,
+            );
+        }
+        if (!response.ok) {
+            const recoveryFiles = Array.isArray(result?.recoveryFiles)
+                ? result.recoveryFiles
+                : [];
+            const recoveryMessage = recoveryFiles.length > 0
+                ? ` Recovery files: ${recoveryFiles.join(", ")}.`
+                : "";
+            throw new Error(
+                (result?.error?.message ??
+                    `Could not save project assets. HTTP ${response.status}.`) +
+                    recoveryMessage,
+            );
+        }
+        if (
+            !Array.isArray(result.files) ||
+            !/^[a-f0-9]{64}$/.test(result.manifestHash ?? "")
+        ) {
+            throw new Error("Project asset transaction response is invalid.");
+        }
+        return result;
+    }
+
+    async _WriteJson(payload) {
         const response = await this._fetcher("/api/project-json", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ path: relativePath, content, expectedHash }),
+            body: JSON.stringify(payload),
             cache: "no-store",
         });
         const result = await response.json();
@@ -57,7 +119,7 @@ export class ProjectJsonFileStore {
             );
         }
         if (
-            result?.path !== relativePath ||
+            result?.path !== payload.path ||
             !/^[a-f0-9]{64}$/.test(result.hash ?? "")
         ) {
             throw new Error("Project JSON save response is invalid.");

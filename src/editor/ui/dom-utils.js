@@ -7,3 +7,9 @@ export function CreateElement(tagName, className = "") {
 
     return element;
 }
+
+export function CloseOpenMenus(rootElement) {
+    for (const menu of rootElement.querySelectorAll(".editor-menu[open]")) {
+        menu.open = false;
+    }
+}

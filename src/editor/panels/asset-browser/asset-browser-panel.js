@@ -9,6 +9,7 @@ export class AssetBrowserPanel {
         {
             logger = AstralLogger,
             fetcher = globalThis.fetch?.bind(globalThis),
+            eventTarget = globalThis.window,
             getAssetMetadata = () => null,
             onOpenScene = () => {},
             onOpenSpriteAnimation = () => {},
@@ -32,6 +33,7 @@ export class AssetBrowserPanel {
         }
 
         this._logger = logger;
+        this._eventTarget = eventTarget;
         this._getAssetMetadata = getAssetMetadata;
         this._refreshRevision = 0;
         this._statusMessage = "";
@@ -52,6 +54,11 @@ export class AssetBrowserPanel {
             getCatalogAssetDescriptor: (path) =>
                 this._GetCatalogAssetDescriptor(path),
         });
+        this._onProjectAssetsChanged = () => void this.Refresh();
+        this._eventTarget?.addEventListener(
+            "astral:project-assets-changed",
+            this._onProjectAssetsChanged,
+        );
         this._directoryState = new AssetBrowserDirectoryState({
             fetcher,
             logger,
@@ -81,6 +88,10 @@ export class AssetBrowserPanel {
 
         this._isDisposed = true;
         this._refreshRevision += 1;
+        this._eventTarget?.removeEventListener(
+            "astral:project-assets-changed",
+            this._onProjectAssetsChanged,
+        );
         this._directoryState.Dispose();
         this._view.Dispose();
     }

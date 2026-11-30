@@ -44,6 +44,9 @@ async function CreateRunningRuntime({
     profiler = null,
     memoryTracker = null,
     signal = null,
+    shouldDeferManifestReload = () => false,
+    onManifestReloadDeferred = () => {},
+    onManifestReloaded = () => {},
 }) {
     ValidateGameDefinition(game);
 
@@ -61,6 +64,9 @@ async function CreateRunningRuntime({
         profiler,
         memoryTracker,
         signal,
+        shouldDeferManifestReload,
+        onManifestReloadDeferred,
+        onManifestReloaded,
         createRuntimeModules: async ({ platform, renderer, signal }) => {
             const [inputMapResponse, assetRuntime] = await Promise.all([
                 FetchRequiredResponse(

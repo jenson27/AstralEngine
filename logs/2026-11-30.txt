@@ -287,3 +287,353 @@
 [30 Nov 2026, 12:47 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
 [30 Nov 2026, 12:47 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
 [30 Nov 2026, 12:47 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 12:57 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 12:57 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 12:57 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 12:57 am] [INFO] Asset manifest hot reloaded. {"sceneUrl":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 12:57 am] [INFO] Asset reload staged. {"assetIds":["texture:grass","texture:grass-top","texture:dirt","material:grass","material:grass-top","material:dirt"]}
+[30 Nov 2026, 12:57 am] [INFO] Assets hot reloaded. {"assetIds":["texture:grass","texture:grass-top","texture:dirt","material:grass","material:grass-top","material:dirt"]}
+[30 Nov 2026, 12:57 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 12:57 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 12:57 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 12:57 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 12:57 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:14 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:14 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:14 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:14 am] [INFO] Asset manifest hot reloaded. {"sceneUrl":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:14 am] [INFO] Asset reload staged. {"assetIds":["texture:grass","texture:grass-top","texture:dirt","material:grass","material:grass-top","material:dirt"]}
+[30 Nov 2026, 1:14 am] [INFO] Assets hot reloaded. {"assetIds":["texture:grass","texture:grass-top","texture:dirt","material:grass","material:grass-top","material:dirt"]}
+[30 Nov 2026, 1:14 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:14 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:14 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:14 am] [INFO] Asset manifest hot reloaded. {"sceneUrl":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:14 am] [INFO] Asset reload staged. {"assetIds":["texture:grass","texture:grass-top","texture:dirt","material:grass","material:grass-top","material:dirt"]}
+[30 Nov 2026, 1:14 am] [INFO] Assets hot reloaded. {"assetIds":["texture:grass","texture:grass-top","texture:dirt","material:grass","material:grass-top","material:dirt"]}
+[30 Nov 2026, 1:15 am] [INFO] Loading scene. {"url":"/assets/scenes/main.editor-monokuma.scene.json"}
+[30 Nov 2026, 1:15 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.editor-monokuma.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:15 am] [WARN] Ignoring unsupported GLB material property "emissiveFactor". {"materialIndex":2}
+[30 Nov 2026, 1:15 am] [INFO] GLB model loaded. {"assetId":"model:monokuma","url":"/assets/models/Monokuma.glb","primitiveCount":10,"textureCount":0}
+[30 Nov 2026, 1:15 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.editor-monokuma.scene.json","sceneName":"main","entityCount":10}
+[30 Nov 2026, 1:15 am] [WARN] Ignoring unsupported GLB material property "emissiveFactor". {"materialIndex":2}
+[30 Nov 2026, 1:15 am] [INFO] GLB model loaded. {"assetId":"model:monokuma","url":"/assets/models/Monokuma.glb","primitiveCount":10,"textureCount":0}
+[30 Nov 2026, 1:15 am] [INFO] Asset reload staged. {"assetIds":["model:monokuma"]}
+[30 Nov 2026, 1:15 am] [INFO] Assets hot reloaded. {"assetIds":["model:monokuma"]}
+[30 Nov 2026, 1:24 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 1:24 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:24 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:24 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:24 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:28 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 1:28 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:28 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:28 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:28 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:32 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 1:32 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:32 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:32 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:32 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:37 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 1:37 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:37 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:37 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:37 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:38 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 1:38 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:38 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:38 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:38 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:39 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":0.6944000000000017,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.016833333333331073,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.00016666666666440705,"elapsedTimeSeconds":46.6666666666653}
+[30 Nov 2026, 1:39 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.9793999999999983,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.019366666666680823,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.0027000000000141564,"elapsedTimeSeconds":46.98333333333195}
+[30 Nov 2026, 1:39 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.9795000000000016,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.024666666666683445,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.008000000000016778,"elapsedTimeSeconds":47.28333333333193}
+[30 Nov 2026, 1:39 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.972299999999997,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.023933333333356618,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.007266666666689951,"elapsedTimeSeconds":47.616666666665246}
+[30 Nov 2026, 1:39 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.98660000000001,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.029133333333341723,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.012466666666675057,"elapsedTimeSeconds":47.91666666666523}
+[30 Nov 2026, 1:39 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.9792000000000058,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.023966666666670338,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.007300000000003672,"elapsedTimeSeconds":48.23333333333188}
+[30 Nov 2026, 1:39 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 1:39 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:39 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:39 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:39 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:39 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 1:39 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:39 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:39 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:39 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:40 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":0.9514999999999993,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.02226666666666793,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.005600000000001264,"elapsedTimeSeconds":27.38333333333306}
+[30 Nov 2026, 1:41 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 1:41 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:41 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:41 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:41 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:41 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 1:41 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:41 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:41 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:41 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:43 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 1:43 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:43 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:43 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:43 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:44 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":3.444600000000001,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.02770000000000086,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.011033333333334193,"elapsedTimeSeconds":15.850000000000367}
+[30 Nov 2026, 1:45 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":65.58350000000002,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.031933333333328595,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.015266666666661929,"elapsedTimeSeconds":48.949999999998504}
+[30 Nov 2026, 1:46 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 1:46 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:46 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:46 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:46 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:47 am] [ERROR] Editor scene save failed. {"name":"Error","message":"Expected file hash is invalid.","stack":"Error: Expected file hash is invalid.\n    at ProjectJsonFileStore._WriteJson (http://localhost:8000/src/editor/documents/project-json-file-store.js:109:19)\n    at async EditorSceneDocumentController._SaveSceneDocument (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:382:19)"}
+[30 Nov 2026, 1:47 am] [ERROR] Editor scene save failed. {"name":"Error","message":"Expected file hash is invalid.","stack":"Error: Expected file hash is invalid.\n    at ProjectJsonFileStore._WriteJson (http://localhost:8000/src/editor/documents/project-json-file-store.js:109:19)\n    at async EditorSceneDocumentController._SaveSceneDocument (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:382:19)"}
+[30 Nov 2026, 1:47 am] [ERROR] Editor scene save failed. {"name":"Error","message":"Expected file hash is invalid.","stack":"Error: Expected file hash is invalid.\n    at ProjectJsonFileStore._WriteJson (http://localhost:8000/src/editor/documents/project-json-file-store.js:109:19)\n    at async EditorSceneDocumentController._SaveSceneDocument (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:382:19)"}
+[30 Nov 2026, 1:47 am] [ERROR] Editor scene save failed. {"name":"Error","message":"Expected file hash is invalid.","stack":"Error: Expected file hash is invalid.\n    at ProjectJsonFileStore._WriteJson (http://localhost:8000/src/editor/documents/project-json-file-store.js:109:19)\n    at async EditorSceneDocumentController._SaveSceneDocument (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:382:19)"}
+[30 Nov 2026, 1:47 am] [ERROR] Editor scene save failed. {"name":"Error","message":"Expected file hash is invalid.","stack":"Error: Expected file hash is invalid.\n    at ProjectJsonFileStore._WriteJson (http://localhost:8000/src/editor/documents/project-json-file-store.js:109:19)\n    at async EditorSceneDocumentController._SaveSceneDocument (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:382:19)"}
+[30 Nov 2026, 1:47 am] [ERROR] Editor scene save failed. {"name":"Error","message":"Expected file hash is invalid.","stack":"Error: Expected file hash is invalid.\n    at ProjectJsonFileStore._WriteJson (http://localhost:8000/src/editor/documents/project-json-file-store.js:109:19)\n    at async EditorSceneDocumentController._SaveSceneDocument (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:382:19)"}
+[30 Nov 2026, 1:48 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:48 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:48 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:48 am] [INFO] Scene hot reloaded. {"sceneName":"main","sceneUrl":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:48 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 1:48 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:48 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:48 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:48 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:48 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:48 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:48 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:48 am] [INFO] Scene hot reloaded. {"sceneName":"main","sceneUrl":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:48 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 1:48 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:48 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:48 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:48 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:49 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":0.507000000000005,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.024100000000006224,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.007433333333339558,"elapsedTimeSeconds":68.99999999999737}
+[30 Nov 2026, 1:49 am] [WARN] Ignoring unsupported GLB material property "emissiveFactor". {"materialIndex":2}
+[30 Nov 2026, 1:49 am] [INFO] GLB model loaded. {"assetId":"model:monokuma","url":"/assets/models/Monokuma.glb","primitiveCount":10,"textureCount":0}
+[30 Nov 2026, 1:50 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":0.5,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.03253333333332942,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.01586666666666275,"elapsedTimeSeconds":121.69999999999438}
+[30 Nov 2026, 1:50 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.9723000000000042,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.031033333333319462,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.014366666666652796,"elapsedTimeSeconds":121.99999999999436}
+[30 Nov 2026, 1:50 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.98660000000001,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.023599999999976275,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.006933333333309609,"elapsedTimeSeconds":122.33333333332767}
+[30 Nov 2026, 1:50 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.979299999999995,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.021800000000013222,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.0051333333333465556,"elapsedTimeSeconds":122.63333333332766}
+[30 Nov 2026, 1:50 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.958500000000015,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.017433333333368394,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.0007666666667017277,"elapsedTimeSeconds":122.9499999999943}
+[30 Nov 2026, 1:50 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.9998999999999967,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.01956666666671197,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.002900000000045304,"elapsedTimeSeconds":123.26666666666095}
+[30 Nov 2026, 1:50 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.500099999999975,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.018066666666758876,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.0014000000000922094,"elapsedTimeSeconds":123.56666666666094}
+[30 Nov 2026, 1:51 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:51 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:51 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:51 am] [INFO] Scene hot reloaded. {"sceneName":"main","sceneUrl":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:51 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 1:51 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:51 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:51 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:51 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:52 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 1:52 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:52 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:52 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:52 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 1:52 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 1:52 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 1:52 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 1:52 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 1:52 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:00 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":0.13970000000000482,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.024372666666667955,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.007706000000001288,"elapsedTimeSeconds":504.73333333320295}
+[30 Nov 2026, 2:03 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":0.3806000000000722,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.027572666666594258,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.010905999999927592,"elapsedTimeSeconds":645.0166666664087}
+[30 Nov 2026, 2:03 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 2:03 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:03 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:03 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:03 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 2:04 am] [ERROR] Editor scene save failed. {"name":"Error","message":"Expected file hash is invalid.","stack":"Error: Expected file hash is invalid.\n    at ProjectJsonFileStore._WriteJson (http://localhost:8000/src/editor/documents/project-json-file-store.js:109:19)\n    at async EditorSceneDocumentController._SaveSceneDocument (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:394:19)"}
+[30 Nov 2026, 2:04 am] [ERROR] Editor scene save failed. {"name":"Error","message":"Expected file hash is invalid.","stack":"Error: Expected file hash is invalid.\n    at ProjectJsonFileStore._WriteJson (http://localhost:8000/src/editor/documents/project-json-file-store.js:109:19)\n    at async EditorSceneDocumentController._SaveSceneDocument (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:394:19)"}
+[30 Nov 2026, 2:04 am] [ERROR] Editor scene save failed. {"name":"Error","message":"Expected file hash is invalid.","stack":"Error: Expected file hash is invalid.\n    at ProjectJsonFileStore._WriteJson (http://localhost:8000/src/editor/documents/project-json-file-store.js:109:19)\n    at async EditorSceneDocumentController._SaveSceneDocument (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:394:19)"}
+[30 Nov 2026, 2:04 am] [ERROR] Editor scene save failed. {"name":"Error","message":"Expected file hash is invalid.","stack":"Error: Expected file hash is invalid.\n    at ProjectJsonFileStore._WriteJson (http://localhost:8000/src/editor/documents/project-json-file-store.js:109:19)\n    at async EditorSceneDocumentController._SaveSceneDocument (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:394:19)"}
+[30 Nov 2026, 2:04 am] [WARN] Ignoring unsupported GLB material property "emissiveFactor". {"materialIndex":2}
+[30 Nov 2026, 2:04 am] [INFO] GLB model loaded. {"assetId":"model:monokuma","url":"/assets/models/Monokuma.glb","primitiveCount":10,"textureCount":0}
+[30 Nov 2026, 2:05 am] [ERROR] Sprite animation draft creation failed. {"name":"TypeError","message":"Use letters, numbers, underscores, or hyphens for the asset name.","stack":"TypeError: Use letters, numbers, underscores, or hyphens for the asset name.\n    at SpriteAnimationWorkspace.CreateDraft (http://localhost:8000/src/editor/sprite-animation/sprite-animation-workspace.js:138:19)\n    at SpriteAnimationEditorPanel._HandleCreateDialogClick (http://localhost:8000/src/editor/sprite-animation/sprite-animation-editor-panel.js:584:52)\n    at SpriteAnimationEditorPanel._onCreateDialogClick (http://localhost:8000/src/editor/sprite-animation/sprite-animation-editor-panel.js:76:23)"}
+[30 Nov 2026, 2:06 am] [ERROR] Sprite animation draft creation failed. {"name":"TypeError","message":"Use letters, numbers, underscores, or hyphens for the asset name.","stack":"TypeError: Use letters, numbers, underscores, or hyphens for the asset name.\n    at SpriteAnimationWorkspace.CreateDraft (http://localhost:8000/src/editor/sprite-animation/sprite-animation-workspace.js:138:19)\n    at SpriteAnimationEditorPanel._HandleCreateDialogClick (http://localhost:8000/src/editor/sprite-animation/sprite-animation-editor-panel.js:584:52)\n    at SpriteAnimationEditorPanel._onCreateDialogClick (http://localhost:8000/src/editor/sprite-animation/sprite-animation-editor-panel.js:76:23)"}
+[30 Nov 2026, 2:06 am] [ERROR] Sprite animation draft creation failed. {"name":"TypeError","message":"Use letters, numbers, underscores, or hyphens for the asset name.","stack":"TypeError: Use letters, numbers, underscores, or hyphens for the asset name.\n    at SpriteAnimationWorkspace.CreateDraft (http://localhost:8000/src/editor/sprite-animation/sprite-animation-workspace.js:138:19)\n    at SpriteAnimationEditorPanel._HandleCreateDialogClick (http://localhost:8000/src/editor/sprite-animation/sprite-animation-editor-panel.js:584:52)\n    at SpriteAnimationEditorPanel._onCreateDialogClick (http://localhost:8000/src/editor/sprite-animation/sprite-animation-editor-panel.js:76:23)"}
+[30 Nov 2026, 2:06 am] [ERROR] Sprite animation draft creation failed. {"name":"TypeError","message":"Use letters, numbers, underscores, or hyphens for the asset name.","stack":"TypeError: Use letters, numbers, underscores, or hyphens for the asset name.\n    at SpriteAnimationWorkspace.CreateDraft (http://localhost:8000/src/editor/sprite-animation/sprite-animation-workspace.js:138:19)\n    at SpriteAnimationEditorPanel._HandleCreateDialogClick (http://localhost:8000/src/editor/sprite-animation/sprite-animation-editor-panel.js:584:52)\n    at SpriteAnimationEditorPanel._onCreateDialogClick (http://localhost:8000/src/editor/sprite-animation/sprite-animation-editor-panel.js:76:23)"}
+[30 Nov 2026, 2:06 am] [ERROR] Sprite animation draft creation failed. {"name":"TypeError","message":"Use letters, numbers, underscores, or hyphens for the asset name.","stack":"TypeError: Use letters, numbers, underscores, or hyphens for the asset name.\n    at SpriteAnimationWorkspace.CreateDraft (http://localhost:8000/src/editor/sprite-animation/sprite-animation-workspace.js:138:19)\n    at SpriteAnimationEditorPanel._HandleCreateDialogClick (http://localhost:8000/src/editor/sprite-animation/sprite-animation-editor-panel.js:584:52)\n    at SpriteAnimationEditorPanel._onCreateDialogClick (http://localhost:8000/src/editor/sprite-animation/sprite-animation-editor-panel.js:76:23)"}
+[30 Nov 2026, 2:06 am] [ERROR] Sprite animation draft creation failed. {"name":"TypeError","message":"Use letters, numbers, underscores, or hyphens for the asset name.","stack":"TypeError: Use letters, numbers, underscores, or hyphens for the asset name.\n    at SpriteAnimationWorkspace.CreateDraft (http://localhost:8000/src/editor/sprite-animation/sprite-animation-workspace.js:138:19)\n    at SpriteAnimationEditorPanel._HandleCreateDialogClick (http://localhost:8000/src/editor/sprite-animation/sprite-animation-editor-panel.js:584:52)\n    at SpriteAnimationEditorPanel._onCreateDialogClick (http://localhost:8000/src/editor/sprite-animation/sprite-animation-editor-panel.js:76:23)"}
+[30 Nov 2026, 2:07 am] [ERROR] Sprite animation editor action failed. {"name":"SyntaxError","message":"Unexpected token 'N', \"Not found\" is not valid JSON","stack":"SyntaxError: Unexpected token 'N', \"Not found\" is not valid JSON"}
+[30 Nov 2026, 2:08 am] [ERROR] Sprite animation editor action failed. {"name":"SyntaxError","message":"Unexpected token 'N', \"Not found\" is not valid JSON","stack":"SyntaxError: Unexpected token 'N', \"Not found\" is not valid JSON"}
+[30 Nov 2026, 2:09 am] [ERROR] Sprite animation editor action failed. {"name":"SyntaxError","message":"Unexpected token 'N', \"Not found\" is not valid JSON","stack":"SyntaxError: Unexpected token 'N', \"Not found\" is not valid JSON"}
+[30 Nov 2026, 2:09 am] [ERROR] Sprite animation editor action failed. {"name":"SyntaxError","message":"Unexpected token 'N', \"Not found\" is not valid JSON","stack":"SyntaxError: Unexpected token 'N', \"Not found\" is not valid JSON"}
+[30 Nov 2026, 2:10 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 2:10 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:10 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:10 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:10 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 2:11 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 2:11 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:11 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:11 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:11 am] [INFO] Asset manifest hot reloaded. {"sceneUrl":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:11 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 2:11 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:11 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:11 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:11 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 2:11 am] [WARN] Pointer lock request failed. {"name":"SecurityError","message":"Pointer lock cannot be acquired immediately after the user has exited the lock."}
+[30 Nov 2026, 2:11 am] [WARN] The browser could not lock the pointer.
+[30 Nov 2026, 2:11 am] [INFO] Loading scene. {"url":"/assets/scenes/Untitled%20Scene.scene.json"}
+[30 Nov 2026, 2:11 am] [DEBUG] Scene response received. {"url":"/assets/scenes/Untitled%20Scene.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:11 am] [INFO] Scene loaded. {"url":"/assets/scenes/Untitled%20Scene.scene.json","sceneName":"Untitled Scene","entityCount":1}
+[30 Nov 2026, 2:11 am] [INFO] Scene hot reloaded. {"sceneName":"Untitled Scene","sceneUrl":"/assets/scenes/Untitled%20Scene.scene.json"}
+[30 Nov 2026, 2:12 am] [WARN] Pointer lock request failed. {"name":"SecurityError","message":"Pointer lock cannot be acquired immediately after the user has exited the lock."}
+[30 Nov 2026, 2:12 am] [WARN] The browser could not lock the pointer.
+[30 Nov 2026, 2:12 am] [WARN] Pointer lock request failed. {"name":"SecurityError","message":"Pointer lock cannot be acquired immediately after the user has exited the lock."}
+[30 Nov 2026, 2:12 am] [WARN] The browser could not lock the pointer.
+[30 Nov 2026, 2:12 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 2:12 am] [INFO] Loading scene. {"url":"/assets/scenes/Untitled%20Scene.scene.json"}
+[30 Nov 2026, 2:12 am] [DEBUG] Scene response received. {"url":"/assets/scenes/Untitled%20Scene.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:12 am] [INFO] Scene loaded. {"url":"/assets/scenes/Untitled%20Scene.scene.json","sceneName":"Untitled Scene","entityCount":2}
+[30 Nov 2026, 2:12 am] [INFO] Asset manifest hot reloaded. {"sceneUrl":"/assets/scenes/Untitled%20Scene.scene.json"}
+[30 Nov 2026, 2:12 am] [WARN] Ignoring unsupported GLB material property "emissiveFactor". {"materialIndex":2}
+[30 Nov 2026, 2:12 am] [INFO] GLB model loaded. {"assetId":"model:monokuma","url":"/assets/models/Monokuma.glb","primitiveCount":10,"textureCount":0}
+[30 Nov 2026, 2:12 am] [WARN] Ignoring unsupported GLB material property "emissiveFactor". {"materialIndex":2}
+[30 Nov 2026, 2:12 am] [INFO] GLB model loaded. {"assetId":"model:monokuma","url":"/assets/models/Monokuma.glb","primitiveCount":10,"textureCount":0}
+[30 Nov 2026, 2:12 am] [INFO] Asset reload staged. {"assetIds":["model:monokuma"]}
+[30 Nov 2026, 2:12 am] [INFO] Assets hot reloaded. {"assetIds":["model:monokuma"]}
+[30 Nov 2026, 2:12 am] [INFO] Loading scene. {"url":"/assets/scenes/main.editor-monokuma.scene.json"}
+[30 Nov 2026, 2:12 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.editor-monokuma.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:12 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.editor-monokuma.scene.json","sceneName":"main","entityCount":10}
+[30 Nov 2026, 2:12 am] [INFO] Scene hot reloaded. {"sceneName":"main","sceneUrl":"/assets/scenes/main.editor-monokuma.scene.json"}
+[30 Nov 2026, 2:12 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 2:12 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:12 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:12 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:12 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 2:12 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 2:12 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:12 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:12 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:12 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 2:12 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":0.20139999999999958,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.019466666666667697,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.002800000000001031,"elapsedTimeSeconds":13.733333333333595}
+[30 Nov 2026, 2:13 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 2:13 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:13 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:13 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:13 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 2:14 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:14 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:14 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:14 am] [INFO] Asset manifest hot reloaded. {"sceneUrl":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:14 am] [INFO] Asset reload staged. {"assetIds":["texture:dirt","texture:grass-top","texture:grass","material:dirt","material:grass","material:grass-top"]}
+[30 Nov 2026, 2:14 am] [INFO] Assets hot reloaded. {"assetIds":["texture:dirt","texture:grass-top","texture:grass","material:dirt","material:grass","material:grass-top"]}
+[30 Nov 2026, 2:15 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":0.5276999999999958,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.017033333333333383,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.0003666666666667165,"elapsedTimeSeconds":102.66666666666212}
+[30 Nov 2026, 2:17 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":11.75,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.02870000000000902,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.012033333333342354,"elapsedTimeSeconds":214.68333333339632}
+[30 Nov 2026, 2:17 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":0.5275999999999783,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.030200000000019222,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.013533333333352555,"elapsedTimeSeconds":227.21666666673963}
+[30 Nov 2026, 2:19 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 2:19 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:19 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:19 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:19 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 2:19 am] [ERROR] Editor startup failed. {"name":"TypeError","message":"Editor scene document controller requires an import button.","stack":"TypeError: Editor scene document controller requires an import button.\n    at GetRequiredElement (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:7:15)\n    at new EditorSceneDocumentController (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:104:30)\n    at MountRunningApplication (http://localhost:8000/src/editor/main.js:124:37)"}
+[30 Nov 2026, 2:20 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:20 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:20 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:20 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 2:20 am] [ERROR] Editor startup failed. {"name":"TypeError","message":"Editor scene document controller requires an import button.","stack":"TypeError: Editor scene document controller requires an import button.\n    at GetRequiredElement (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:7:15)\n    at new EditorSceneDocumentController (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:104:30)\n    at MountRunningApplication (http://localhost:8000/src/editor/main.js:124:37)"}
+[30 Nov 2026, 2:20 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:20 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:20 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:20 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 2:20 am] [ERROR] Editor startup failed. {"name":"TypeError","message":"Editor scene document controller requires an import button.","stack":"TypeError: Editor scene document controller requires an import button.\n    at GetRequiredElement (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:7:15)\n    at new EditorSceneDocumentController (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:104:30)\n    at MountRunningApplication (http://localhost:8000/src/editor/main.js:124:37)"}
+[30 Nov 2026, 2:21 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:21 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:21 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:21 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 2:21 am] [ERROR] Editor startup failed. {"name":"TypeError","message":"Editor scene document controller requires an import button.","stack":"TypeError: Editor scene document controller requires an import button.\n    at GetRequiredElement (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:7:15)\n    at new EditorSceneDocumentController (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:104:30)\n    at MountRunningApplication (http://localhost:8000/src/editor/main.js:124:37)"}
+[30 Nov 2026, 2:21 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:21 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:21 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 2:21 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:21 am] [ERROR] Editor startup failed. {"name":"TypeError","message":"Editor scene document controller requires an import button.","stack":"TypeError: Editor scene document controller requires an import button.\n    at GetRequiredElement (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:7:15)\n    at new EditorSceneDocumentController (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:104:30)\n    at MountRunningApplication (http://localhost:8000/src/editor/main.js:124:37)"}
+[30 Nov 2026, 2:21 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:21 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:21 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 2:21 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:21 am] [ERROR] Editor startup failed. {"name":"TypeError","message":"Editor scene document controller requires an import button.","stack":"TypeError: Editor scene document controller requires an import button.\n    at GetRequiredElement (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:7:15)\n    at new EditorSceneDocumentController (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:104:30)\n    at MountRunningApplication (http://localhost:8000/src/editor/main.js:124:37)"}
+[30 Nov 2026, 2:21 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:21 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:21 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:21 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 2:21 am] [ERROR] Editor startup failed. {"name":"TypeError","message":"Editor scene document controller requires an import button.","stack":"TypeError: Editor scene document controller requires an import button.\n    at GetRequiredElement (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:7:15)\n    at new EditorSceneDocumentController (http://localhost:8000/src/editor/scene/editor-scene-document-controller.js:104:30)\n    at MountRunningApplication (http://localhost:8000/src/editor/main.js:124:37)"}
+[30 Nov 2026, 2:22 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:22 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:22 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:22 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 2:22 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":0.8125999999999998,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.023666666666666777,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.00700000000000011,"elapsedTimeSeconds":2.33333333333333}
+[30 Nov 2026, 2:23 am] [WARN] Ignoring unsupported GLB material property "emissiveFactor". {"materialIndex":2}
+[30 Nov 2026, 2:23 am] [INFO] GLB model loaded. {"assetId":"model:monokuma","url":"/assets/models/Monokuma.glb","primitiveCount":10,"textureCount":0}
+[30 Nov 2026, 2:24 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":4.91670000000002,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.02556666666665863,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.008899999999991963,"elapsedTimeSeconds":134.69999999999933}
+[30 Nov 2026, 2:24 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.1181999999999732,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.018633333333332083,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.001966666666665416,"elapsedTimeSeconds":141.1166666666711}
+[30 Nov 2026, 2:24 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":3.8958999999999833,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.02543333333335891,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.008766666666692242,"elapsedTimeSeconds":142.7000000000057}
+[30 Nov 2026, 2:25 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 2:26 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:26 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:26 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:26 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":370}
+[30 Nov 2026, 2:26 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":0.8609999999999971,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.01970133333333862,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.003034666666671952,"elapsedTimeSeconds":34.366666666666}
+[30 Nov 2026, 2:27 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":0.319500000000005,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.021101333333331748,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.004434666666665081,"elapsedTimeSeconds":78.73333333333015}
+[30 Nov 2026, 2:28 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 2:28 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:28 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:28 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":540}
+[30 Nov 2026, 2:28 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:30 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 2:30 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:30 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:30 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":540}
+[30 Nov 2026, 2:30 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:30 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 2:30 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:30 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:30 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":540}
+[30 Nov 2026, 2:30 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:31 am] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 2:31 am] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 2:31 am] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 2:31 am] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 2:31 am] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":460}
+[30 Nov 2026, 2:32 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":0.6113999999999962,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.029272000000001557,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.01260533333333489,"elapsedTimeSeconds":39.49999999999904}
+[30 Nov 2026, 2:33 am] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":0.3194000000000159,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.03227200000000141,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.015605333333334744,"elapsedTimeSeconds":121.7333333333277}
+[30 Nov 2026, 9:28 pm] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 9:28 pm] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 9:28 pm] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 9:28 pm] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":221}
+[30 Nov 2026, 9:28 pm] [INFO] Asset reload staged. {"assetIds":["texture:dirt","texture:grass-top","texture:grass","material:dirt","material:grass","material:grass-top"]}
+[30 Nov 2026, 9:28 pm] [INFO] Assets hot reloaded. {"assetIds":["texture:dirt","texture:grass-top","texture:grass","material:dirt","material:grass","material:grass-top"]}
+[30 Nov 2026, 9:28 pm] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.7225000000000001,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.027733333333333384,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.011066666666666718,"elapsedTimeSeconds":8.51666666666667}
+[30 Nov 2026, 9:28 pm] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.9932999999999979,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.030166666666667393,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.013500000000000727,"elapsedTimeSeconds":8.833333333333352}
+[30 Nov 2026, 9:28 pm] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.9932999999999979,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.030933333333336362,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.014266666666669696,"elapsedTimeSeconds":9.1166666666667}
+[30 Nov 2026, 9:28 pm] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.9862000000000002,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.022133333333332766,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.005466666666666099,"elapsedTimeSeconds":9.416666666666714}
+[30 Nov 2026, 9:28 pm] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.3126000000000033,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.020533333333330153,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.003866666666663486,"elapsedTimeSeconds":9.716666666666729}
+[30 Nov 2026, 9:28 pm] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.979300000000002,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.018833333333320667,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.0021666666666540005,"elapsedTimeSeconds":10.016666666666744}
+[30 Nov 2026, 9:28 pm] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.9791999999999987,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.021066666666660457,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.004399999999993791,"elapsedTimeSeconds":10.333333333333426}
+[30 Nov 2026, 9:28 pm] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.979299999999995,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.02349999999999978,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.006833333333333115,"elapsedTimeSeconds":10.650000000000109}
+[30 Nov 2026, 9:28 pm] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.9860000000000042,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.01873333333334878,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.002066666666682114,"elapsedTimeSeconds":10.966666666666791}
+[30 Nov 2026, 9:29 pm] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":2.0001000000000033,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.02000000000001303,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.0033333333333463652,"elapsedTimeSeconds":11.250000000000139}
+[30 Nov 2026, 9:29 pm] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.9932000000000158,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.027866666666654796,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.01119999999998813,"elapsedTimeSeconds":11.533333333333486}
+[30 Nov 2026, 9:29 pm] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.9861999999999966,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.028833333333309088,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.012166666666642421,"elapsedTimeSeconds":11.816666666666833}
+[30 Nov 2026, 9:30 pm] [ERROR] Sprite animation editor action failed. {"name":"TypeError","message":"Event name must be a non-empty string.","stack":"TypeError: Event name must be a non-empty string.\n    at SpriteAnimationDocument.SetEventClip (http://localhost:8000/src/editor/sprite-animation/sprite-animation-document.js:279:19)\n    at SpriteAnimationEditorPanel._RunAction (http://localhost:8000/src/editor/sprite-animation/sprite-animation-editor-panel.js:426:30)\n    at SpriteAnimationEditorPanel._HandleClick (http://localhost:8000/src/editor/sprite-animation/sprite-animation-editor-panel.js:230:19)\n    at SpriteAnimationEditorPanel._onClick (http://localhost:8000/src/editor/sprite-animation/sprite-animation-editor-panel.js:65:41)"}
+[30 Nov 2026, 9:31 pm] [INFO] Sprite attack impact applied. {"attackerEntityId":"a1100000-0000-4000-8000-000000000007","targetEntityId":"a1100000-0000-4000-8000-000000000006","damage":10,"remainingHitPoints":90}
+[30 Nov 2026, 9:31 pm] [INFO] Sprite attack impact applied. {"attackerEntityId":"a1100000-0000-4000-8000-000000000007","targetEntityId":"a1100000-0000-4000-8000-000000000006","damage":10,"remainingHitPoints":80}
+[30 Nov 2026, 9:31 pm] [INFO] Sprite attack impact applied. {"attackerEntityId":"a1100000-0000-4000-8000-000000000007","targetEntityId":"a1100000-0000-4000-8000-000000000006","damage":10,"remainingHitPoints":70}
+[30 Nov 2026, 9:31 pm] [WARN] Pointer lock request failed. {"name":"SecurityError","message":"Pointer lock cannot be acquired immediately after the user has exited the lock."}
+[30 Nov 2026, 9:31 pm] [WARN] The browser could not lock the pointer.
+[30 Nov 2026, 10:15 pm] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 10:15 pm] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 10:15 pm] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 10:15 pm] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":2138,"canvasHeight":765}
+[30 Nov 2026, 10:15 pm] [WARN] Engine dropped simulation time after reaching the fixed update step limit. {"measuredFrameDeltaTimeSeconds":1.1944,"appliedFrameDeltaTimeSeconds":0.1,"frameDeltaWasClamped":true,"fixedSteps":5,"maxFixedStepsPerFrame":5,"fixedDeltaTimeSeconds":0.016666666666666666,"accumulatorBeforeDropSeconds":0.018066666666666575,"droppedSteps":1,"droppedTimeSeconds":0.016666666666666666,"accumulatorAfterDropSeconds":0.0013999999999999083,"elapsedTimeSeconds":14.03333333333361}
+[30 Nov 2026, 10:15 pm] [WARN] Hot-reload stream disconnected. The browser will retry.
+[30 Nov 2026, 10:15 pm] [INFO] Loading scene. {"url":"/assets/scenes/main.scene.json"}
+[30 Nov 2026, 10:15 pm] [DEBUG] Scene response received. {"url":"/assets/scenes/main.scene.json","status":200,"ok":true}
+[30 Nov 2026, 10:15 pm] [INFO] Scene loaded. {"url":"/assets/scenes/main.scene.json","sceneName":"main","entityCount":11}
+[30 Nov 2026, 10:15 pm] [INFO] Scene loaded and WebGPU ready. {"sceneName":"main","canvasWidth":1383,"canvasHeight":258}
+[30 Nov 2026, 10:15 pm] [WARN] Pointer lock request failed. {"name":"SecurityError","message":"Pointer lock cannot be acquired immediately after the user has exited the lock."}
+[30 Nov 2026, 10:15 pm] [WARN] The browser could not lock the pointer.
+[30 Nov 2026, 10:15 pm] [WARN] Pointer lock request failed. {"name":"SecurityError","message":"Pointer lock cannot be acquired immediately after the user has exited the lock."}
+[30 Nov 2026, 10:15 pm] [WARN] The browser could not lock the pointer.

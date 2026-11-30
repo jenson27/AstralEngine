@@ -11,6 +11,7 @@ export class EditorDocumentSession {
 
         this._scene = scene ?? null;
         this._isDirty = false;
+        this._revision = 0;
         this._listeners = new Set();
         this._unsubscribeHistory = commandHistory.Subscribe(
             (_history, change) => {
@@ -22,6 +23,7 @@ export class EditorDocumentSession {
                     ["edit", "undo", "redo"].includes(change.type) &&
                     change.scene === this._scene
                 ) {
+                    this._revision += 1;
                     this._isDirty = true;
                     this._Notify();
                 }
@@ -37,8 +39,22 @@ export class EditorDocumentSession {
         return this._isDirty;
     }
 
-    MarkExported(scene) {
+    get Revision() {
+        return this._revision;
+    }
+
+    MarkDirty(scene) {
         if (scene !== this._scene) {
+            return false;
+        }
+        this._revision += 1;
+        this._isDirty = true;
+        this._Notify();
+        return true;
+    }
+
+    MarkSaved(scene, revision = this._revision) {
+        if (scene !== this._scene || revision !== this._revision) {
             return false;
         }
 

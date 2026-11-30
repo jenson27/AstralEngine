@@ -1,0 +1,103 @@
+.project-image-picker {
+    width: min(58rem, calc(100vw - 2rem));
+    max-height: min(80dvh, 52rem);
+    overflow: hidden;
+    border: 1px solid #455266;
+    border-radius: 0.6rem;
+    padding: 1rem;
+    color: #e8eaf0;
+    background: #171c24;
+}
+
+.project-image-picker::backdrop {
+    background: rgb(0 0 0 / 65%);
+}
+
+.project-image-picker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.85rem;
+}
+
+.project-image-picker-header h2 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.project-image-picker input,
+.project-image-picker button {
+    border: 1px solid #455266;
+    border-radius: 0.3rem;
+    padding: 0.5rem 0.65rem;
+    color: #e8eaf0;
+    background: #10141a;
+    font: inherit;
+}
+
+.project-image-picker button {
+    background: #252e3b;
+    cursor: pointer;
+}
+
+.project-image-picker button:hover,
+.project-image-picker button:focus-visible {
+    border-color: #72b7ff;
+}
+
+.project-image-picker > input {
+    width: 100%;
+    margin-bottom: 0.65rem;
+}
+
+.project-image-picker-status {
+    display: block;
+    min-height: 1.4rem;
+    margin-bottom: 0.6rem;
+    color: #aab7c8;
+    font-size: 0.85rem;
+}
+
+.project-image-picker-entries {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: 0.6rem;
+    max-height: 60dvh;
+    overflow: auto;
+    padding: 0.1rem;
+}
+
+.project-image-picker-entry {
+    display: grid;
+    grid-template-rows: 7rem auto;
+    gap: 0.4rem;
+    min-width: 0;
+    text-align: left;
+}
+
+.project-image-picker-entry[aria-pressed="true"] {
+    border-color: #72b7ff;
+    box-shadow: 0 0 0 1px #72b7ff;
+}
+
+.project-image-picker-entry img {
+    width: 100%;
+    height: 7rem;
+    object-fit: contain;
+    background-color: #252b35;
+    background-image: linear-gradient(45deg, #313844 25%, transparent 25%),
+        linear-gradient(-45deg, #313844 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #313844 75%),
+        linear-gradient(-45deg, transparent 75%, #313844 75%);
+    background-size: 1rem 1rem;
+    background-position: 0 0, 0 0.5rem, 0.5rem -0.5rem, -0.5rem 0;
+}
+
+.project-image-picker-entry span {
+    overflow: hidden;
+    color: #c8d2e0;
+    font-size: 0.76rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

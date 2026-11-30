@@ -4,7 +4,10 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
-const { SaveProjectJson } = require("../../server/project-json-api.cjs");
+const {
+    SaveProjectJson,
+    SaveProjectAssetTransaction,
+} = require("../../server/project-json-api.cjs");
 
 test("concurrent saves with one expected hash allow one writer", async (context) => {
     const assetRoot = await fs.mkdtemp(
@@ -40,4 +43,150 @@ test("concurrent saves with one expected hash allow one writer", async (context)
 
     const savedContent = JSON.parse(await fs.readFile(filePath, "utf8"));
     assert.ok(savedContent.version >= 1 && savedContent.version <= saves.length);
+});
+
+test("asset transaction writes files and registers their manifest entries", async (context) => {
+    const assetRoot = await fs.mkdtemp(
+        path.join(os.tmpdir(), "astral-asset-transaction-"),
+    );
+    context.after(() => fs.rm(assetRoot, { recursive: true, force: true }));
+    await fs.mkdir(path.join(assetRoot, "animations"));
+    await fs.writeFile(
+        path.join(assetRoot, "asset-manifest.json"),
+        JSON.stringify({ format: "astral-assets", version: 1, assets: [] }),
+    );
+
+    const texture = {
+        id: "texture:sheet",
+        typeId: "texture",
+        loaderId: "image:texture",
+        source: { kind: "image", url: "/assets/textures/sheet.png" },
+        version: 1,
+        dependencies: [],
+    };
+    const animation = {
+        id: "sprite-animation:walk",
+        typeId: "sprite-animation",
+        loaderId: "sprite:animation",
+        source: {
+            kind: "sprite-animation",
+            url: "/assets/animations/walk.sprite-animation.json",
+            textureAssetId: texture.id,
+        },
+        version: 1,
+        dependencies: [texture.id],
+    };
+    const content = JSON.stringify({ version: 1 });
+    const result = await SaveProjectAssetTransaction(assetRoot, {
+        files: [{
+            path: "animations/walk.sprite-animation.json",
+            content,
+            expectedHash: null,
+        }],
+        manifestUpserts: [
+            { id: texture.id, expectedDescriptor: null, descriptor: texture },
+            { id: animation.id, expectedDescriptor: null, descriptor: animation },
+        ],
+    });
+
+    assert.deepEqual(result.manifestUpserts, [texture, animation]);
+    assert.equal(result.files[0].hash, crypto.createHash("sha256").update(content).digest("hex"));
+    assert.equal(
+        await fs.readFile(
+            path.join(assetRoot, "animations", "walk.sprite-animation.json"),
+            "utf8",
+        ),
+        content,
+    );
+    const manifest = JSON.parse(
+        await fs.readFile(path.join(assetRoot, "asset-manifest.json"), "utf8"),
+    );
+    assert.deepEqual(manifest.assets.map((asset) => asset.id), [texture.id, animation.id]);
+});
+
+test("asset transaction conflicts leave the project file and manifest unchanged", async (context) => {
+    const assetRoot = await fs.mkdtemp(
+        path.join(os.tmpdir(), "astral-asset-conflict-"),
+    );
+    context.after(() => fs.rm(assetRoot, { recursive: true, force: true }));
+    await fs.mkdir(path.join(assetRoot, "animations"));
+    await fs.writeFile(
+        path.join(assetRoot, "asset-manifest.json"),
+        JSON.stringify({ format: "astral-assets", version: 1, assets: [] }),
+    );
+    const filePath = path.join(assetRoot, "animations", "walk.json");
+    const originalContent = JSON.stringify({ version: 1 });
+    const originalManifest = await fs.readFile(
+        path.join(assetRoot, "asset-manifest.json"),
+        "utf8",
+    );
+    await fs.writeFile(filePath, originalContent, "utf8");
+
+    await assert.rejects(
+        SaveProjectAssetTransaction(assetRoot, {
+            files: [{
+                path: "animations/walk.json",
+                content: JSON.stringify({ version: 2 }),
+                expectedHash: "0".repeat(64),
+            }],
+            manifestUpserts: [],
+        }),
+        (error) => error.statusCode === 409,
+    );
+
+    assert.equal(await fs.readFile(filePath, "utf8"), originalContent);
+    assert.equal(
+        await fs.readFile(path.join(assetRoot, "asset-manifest.json"), "utf8"),
+        originalManifest,
+    );
+});
+
+test("asset transaction rolls back created and replaced files when manifest validation fails", async (context) => {
+    const assetRoot = await fs.mkdtemp(
+        path.join(os.tmpdir(), "astral-asset-rollback-"),
+    );
+    context.after(() => fs.rm(assetRoot, { recursive: true, force: true }));
+    await fs.mkdir(path.join(assetRoot, "animations"));
+    await fs.writeFile(
+        path.join(assetRoot, "asset-manifest.json"),
+        JSON.stringify({ format: "astral-assets", version: 1, assets: [] }),
+    );
+    const existingContent = JSON.stringify({ version: 1 });
+    const updatedContent = JSON.stringify({ version: 2 });
+    const existingPath = path.join(assetRoot, "animations", "existing.json");
+    const createdPath = path.join(assetRoot, "animations", "new.json");
+    await fs.writeFile(existingPath, existingContent, "utf8");
+
+    await assert.rejects(
+        SaveProjectAssetTransaction(assetRoot, {
+            files: [
+                {
+                    path: "animations/existing.json",
+                    content: updatedContent,
+                    expectedHash: crypto.createHash("sha256").update(existingContent).digest("hex"),
+                },
+                { path: "animations/new.json", content: updatedContent, expectedHash: null },
+            ],
+            manifestUpserts: [{
+                id: "sprite-animation:broken",
+                expectedDescriptor: null,
+                descriptor: {
+                    id: "sprite-animation:broken",
+                    typeId: "sprite-animation",
+                    loaderId: "sprite:animation",
+                    source: {
+                        kind: "sprite-animation",
+                        url: "/assets/animations/broken.json",
+                        textureAssetId: "texture:missing",
+                    },
+                    version: 1,
+                    dependencies: ["texture:missing"],
+                },
+            }],
+        }),
+        (error) => error.statusCode === 400,
+    );
+
+    assert.equal(await fs.readFile(existingPath, "utf8"), existingContent);
+    await assert.rejects(fs.access(createdPath), { code: "ENOENT" });
 });

@@ -21,7 +21,7 @@ function CreateAnimationDefinition() {
     };
 }
 
-function InstallImageBitmap(context, bitmap) {
+function InstallImageBitmap(context, bitmapOrFactory) {
     const previous = Object.getOwnPropertyDescriptor(
         globalThis,
         "createImageBitmap",
@@ -29,7 +29,9 @@ function InstallImageBitmap(context, bitmap) {
     Object.defineProperty(globalThis, "createImageBitmap", {
         configurable: true,
         writable: true,
-        value: async () => bitmap,
+        value: async (...args) => typeof bitmapOrFactory === "function"
+            ? bitmapOrFactory(...args)
+            : bitmapOrFactory,
     });
     context.after(() => {
         if (previous) {
@@ -134,5 +136,60 @@ test("a missing animation file remains inspectable with a load error", async () 
         "Animation file is unavailable.",
     );
     assert.equal(workspace.GetSnapshot().documents.length, 1);
+    workspace.Dispose();
+});
+
+test("a texture that finishes loading after its document closes is released", async (context) => {
+    const initialBitmap = { width: 2, height: 1, close() {} };
+    const loadedBitmap = {
+        width: 2,
+        height: 1,
+        closed: false,
+        close() {
+            this.closed = true;
+        },
+    };
+    let bitmapRequestCount = 0;
+    let notifyDelayedLoadStarted;
+    let resolveDelayedBitmap;
+    const delayedLoadStarted = new Promise((resolve) => {
+        notifyDelayedLoadStarted = resolve;
+    });
+    const delayedBitmap = new Promise((resolve) => {
+        resolveDelayedBitmap = resolve;
+    });
+    InstallImageBitmap(context, () => {
+        bitmapRequestCount += 1;
+        if (bitmapRequestCount === 1) {
+            return initialBitmap;
+        }
+        notifyDelayedLoadStarted();
+        return delayedBitmap;
+    });
+
+    const workspace = new SpriteAnimationWorkspace({
+        getAssetMetadata: () => CreateAssetCatalog(),
+        fileStore: {
+            async Read() {
+                return {
+                    content: JSON.stringify(CreateAnimationDefinition()),
+                    hash: "b".repeat(64),
+                };
+            },
+        },
+        fetcher: async () => ({ ok: true, blob: async () => ({}) }),
+    });
+    const document = await workspace.OpenAsset(
+        "animations/test.sprite-animation.json",
+        "sprite-animation:test",
+    );
+    const changePromise = workspace.ChangeTexture(document.Id, "textures/other.png");
+
+    await delayedLoadStarted;
+    workspace.CloseDocument(document.Id);
+    resolveDelayedBitmap(loadedBitmap);
+
+    await assert.rejects(changePromise, /closed while loading its image/);
+    assert.equal(loadedBitmap.closed, true);
     workspace.Dispose();
 });

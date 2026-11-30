@@ -1,3 +1,38 @@
+#editor-shell,
+#editor-shell * {
+    scrollbar-color: #455266 transparent;
+    scrollbar-width: thin;
+}
+
+#editor-shell::-webkit-scrollbar,
+#editor-shell *::-webkit-scrollbar {
+    width: 0.65rem;
+    height: 0.65rem;
+}
+
+#editor-shell::-webkit-scrollbar-track,
+#editor-shell *::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+#editor-shell::-webkit-scrollbar-thumb,
+#editor-shell *::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-color: #455266;
+    background-clip: padding-box;
+}
+
+#editor-shell::-webkit-scrollbar-thumb:hover,
+#editor-shell *::-webkit-scrollbar-thumb:hover {
+    background-color: #72b7ff;
+}
+
+#editor-shell::-webkit-scrollbar-corner,
+#editor-shell *::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
 .diagnostic-panel {
     min-width: 0;
     min-height: 100%;
@@ -45,13 +80,26 @@
 
 .editor-toolbar {
     grid-column: 1 / -1;
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
     gap: 1rem;
     padding: 0 1rem;
     border-bottom: 1px solid #303946;
     background: #171c24;
+}
+
+.editor-project-menus {
+    grid-column: 1;
+}
+
+.editor-version {
+    grid-column: 3;
+    justify-self: center;
+}
+
+.editor-brand {
+    white-space: nowrap;
 }
 
 .editor-toolbar span {
@@ -60,14 +108,21 @@
 }
 
 .editor-document-controls {
+    grid-column: 5;
     display: flex;
     align-items: center;
+    justify-self: end;
     gap: 0.65rem;
 }
 
 .editor-document-controls output {
     color: #9ba7b7;
     font-size: 0.8rem;
+}
+
+.editor-document-controls output[data-role="manifest-reload-status"] {
+    color: #f2c66d;
+    font-size: 0.72rem;
 }
 
 .editor-document-controls button {
@@ -87,6 +142,117 @@
 .editor-document-controls button:disabled {
     color: #788495;
     cursor: not-allowed;
+}
+
+.editor-project-menus {
+    display: flex;
+    gap: 0.15rem;
+    padding: 0.18rem;
+    border: 1px solid #303946;
+    border-radius: 0.5rem;
+    background: #12161d;
+}
+
+.editor-menu {
+    position: relative;
+}
+
+.editor-menu > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    list-style: none;
+    border: 1px solid transparent;
+    border-radius: 0.3rem;
+    padding: 0.38rem 0.65rem;
+    color: #e5eaf2;
+    background: transparent;
+    cursor: pointer;
+    transition:
+        border-color 120ms ease,
+        background-color 120ms ease;
+}
+
+.editor-menu > summary::-webkit-details-marker {
+    display: none;
+}
+
+.editor-menu > summary::after {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-right: 1px solid currentColor;
+    border-bottom: 1px solid currentColor;
+    content: "";
+    transform: rotate(45deg) translateY(-0.1rem);
+    transition: transform 120ms ease;
+}
+
+.editor-menu[open] > summary,
+.editor-menu > summary:hover,
+.editor-menu > summary:focus-visible {
+    border-color: #72b7ff;
+    background: #303c4d;
+    outline: none;
+}
+
+.editor-menu[open] > summary::after,
+.editor-menu:hover > summary::after,
+.editor-menu:has(:focus-visible) > summary::after {
+    transform: rotate(225deg) translateY(-0.1rem);
+}
+
+.editor-menu-items {
+    position: absolute;
+    z-index: 30;
+    top: 100%;
+    left: 0;
+    display: none;
+    min-width: 13rem;
+    padding: 0.35rem;
+    border: 1px solid #455266;
+    border-radius: 0.4rem;
+    background: #1c232d;
+    box-shadow: 0 0.7rem 1.8rem rgb(0 0 0 / 40%);
+}
+
+.editor-menu[open] > .editor-menu-items,
+.editor-menu:has(:focus-visible) > .editor-menu-items {
+    display: grid;
+}
+
+@media (hover: hover) {
+    .editor-menu:hover > .editor-menu-items {
+        display: grid;
+    }
+}
+
+.editor-menu-items button {
+    border: 0;
+    border-radius: 0.25rem;
+    padding: 0.55rem 0.65rem;
+    color: #e5eaf2;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.editor-menu-items button:hover:not(:disabled),
+.editor-menu-items button:focus-visible {
+    background: #303c4d;
+    outline: none;
+}
+
+.editor-menu-items button:disabled {
+    color: #788495;
+    cursor: not-allowed;
+}
+
+.editor-menu-items hr {
+    width: 100%;
+    margin: 0.25rem 0;
+    border: 0;
+    border-top: 1px solid #303946;
 }
 
 .editor-workspace {
@@ -481,6 +647,124 @@
 .editor-unsaved-close-actions button:focus-visible {
     border-color: #72b7ff;
     background: #303c4d;
+}
+
+.editor-project-dialog {
+    width: min(34rem, calc(100vw - 2rem));
+    border: 1px solid #455266;
+    border-radius: 0.55rem;
+    padding: 1.2rem;
+    color: #e8eaf0;
+    background: #171c24;
+}
+
+.editor-project-dialog::backdrop {
+    background: rgb(0 0 0 / 60%);
+}
+
+.editor-project-dialog h2 {
+    margin: 0 0 1rem;
+    font-size: 1.05rem;
+}
+
+.editor-project-dialog p,
+.editor-project-dialog output {
+    color: #aab7c8;
+    line-height: 1.45;
+}
+
+.editor-project-field {
+    display: grid;
+    gap: 0.45rem;
+    margin: 0.8rem 0;
+    color: #c8d2e0;
+    font-size: 0.9rem;
+}
+
+.editor-project-field input,
+.editor-grid-fields input {
+    min-width: 0;
+    border: 1px solid #455266;
+    border-radius: 0.25rem;
+    padding: 0.5rem 0.6rem;
+    color: #e8eaf0;
+    background: #10141a;
+    font: inherit;
+}
+
+.editor-project-dialog button {
+    border: 1px solid #455266;
+    border-radius: 0.25rem;
+    padding: 0.45rem 0.7rem;
+    color: #e5eaf2;
+    background: #252e3b;
+    font: inherit;
+    cursor: pointer;
+}
+
+.editor-project-dialog button:hover:not(:disabled),
+.editor-project-dialog button:focus-visible {
+    border-color: #72b7ff;
+    background: #303c4d;
+}
+
+.editor-project-dialog button:disabled {
+    color: #788495;
+    cursor: not-allowed;
+}
+
+.editor-project-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.editor-grid-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.6rem;
+    margin: 1rem 0;
+    border: 1px solid #303946;
+    border-radius: 0.35rem;
+    padding: 0.75rem;
+}
+
+.editor-grid-fields legend {
+    padding: 0 0.3rem;
+    color: #aab7c8;
+}
+
+.editor-grid-fields label {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+    color: #c8d2e0;
+    font-size: 0.8rem;
+}
+
+@media (max-width: 720px) {
+    .editor-toolbar {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 0.5rem;
+        padding: 0 0.5rem;
+    }
+
+    .editor-toolbar > span {
+        display: none;
+    }
+
+    .editor-document-controls {
+        grid-column: 3;
+        gap: 0.35rem;
+    }
+
+    .editor-document-controls output {
+        max-width: 8rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
 }
 
 .editor-panel {

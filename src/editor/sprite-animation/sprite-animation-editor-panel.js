@@ -1,5 +1,6 @@
 import { AstralLogger } from "../../diagnostics/logger.js";
 import { ProjectJsonConflictError } from "../documents/project-json-file-store.js";
+import { CloseOpenMenus } from "../ui/dom-utils.js";
 import { GetClipNames, GetFrameTriggers } from "./sprite-animation-editor-utils.js";
 import { SpriteAnimationEditorView } from "./sprite-animation-editor-view.js";
 
@@ -9,6 +10,7 @@ export class SpriteAnimationEditorPanel {
         workspace,
         documentWorkspace,
         fileStore,
+        imagePicker,
         logger = AstralLogger,
     }) {
         if (!(rootElement instanceof HTMLElement)) {
@@ -34,10 +36,12 @@ export class SpriteAnimationEditorPanel {
         }
 
         this._root = rootElement;
+        this._ownerDocument = rootElement.ownerDocument ?? globalThis.document;
         this._view = new SpriteAnimationEditorView(rootElement);
         this._workspace = workspace;
         this._documentWorkspace = documentWorkspace;
         this._fileStore = fileStore;
+        this._imagePicker = imagePicker;
         this._logger = logger;
         this._activeDocument = null;
         this._selectedClipById = new Map();
@@ -48,6 +52,10 @@ export class SpriteAnimationEditorPanel {
         this._message = "";
         this._messageState = "";
         this._isDisposed = false;
+        this._creationTexturePath = null;
+        this._createAnimationDialog = this._ownerDocument?.getElementById?.(
+            "editor-create-animation-dialog",
+        );
         this._unsubscribeDocument = null;
         this._unsubscribeWorkspace = this._workspace.Subscribe(() =>
             this._HandleWorkspaceChange(),
@@ -61,6 +69,20 @@ export class SpriteAnimationEditorPanel {
         this._onDragOver = (event) => this._HandleDragOver(event);
         this._onDrop = (event) => this._HandleDrop(event);
         this._onKeyDown = (event) => this._HandleKeyDown(event);
+        this._onCreateAnimationClick = () => {
+            CloseOpenMenus(this._ownerDocument);
+            this.CreateAnimation();
+        };
+        this._onCreateDialogClick = (event) => {
+            void this._HandleCreateDialogClick(event);
+        };
+        this._ownerDocument
+            ?.getElementById?.("editor-create-sprite-animation")
+            ?.addEventListener("click", this._onCreateAnimationClick);
+        this._createAnimationDialog?.addEventListener(
+            "click",
+            this._onCreateDialogClick,
+        );
         this._root.addEventListener("click", this._onClick);
         this._root.addEventListener("change", this._onChange);
         this._root.addEventListener("dragstart", this._onDragStart);
@@ -106,7 +128,27 @@ export class SpriteAnimationEditorPanel {
         this._root.removeEventListener("dragover", this._onDragOver);
         this._root.removeEventListener("drop", this._onDrop);
         this._root.removeEventListener("keydown", this._onKeyDown);
+        this._ownerDocument
+            ?.getElementById?.("editor-create-sprite-animation")
+            ?.removeEventListener("click", this._onCreateAnimationClick);
+        this._createAnimationDialog?.removeEventListener(
+            "click",
+            this._onCreateDialogClick,
+        );
         this._view.Dispose();
+    }
+
+    CreateAnimation() {
+        if (!this._createAnimationDialog || this._isDisposed) {
+            return false;
+        }
+        this._creationTexturePath = null;
+        this._createAnimationDialog.querySelector('[data-role="animation-create-name"]').value = "";
+        this._createAnimationDialog.querySelector('[data-role="animation-create-image"]').textContent = "No image selected";
+        this._createAnimationDialog.querySelector('[data-role="animation-create-message"]').textContent =
+            "Choose a name and sprite sheet image. You can change the frame grid later.";
+        this._createAnimationDialog.showModal();
+        return true;
     }
 
     _HandleWorkspaceChange() {
@@ -190,6 +232,11 @@ export class SpriteAnimationEditorPanel {
     }
 
     _HandleChange(event) {
+        const gridControl = event.target.closest("[data-grid-field]");
+        if (gridControl && this._activeDocument) {
+            this._SetGridField(gridControl.dataset.gridField, Number(gridControl.value));
+            return;
+        }
         const control = event.target.closest("[data-change]");
         if (!control || !this._activeDocument) {
             return;
@@ -296,6 +343,21 @@ export class SpriteAnimationEditorPanel {
                 case "save":
                     await this._SaveActiveDocument();
                     return;
+                case "change-image": {
+                    const texturePath = await this._imagePicker?.PickImage();
+                    if (!texturePath) {
+                        return;
+                    }
+                    await this._workspace.ChangeTexture(document.Id, texturePath);
+                    this._SetMessage("Sprite sheet image changed. Check the frame grid before saving.");
+                    break;
+                }
+                case "rename-draft": {
+                    const name = this._root.querySelector('[data-role="draft-name"]')?.value.trim() ?? "";
+                    await this._workspace.RenameDraft(document.Id, name);
+                    this._SetMessage("Draft name updated.");
+                    break;
+                }
                 case "add-clip": {
                     const input = this._root.querySelector('[data-role="new-clip-name"]');
                     const name = document.AddClip(input?.value ?? "");
@@ -420,31 +482,119 @@ export class SpriteAnimationEditorPanel {
     }
 
     async _SaveDocument(document, expectedHash = document.GetHash()) {
+        const wasDraft = document.GetSnapshot().isDraft;
         try {
-            const content = document.Serialize();
-            const savedDefinition = JSON.parse(content);
-            const result = await this._fileStore.Save(
-                document.RelativePath,
-                content,
-                expectedHash,
-            );
-            document.MarkSaved(result.hash, savedDefinition);
+            if (typeof this._fileStore.SaveAssetTransaction === "function") {
+                await this._workspace.SaveDocument(
+                    document.Id,
+                    expectedHash === document.GetHash()
+                        ? undefined
+                        : { expectedHash },
+                );
+            } else {
+                const content = document.Serialize();
+                const result = await this._fileStore.Save(
+                    document.RelativePath,
+                    content,
+                    expectedHash,
+                );
+                document.MarkSaved(result.hash, JSON.parse(content));
+            }
             this._conflicts.delete(document.Id);
-            this._SetMessage("Saved to project.");
+            globalThis.window?.dispatchEvent?.(
+                new Event("astral:project-assets-changed"),
+            );
+            this._SetMessage(wasDraft ? "Created in project." : "Saved to project.");
             return true;
         } catch (error) {
             if (error instanceof ProjectJsonConflictError) {
-                let currentHash = error.currentHash;
-                try {
-                    const latest = await this._fileStore.Read(document.RelativePath);
-                    currentHash = latest.hash;
-                } catch {
-                    // Keep the conflict hash returned by the writer.
+                if (!document.GetSnapshot().isDraft && error.currentHash) {
+                    this._conflicts.set(document.Id, {
+                        currentHash: error.currentHash,
+                        canOverwrite: true,
+                    });
+                } else if (!document.GetSnapshot().isDraft) {
+                    this._conflicts.set(document.Id, { canOverwrite: false });
                 }
-                this._conflicts.set(document.Id, { currentHash });
+                if (document.GetSnapshot().isDraft) {
+                    this._SetMessage(
+                        "That name or asset ID is already in use. Change the draft name, then create it again.",
+                        "error",
+                    );
+                    return false;
+                }
             }
             this._HandleError(error);
             return false;
+        }
+    }
+
+    _SetGridField(field, value) {
+        const definition = this._activeDocument?.GetSnapshot().definition;
+        if (!definition?.grid) {
+            return;
+        }
+        const grid = {
+            ...definition.grid,
+            margin: [...(definition.grid.margin ?? [0, 0])],
+            spacing: [...(definition.grid.spacing ?? [0, 0])],
+        };
+        if (field === "marginX") {
+            grid.margin[0] = value;
+        } else if (field === "marginY") {
+            grid.margin[1] = value;
+        } else if (field === "spacingX") {
+            grid.spacing[0] = value;
+        } else if (field === "spacingY") {
+            grid.spacing[1] = value;
+        } else {
+            grid[field] = value;
+        }
+        this._activeDocument.SetGrid(grid);
+    }
+
+    async _HandleCreateDialogClick(event) {
+        const button = event.target.closest("[data-animation-create-action]");
+        if (!button || !this._createAnimationDialog?.contains(button)) {
+            return;
+        }
+        const message = this._createAnimationDialog.querySelector('[data-role="animation-create-message"]');
+        if (button.dataset.animationCreateAction === "cancel") {
+            this._createAnimationDialog.close();
+            return;
+        }
+        if (button.dataset.animationCreateAction === "choose-image") {
+            const imagePath = await this._imagePicker?.PickImage();
+            if (imagePath) {
+                this._creationTexturePath = imagePath;
+                this._createAnimationDialog.querySelector('[data-role="animation-create-image"]').textContent = imagePath;
+            }
+            return;
+        }
+        if (button.dataset.animationCreateAction !== "create") {
+            return;
+        }
+        button.disabled = true;
+        try {
+            const name = this._createAnimationDialog.querySelector('[data-role="animation-create-name"]').value.trim();
+            const grid = {
+                frameWidth: Number(this._createAnimationDialog.querySelector('[data-role="animation-grid-width"]').value),
+                frameHeight: Number(this._createAnimationDialog.querySelector('[data-role="animation-grid-height"]').value),
+                columns: Number(this._createAnimationDialog.querySelector('[data-role="animation-grid-columns"]').value),
+            };
+            const document = await this._workspace.CreateDraft({
+                name,
+                texturePath: this._creationTexturePath,
+                grid,
+            });
+            this._createAnimationDialog.close();
+            await this._documentWorkspace.ActivateDocument(document.Id);
+            this._SetMessage("Draft created. Review the grid, then select Create Asset to save it to the project.");
+        } catch (error) {
+            message.textContent = error.message;
+            this._logger?.Error("Sprite animation draft creation failed.", error);
+        } finally {
+            button.disabled = false;
         }
     }
 
