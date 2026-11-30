@@ -1,5 +1,6 @@
 import { AstralLogger } from "../../diagnostics/logger.js";
 import { JsonFormat } from "../../serialization/json-format.js";
+import { GetAssetFileUrl } from "../asset-file-url.js";
 import { EditorDocumentSession } from "../documents/editor-document-session.js";
 
 function GetFileName(path) {
@@ -20,13 +21,6 @@ function GetAssetRelativePath(url) {
     } catch {
         return url.slice("/assets/".length);
     }
-}
-
-function GetAssetUrl(relativePath) {
-    return "/assets/" + relativePath
-        .split("/")
-        .map((segment) => encodeURIComponent(segment))
-        .join("/");
 }
 
 export class EditorSceneWorkspace {
@@ -82,7 +76,7 @@ export class EditorSceneWorkspace {
         this._documentsByPath = new Map();
         this._listeners = new Set();
         this._nextDocumentId = 1;
-        this._activeDocumentId = null;
+        this._activeSceneDocumentId = null;
         this._pendingOpenCount = 0;
         this._openQueue = Promise.resolve();
         this._isDisposed = false;
@@ -101,13 +95,13 @@ export class EditorSceneWorkspace {
             if (relativePath && this._fileStore) {
                 document.fileHashPromise = this._LoadFileHash(document);
             }
-            this._activeDocumentId = document.id;
+            this._activeSceneDocumentId = document.id;
             this._history.SetScene(activeSession.Scene);
         }
     }
 
     get ActiveDocument() {
-        return this._documents.get(this._activeDocumentId) ?? null;
+        return this._documents.get(this._activeSceneDocumentId) ?? null;
     }
 
     get IsBusy() {
@@ -126,7 +120,7 @@ export class EditorSceneWorkspace {
                 relativePath: document.relativePath,
                 isDirty: document.documentSession.IsDirty,
             })),
-            activeDocumentId: this._activeDocumentId,
+            activeDocumentId: this._activeSceneDocumentId,
             isBusy: this.IsBusy,
         };
     }
@@ -259,7 +253,7 @@ export class EditorSceneWorkspace {
         if (typeof this._sceneManager.SetSceneSessionUrl === "function") {
             document.sceneSession = this._sceneManager.SetSceneSessionUrl(
                 document.sceneSession,
-                GetAssetUrl(relativePath),
+                GetAssetFileUrl(relativePath),
             );
         }
         if (document.relativePath) {
@@ -303,7 +297,7 @@ export class EditorSceneWorkspace {
             return false;
         }
         if (
-            documentId === this._activeDocumentId &&
+            documentId === this._activeSceneDocumentId &&
             document.sceneSession === this._sceneManager.ActiveSceneSession
         ) {
             return false;
@@ -327,7 +321,7 @@ export class EditorSceneWorkspace {
         }
 
         this._RequireSceneCanChange();
-        if (documentId === this._activeDocumentId) {
+        if (documentId === this._activeSceneDocumentId) {
             const documents = [...this._documents.values()];
             const documentIndex = documents.indexOf(document);
             const nextDocument =
@@ -359,7 +353,7 @@ export class EditorSceneWorkspace {
             );
         }
 
-        this._activeDocumentId = null;
+        this._activeSceneDocumentId = null;
         this._history.SetScene(null);
         this._selection.Clear();
         this._listeners.clear();
@@ -473,7 +467,7 @@ export class EditorSceneWorkspace {
             session &&
             !document &&
             previousDocument &&
-            previousDocument.id === this._activeDocumentId
+            previousDocument.id === this._activeSceneDocumentId
         ) {
             this._ReplaceDocumentSession(previousDocument, session);
             document = previousDocument;
@@ -502,7 +496,7 @@ export class EditorSceneWorkspace {
         if (previousSession?.Scene !== session?.Scene) {
             this._selection.Clear();
         }
-        this._activeDocumentId = document?.id ?? null;
+        this._activeSceneDocumentId = document?.id ?? null;
         this._history.SetScene(session?.Scene ?? null);
         this._Notify({ type: "active" });
     }

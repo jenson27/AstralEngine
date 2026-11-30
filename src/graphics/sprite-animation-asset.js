@@ -22,6 +22,41 @@ function ReadPair(value, label, allowZero = true) {
     return [...value];
 }
 
+export function GetSpriteSheetGridRows(texture, grid) {
+    const margin = grid?.margin ?? [0, 0];
+    const spacing = grid?.spacing ?? [0, 0];
+    const { frameWidth, frameHeight, columns } = grid ?? {};
+    if (
+        !Number.isSafeInteger(texture?.width) || texture.width <= 0 ||
+        !Number.isSafeInteger(texture?.height) || texture.height <= 0 ||
+        !Number.isSafeInteger(frameWidth) || frameWidth <= 0 ||
+        !Number.isSafeInteger(frameHeight) || frameHeight <= 0 ||
+        !Number.isSafeInteger(columns) || columns <= 0 ||
+        !Array.isArray(margin) || margin.length !== 2 ||
+        !Array.isArray(spacing) || spacing.length !== 2 ||
+        ![...margin, ...spacing].every(
+            (value) => Number.isSafeInteger(value) && value >= 0,
+        )
+    ) {
+        return 0;
+    }
+
+    const rows = Math.floor(
+        (texture.height - margin[1] * 2 + spacing[1]) /
+            (frameHeight + spacing[1]),
+    );
+    if (
+        rows <= 0 ||
+        margin[0] + columns * frameWidth + (columns - 1) * spacing[0] >
+            texture.width ||
+        margin[1] + rows * frameHeight + (rows - 1) * spacing[1] >
+            texture.height
+    ) {
+        return 0;
+    }
+    return rows;
+}
+
 function CloneJson(value) {
     const clone = JSON.parse(JSON.stringify(value));
     const freeze = (item) => {
@@ -170,15 +205,14 @@ export class SpriteAnimationAsset {
         ) {
             throw new TypeError("Sprite sheet frame size and columns must be positive integers.");
         }
-        const rows = Math.floor(
-            (texture.height - margin[1] * 2 + spacing[1]) /
-                (frameHeight + spacing[1]),
-        );
-        if (
-            rows <= 0 ||
-            margin[0] + columns * frameWidth + (columns - 1) * spacing[0] > texture.width ||
-            margin[1] + rows * frameHeight + (rows - 1) * spacing[1] > texture.height
-        ) {
+        const rows = GetSpriteSheetGridRows(texture, {
+            frameWidth,
+            frameHeight,
+            columns,
+            margin,
+            spacing,
+        });
+        if (rows === 0) {
             throw new RangeError("Sprite sheet grid does not fit its texture.");
         }
         if (!Number.isFinite(definition.pixelsPerUnit) || definition.pixelsPerUnit <= 0) {

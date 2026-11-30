@@ -62,13 +62,6 @@ function GetFrameSequence(definition, clipName) {
     return frames;
 }
 
-function CountTriggers(frames) {
-    return frames.reduce(
-        (count, frame) => count + GetFrameTriggers(frame).length,
-        0,
-    );
-}
-
 export class SpriteAnimationDocument {
     constructor({
         assetId,
@@ -111,6 +104,8 @@ export class SpriteAnimationDocument {
         this._redoStack = [];
         this._definition = null;
         this._savedDefinition = null;
+        this._isDirty = false;
+        this._validationError = undefined;
         this._parseError = null;
         this._isDisposed = false;
         this._LoadContent(content);
@@ -129,12 +124,7 @@ export class SpriteAnimationDocument {
     }
 
     get IsDirty() {
-        return Boolean(
-            this._isDraft ||
-            (this._definition &&
-                JSON.stringify(this._definition) !==
-                    JSON.stringify(this._savedDefinition)),
-        );
+        return Boolean(this._isDraft || this._isDirty);
     }
 
     get CanUndo() {
@@ -440,6 +430,8 @@ export class SpriteAnimationDocument {
             return false;
         }
         this._definition = CloneJson(edit.before);
+        this._UpdateDirtyState();
+        this._validationError = undefined;
         this._redoStack.push(edit);
         this._SyncTextureToDefinition();
         this._PruneUnusedTextures();
@@ -453,6 +445,8 @@ export class SpriteAnimationDocument {
             return false;
         }
         this._definition = CloneJson(edit.after);
+        this._UpdateDirtyState();
+        this._validationError = undefined;
         this._undoStack.push(edit);
         this._SyncTextureToDefinition();
         this._PruneUnusedTextures();
@@ -472,6 +466,7 @@ export class SpriteAnimationDocument {
             throw new TypeError("Saved sprite animation hash is invalid.");
         }
         this._savedDefinition = CloneJson(savedDefinition);
+        this._UpdateDirtyState();
         this._hash = hash;
         this._isDraft = false;
         this._manifestDescriptor = manifestDescriptor
@@ -538,6 +533,7 @@ export class SpriteAnimationDocument {
     }
 
     _LoadContent(content) {
+        this._validationError = undefined;
         try {
             const definition = JSON.parse(content);
             if (!definition || typeof definition !== "object" || Array.isArray(definition)) {
@@ -545,33 +541,43 @@ export class SpriteAnimationDocument {
             }
             this._definition = CloneJson(definition);
             this._savedDefinition = CloneJson(definition);
+            this._isDirty = false;
             this._parseError = null;
         } catch (error) {
             this._definition = null;
             this._savedDefinition = null;
+            this._isDirty = false;
             this._parseError = error.message;
         }
     }
 
     _GetValidationError() {
+        if (this._validationError !== undefined) {
+            return this._validationError;
+        }
         if (this._loadError) {
-            return this._loadError;
+            this._validationError = this._loadError;
+            return this._validationError;
         }
         if (this._parseError) {
-            return this._parseError;
+            this._validationError = this._parseError;
+            return this._validationError;
         }
         if (!this._definition) {
-            return "Animation data is unavailable.";
+            this._validationError = "Animation data is unavailable.";
+            return this._validationError;
         }
         if (!this.Texture?.bitmap) {
-            return "Sprite texture is unavailable.";
+            this._validationError = "Sprite texture is unavailable.";
+            return this._validationError;
         }
         try {
             new SpriteAnimationAsset(this._definition, this.Texture);
-            return null;
+            this._validationError = null;
         } catch (error) {
-            return error.message;
+            this._validationError = error.message;
         }
+        return this._validationError;
     }
 
     _RequireClip(name) {
@@ -648,14 +654,16 @@ export class SpriteAnimationDocument {
         if (!this._definition) {
             throw new Error("Sprite animation JSON must be valid before editing.");
         }
-        const before = CloneJson(this._definition);
-        const after = CloneJson(this._definition);
+        const before = this._definition;
+        const after = CloneJson(before);
         apply(after);
         if (JSON.stringify(before) === JSON.stringify(after)) {
             return false;
         }
         this._definition = after;
-        this._undoStack.push({ label, before, after: CloneJson(after) });
+        this._UpdateDirtyState();
+        this._validationError = undefined;
+        this._undoStack.push({ label, before, after });
         if (this._undoStack.length > MAX_HISTORY) {
             this._undoStack.shift();
         }
@@ -663,6 +671,14 @@ export class SpriteAnimationDocument {
         this._PruneUnusedTextures();
         this._Notify();
         return true;
+    }
+
+    _UpdateDirtyState() {
+        this._isDirty = Boolean(
+            this._definition &&
+            JSON.stringify(this._definition) !==
+                JSON.stringify(this._savedDefinition),
+        );
     }
 
     _Notify() {

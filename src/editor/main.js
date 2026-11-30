@@ -160,10 +160,15 @@ async function MountRunningApplication(runningApplication) {
                 relativePath,
             ),
         openSpriteAnimation: (relativePath, assetId) => {
+            const activationIntent =
+                editorDocumentWorkspace?.BeginActivationIntent();
             void spriteAnimationEditorPanel
                 ?.OpenAsset(relativePath, assetId)
                 .then((document) =>
-                    editorDocumentWorkspace?.ActivateDocument(document.Id),
+                    editorDocumentWorkspace?.ActivateDocument(
+                        document.Id,
+                        activationIntent,
+                    ),
                 )
                 .catch((error) => {
                     AstralLogger.Error(

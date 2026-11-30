@@ -1,4 +1,6 @@
 import { GetClipNames, GetFrameTriggers } from "./sprite-animation-editor-utils.js";
+import { DrawSpriteFrame } from "./sprite-animation-frame-renderer.js";
+import { SpriteAnimationSheetGridView } from "./sprite-animation-sheet-grid-view.js";
 
 function CreateElement(tagName, className = "", text = "") {
     const element = document.createElement(tagName);
@@ -18,59 +20,39 @@ function CreateButton(action, label, className = "") {
     return button;
 }
 
-function GetRows(texture, grid) {
-    if (!texture || !grid) {
-        return 0;
-    }
-    const marginY = Array.isArray(grid.margin) ? grid.margin[1] : 0;
-    const spacingY = Array.isArray(grid.spacing) ? grid.spacing[1] : 0;
-    if (
-        !Number.isSafeInteger(grid.frameHeight) || grid.frameHeight <= 0 ||
-        !Number.isSafeInteger(grid.columns) || grid.columns <= 0 ||
-        !Number.isFinite(marginY) || !Number.isFinite(spacingY)
-    ) {
-        return 0;
-    }
-    return Math.floor(
-        (texture.height - marginY * 2 + spacingY) /
-            (grid.frameHeight + spacingY),
-    );
-}
-
-function GetFrameRect(texture, grid, frameIndex) {
-    const columns = grid?.columns;
-    if (
-        !texture || !grid || !Number.isSafeInteger(frameIndex) || frameIndex < 0 ||
-        !Number.isSafeInteger(columns) || columns <= 0 ||
-        !Number.isSafeInteger(grid.frameWidth) || grid.frameWidth <= 0 ||
-        !Number.isSafeInteger(grid.frameHeight) || grid.frameHeight <= 0
-    ) {
-        return null;
-    }
-    const margin = Array.isArray(grid.margin) ? grid.margin : [0, 0];
-    const spacing = Array.isArray(grid.spacing) ? grid.spacing : [0, 0];
-    const rect = {
-        x: margin[0] + (frameIndex % columns) * (grid.frameWidth + spacing[0]),
-        y: margin[1] + Math.floor(frameIndex / columns) * (grid.frameHeight + spacing[1]),
-        width: grid.frameWidth,
-        height: grid.frameHeight,
-    };
-    return rect.x + rect.width <= texture.width && rect.y + rect.height <= texture.height
-        ? rect
-        : null;
-}
-
 export class SpriteAnimationEditorView {
     constructor(rootElement) {
         this._root = rootElement;
         this._state = null;
+        this._sheetGridView = new SpriteAnimationSheetGridView();
         this._resizeObserver = typeof ResizeObserver === "function"
             ? new ResizeObserver(() => this._DrawPreview())
             : null;
         this._resizeObserver?.observe(this._root);
+        this._frameObserver = typeof IntersectionObserver === "function"
+            ? new IntersectionObserver((entries) => {
+                const state = this._state;
+                const grid = state?.snapshot?.definition?.grid;
+                for (const entry of entries) {
+                    if (!entry.isIntersecting || !this._root.contains(entry.target)) {
+                        continue;
+                    }
+                    this._frameObserver.unobserve(entry.target);
+                    DrawSpriteFrame(
+                        entry.target,
+                        state.texture,
+                        grid,
+                        Number(entry.target.dataset.frameIndex),
+                        true,
+                    );
+                }
+            })
+            : null;
     }
 
     Render(state) {
+        this._frameObserver?.disconnect();
+        this._sheetGridView.BeginRender();
         this._state = state;
         const snapshot = state.snapshot;
         this._root.replaceChildren();
@@ -157,7 +139,12 @@ export class SpriteAnimationEditorView {
         const layout = CreateElement("div", "sprite-animation-layout");
 
         const left = CreateElement("aside", "sprite-animation-sidebar");
-        left.append(this._RenderSpriteSheet(definition, texture, selectedSheetFrames));
+        left.append(this._sheetGridView.Render({
+            documentId: snapshot.id,
+            definition,
+            texture,
+            selectedFrames: selectedSheetFrames,
+        }));
         left.append(this._RenderClipList(definition, clipName));
 
         const center = CreateElement("div", "sprite-animation-center");
@@ -182,11 +169,70 @@ export class SpriteAnimationEditorView {
         layout.append(left, center, inspector);
         editor.append(layout);
         this._root.append(editor);
+        this._sheetGridView.AfterRender();
+        this._DrawPreview();
+    }
+
+    UpdateSheetFrameSelection(selectedSheetFrames) {
+        this._sheetGridView.UpdateSelection(selectedSheetFrames);
+    }
+
+    UpdateTimelineSelection(selectedStep) {
+        const state = this._state;
+        if (!state?.snapshot?.definition) {
+            return;
+        }
+
+        const frames = state.frames ?? [];
+        const nextStep = Number.isSafeInteger(selectedStep) &&
+            selectedStep >= 0 && selectedStep < frames.length
+            ? selectedStep
+            : 0;
+        state.selectedStep = nextStep;
+
+        for (const card of this._root.querySelectorAll("[data-step-index]")) {
+            card.setAttribute(
+                "aria-pressed",
+                String(Number(card.dataset.stepIndex) === nextStep),
+            );
+        }
+
+        const definition = state.snapshot.definition;
+        const clips = definition.clips &&
+            typeof definition.clips === "object" &&
+            !Array.isArray(definition.clips)
+            ? definition.clips
+            : {};
+        const selectedClip = Object.hasOwn(clips, state.clipName)
+            ? clips[state.clipName]
+            : null;
+        const selectedFrame = frames[nextStep] ?? frames[0] ?? null;
+        const inspector = this._root.querySelector(".sprite-animation-inspector");
+        inspector?.replaceWith(this._RenderInspector(
+            definition,
+            state.clipName,
+            selectedClip,
+            selectedFrame,
+            nextStep,
+        ));
+
+        const previewMessage = this._root.querySelector(
+            ".sprite-animation-preview-message",
+        );
+        if (previewMessage) {
+            previewMessage.textContent = state.snapshot.validationError ??
+                (selectedFrame
+                    ? `Frame ${selectedFrame.frame}`
+                    : "Select a clip frame to preview.");
+        }
+
         this._DrawPreview();
     }
 
     Dispose() {
         this._resizeObserver?.disconnect();
+        this._frameObserver?.disconnect();
+        this._sheetGridView.Dispose();
         this._root.replaceChildren();
     }
 
@@ -209,78 +255,6 @@ export class SpriteAnimationEditorView {
             list.append(button);
         }
         section.append(list);
-        return section;
-    }
-
-    _RenderSpriteSheet(definition, texture, selectedSheetFrames) {
-        const section = CreateElement("section", "sprite-animation-sheet");
-        section.append(CreateElement("h2", "", "Sprite sheet"));
-        const grid = definition.grid;
-        section.append(CreateButton("change-image", "Change Image…", "sprite-animation-change-image"));
-        const gridSettings = CreateElement("details", "sprite-animation-grid-settings");
-        gridSettings.append(
-            CreateElement("summary", "", "Grid settings"),
-            this._RenderGridFields(grid),
-        );
-        section.append(gridSettings);
-        const rows = GetRows(texture, grid);
-        const frameCount = rows * (grid?.columns ?? 0);
-        if (!texture?.bitmap || frameCount <= 0) {
-            section.append(CreateElement("p", "sprite-animation-muted", "Sprite sheet preview is unavailable."));
-            return section;
-        }
-        section.append(CreateElement("h3", "sprite-animation-frames-heading", "Frames"));
-        const cells = CreateElement("div", "sprite-animation-sheet-grid");
-        cells.style.setProperty("--sprite-sheet-columns", grid.columns);
-        for (let frameIndex = 0; frameIndex < frameCount; frameIndex += 1) {
-            const cell = CreateButton("select-sheet-frame", String(frameIndex), "sprite-animation-sheet-cell");
-            cell.dataset.frameIndex = String(frameIndex);
-            cell.setAttribute("aria-pressed", String(selectedSheetFrames.has(frameIndex)));
-            const canvas = CreateElement("canvas");
-            canvas.width = 72;
-            canvas.height = 72;
-            cell.prepend(canvas);
-            this._DrawFrame(canvas, texture, grid, frameIndex, true);
-            cells.append(cell);
-        }
-        const add = CreateButton("add-frames", "Add selected frames to clip", "sprite-animation-add-frames");
-        add.disabled = selectedSheetFrames.size === 0;
-        section.append(cells, add);
-        return section;
-    }
-
-    _RenderGridFields(grid = {}) {
-        const section = CreateElement("fieldset", "sprite-animation-grid-fields");
-        section.append(CreateElement("legend", "", "Frame grid"));
-        const fields = [
-            ["frameWidth", "Frame width"],
-            ["frameHeight", "Frame height"],
-            ["columns", "Columns"],
-            ["marginX", "Margin X"],
-            ["marginY", "Margin Y"],
-            ["spacingX", "Spacing X"],
-            ["spacingY", "Spacing Y"],
-        ];
-        for (const [field, label] of fields) {
-            const wrapper = CreateElement("label", "sprite-animation-grid-field", label);
-            const input = CreateElement("input");
-            input.type = "number";
-            input.step = "1";
-            input.min = field.startsWith("margin") || field.startsWith("spacing") ? "0" : "1";
-            input.value = field === "marginX"
-                ? grid.margin?.[0] ?? 0
-                : field === "marginY"
-                    ? grid.margin?.[1] ?? 0
-                    : field === "spacingX"
-                        ? grid.spacing?.[0] ?? 0
-                        : field === "spacingY"
-                            ? grid.spacing?.[1] ?? 0
-                            : grid[field] ?? "";
-            input.dataset.gridField = field;
-            input.setAttribute("aria-label", label);
-            wrapper.append(input);
-            section.append(wrapper);
-        }
         return section;
     }
 
@@ -310,13 +284,8 @@ export class SpriteAnimationEditorView {
             const image = CreateElement("canvas", "sprite-animation-frame-image");
             image.width = 72;
             image.height = 72;
-            this._DrawFrame(
-                image,
-                texture,
-                grid,
-                safeFrame.frame,
-                true,
-            );
+            image.dataset.frameIndex = String(safeFrame.frame);
+            this._ObserveFrameCanvas(image, texture, grid, safeFrame.frame);
             card.append(
                 image,
                 CreateElement(
@@ -337,6 +306,17 @@ export class SpriteAnimationEditorView {
         }
         section.append(track);
         return section;
+    }
+
+    _ObserveFrameCanvas(canvas, texture, grid, frameIndex) {
+        if (!Number.isSafeInteger(frameIndex) || frameIndex < 0) {
+            return;
+        }
+        if (this._frameObserver) {
+            this._frameObserver.observe(canvas);
+        } else {
+            DrawSpriteFrame(canvas, texture, grid, frameIndex, true);
+        }
     }
 
     _RenderInspector(definition, clipName, clip, frame, stepIndex) {
@@ -442,65 +422,12 @@ export class SpriteAnimationEditorView {
             return;
         }
         const frame = state.frames[state.selectedStep];
-        this._DrawFrame(
+        DrawSpriteFrame(
             canvas,
             state.texture,
             state.snapshot.definition?.grid,
             frame?.frame,
             false,
-        );
-    }
-
-    _DrawFrame(canvas, texture, grid, frameIndex, small) {
-        const rectangle = canvas.getBoundingClientRect();
-        const pixelRatio = globalThis.devicePixelRatio || 1;
-        const width = small ? canvas.width : Math.max(1, Math.floor(rectangle.width * pixelRatio));
-        const height = small ? canvas.height : Math.max(1, Math.floor(rectangle.height * pixelRatio));
-        if (canvas.width !== width) {
-            canvas.width = width;
-        }
-        if (canvas.height !== height) {
-            canvas.height = height;
-        }
-        const context = canvas.getContext("2d");
-        if (!context) {
-            return;
-        }
-        context.clearRect(0, 0, width, height);
-        const checkerSize = small ? 12 : 18 * pixelRatio;
-        for (let y = 0; y < height; y += checkerSize) {
-            for (let x = 0; x < width; x += checkerSize) {
-                context.fillStyle = ((x / checkerSize + y / checkerSize) % 2) < 1
-                    ? "#252b34"
-                    : "#1a1f27";
-                context.fillRect(x, y, checkerSize, checkerSize);
-            }
-        }
-        const source = GetFrameRect(texture, grid, frameIndex);
-        if (!texture?.bitmap || !source) {
-            return;
-        }
-        const inset = small ? 5 : 28 * pixelRatio;
-        const scale = Math.min(
-            (width - inset * 2) / source.width,
-            (height - inset * 2) / source.height,
-        );
-        if (!Number.isFinite(scale) || scale <= 0) {
-            return;
-        }
-        const drawWidth = source.width * scale;
-        const drawHeight = source.height * scale;
-        context.imageSmoothingEnabled = false;
-        context.drawImage(
-            texture.bitmap,
-            source.x,
-            source.y,
-            source.width,
-            source.height,
-            (width - drawWidth) / 2,
-            (height - drawHeight) / 2,
-            drawWidth,
-            drawHeight,
         );
     }
 

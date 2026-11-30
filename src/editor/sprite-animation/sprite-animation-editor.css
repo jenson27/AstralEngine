@@ -20,8 +20,10 @@
 .sprite-animation-clip { width:100%; text-align:left; }
 .sprite-animation-clip[aria-pressed="true"], .sprite-animation-sheet-cell[aria-pressed="true"], .sprite-animation-frame[aria-pressed="true"] { outline:1px solid #72b7ff; background:#303c4d; }
 .sprite-animation-sheet { display:flex; flex:1; flex-direction:column; min-height:8rem; }
-.sprite-animation-sheet-grid { display:grid; grid-template-columns:repeat(var(--sprite-sheet-columns), minmax(0,1fr)); max-height:12rem; gap:.25rem; overflow:auto; padding:.1rem; }
-.sprite-animation-sheet-cell { display:grid; place-items:center; min-width:0; min-height:4rem; padding:.2rem !important; color:#9eabba !important; font-size:.7rem !important; }
+.sprite-animation-sheet-grid { position:relative; display:block; height:12rem; min-height:8rem; max-height:12rem; overflow:auto; padding:.1rem; }
+.sprite-animation-sheet-spacer { position:relative; width:100%; }
+.sprite-animation-sheet-row { position:absolute; top:0; right:0; left:0; display:grid; grid-template-columns:repeat(var(--sprite-sheet-columns), minmax(0,1fr)); height:96px; gap:.25rem; }
+.sprite-animation-sheet-cell { display:grid; place-items:center; box-sizing:border-box; min-width:0; height:96px; min-height:0; overflow:hidden; padding:.2rem !important; color:#9eabba !important; font-size:.7rem !important; }
 .sprite-animation-sheet-cell canvas, .sprite-animation-frame-image { width:100%; max-width:4.5rem; aspect-ratio:1; object-fit:contain; image-rendering:pixelated; }
 .sprite-animation-add-frames { width:100%; margin-top:.45rem; }
 .sprite-animation-center { display:flex; flex-direction:column; min-width:0; min-height:0; }
@@ -33,7 +35,7 @@
 .sprite-animation-timeline-heading { display:flex; justify-content:space-between; align-items:center; padding:.55rem .7rem; color:#9eabba; font-size:.78rem; }
 .sprite-animation-timeline-heading h2 { margin:0; color:#e8eaf0; }
 .sprite-animation-track { display:flex; align-items:stretch; gap:.35rem; min-height:7rem; overflow:auto; padding:.5rem .7rem .7rem; }
-.sprite-animation-frame { position:relative; display:flex; flex:0 0 auto; flex-direction:column; align-items:center; gap:.25rem; min-width:5.25rem; min-height:6rem; padding:.35rem !important; }
+.sprite-animation-frame { position:relative; display:flex; flex:0 0 auto; flex-direction:column; align-items:center; gap:.25rem; min-width:5.25rem; min-height:6rem; padding:.35rem !important; content-visibility:auto; contain-intrinsic-size:5.25rem 6rem; }
 .sprite-animation-frame-image { height:3.5rem; }
 .sprite-animation-frame-number, .sprite-animation-frame-duration { color:#aab7c8; font-size:.68rem; }
 .sprite-animation-frame-trigger { position:absolute; top:.2rem; right:.2rem; color:#f2c66d; font-size:.62rem; }

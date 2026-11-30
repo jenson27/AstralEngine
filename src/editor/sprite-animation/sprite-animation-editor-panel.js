@@ -56,10 +56,6 @@ export class SpriteAnimationEditorPanel {
         this._createAnimationDialog = this._ownerDocument?.getElementById?.(
             "editor-create-animation-dialog",
         );
-        this._unsubscribeDocument = null;
-        this._unsubscribeWorkspace = this._workspace.Subscribe(() =>
-            this._HandleWorkspaceChange(),
-        );
         this._unsubscribeDocuments = this._documentWorkspace.Subscribe(() =>
             this._HandleWorkspaceChange(),
         );
@@ -119,8 +115,6 @@ export class SpriteAnimationEditorPanel {
             return;
         }
         this._isDisposed = true;
-        this._unsubscribeDocument?.();
-        this._unsubscribeWorkspace?.();
         this._unsubscribeDocuments?.();
         this._root.removeEventListener("click", this._onClick);
         this._root.removeEventListener("change", this._onChange);
@@ -160,9 +154,7 @@ export class SpriteAnimationEditorPanel {
             ? this._workspace.GetDocument(active.id)
             : null;
         if (nextDocument !== this._activeDocument) {
-            this._unsubscribeDocument?.();
             this._activeDocument = nextDocument;
-            this._unsubscribeDocument = nextDocument?.Subscribe(() => this._Render()) ?? null;
             this._selectedSheetFrames.clear();
             this._lastSheetFrame = null;
             if (nextDocument) {
@@ -210,18 +202,18 @@ export class SpriteAnimationEditorPanel {
     }
 
     _HandleClick(event) {
-        const sheetCell = event.target.closest("[data-frame-index]");
+        const sheetCell = event.target.closest(
+            ".sprite-animation-sheet-cell[data-frame-index]",
+        );
         if (sheetCell && this._root.contains(sheetCell)) {
             this._SelectSheetFrame(Number(sheetCell.dataset.frameIndex), event);
             return;
         }
         const timelineFrame = event.target.closest("[data-step-index]");
         if (timelineFrame && this._root.contains(timelineFrame)) {
-            this._selectedStepById.set(
-                this._activeDocument.Id,
-                Number(timelineFrame.dataset.stepIndex),
-            );
-            this._Render();
+            const selectedStep = Number(timelineFrame.dataset.stepIndex);
+            this._selectedStepById.set(this._activeDocument.Id, selectedStep);
+            this._view.UpdateTimelineSelection(selectedStep);
             return;
         }
         const button = event.target.closest("[data-action]");
@@ -471,7 +463,7 @@ export class SpriteAnimationEditorPanel {
             this._selectedSheetFrames = new Set([frameIndex]);
             this._lastSheetFrame = frameIndex;
         }
-        this._Render();
+        this._view.UpdateSheetFrameSelection(this._selectedSheetFrames);
     }
 
     async _SaveActiveDocument() {

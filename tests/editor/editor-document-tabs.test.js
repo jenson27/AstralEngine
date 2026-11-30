@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SceneDocumentTabs } from "../../src/editor/ui/scene-document-tabs.js";
+import { EditorDocumentTabs } from "../../src/editor/ui/editor-document-tabs.js";
 
 class FakeElement {
     constructor(tagName = "div") {
@@ -101,6 +101,13 @@ class FakeElement {
         return results;
     }
 
+    querySelector(selector) {
+        const match = selector.match(/^\[data-document-tab="([^"]+)"\]$/);
+        return this.querySelectorAll("[data-document-tab]").find(
+            (tab) => tab.dataset.documentTab === match?.[1],
+        ) ?? null;
+    }
+
     focus() {
         this.isFocused = true;
     }
@@ -108,7 +115,7 @@ class FakeElement {
 
 function InstallFakeDom(context) {
     const previous = new Map(
-        ["HTMLElement", "document"].map((name) => [
+        ["HTMLElement", "document", "CSS"].map((name) => [
             name,
             Object.getOwnPropertyDescriptor(globalThis, name),
         ]),
@@ -120,6 +127,10 @@ function InstallFakeDom(context) {
     Object.defineProperty(globalThis, "document", {
         configurable: true,
         value: { createElement: (tagName) => new FakeElement(tagName) },
+    });
+    Object.defineProperty(globalThis, "CSS", {
+        configurable: true,
+        value: { escape: (value) => String(value) },
     });
     context.after(() => {
         for (const [name, descriptor] of previous) {
@@ -137,7 +148,7 @@ test("renders tab labels, dirty state, and keyboard selection", (context) => {
     const selectedDocuments = [];
     const closedDocuments = [];
     const root = new FakeElement("nav");
-    const tabs = new SceneDocumentTabs(root, {
+    const tabs = new EditorDocumentTabs(root, {
         onSelect: (documentId) => selectedDocuments.push(documentId),
         onClose: (documentId) => closedDocuments.push(documentId),
     });

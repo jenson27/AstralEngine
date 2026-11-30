@@ -259,6 +259,8 @@
 
 .asset-browser-entry-item {
     min-width: 0;
+    content-visibility: auto;
+    contain-intrinsic-size: 5rem 7rem;
 }
 
 .asset-browser-entry {

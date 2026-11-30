@@ -1,0 +1,75 @@
+{
+    "version": 1,
+    "textureAssetId": "texture:textures/sprite_animations/Basophil.png",
+    "grid": {
+        "frameWidth": 128,
+        "frameHeight": 128,
+        "columns": 6,
+        "margin": [
+            0,
+            0
+        ],
+        "spacing": [
+            0,
+            0
+        ]
+    },
+    "pixelsPerUnit": 128,
+    "pivot": [
+        0.5,
+        0
+    ],
+    "defaultClip": "idle",
+    "eventToClip": {},
+    "clips": {
+        "idle": {
+            "priority": 0,
+            "loop": true,
+            "replayOnEvent": false,
+            "returnToDefault": false,
+            "frames": [
+                {
+                    "frame": 0,
+                    "durationMs": 100,
+                    "triggers": []
+                }
+            ]
+        },
+        "walk": {
+            "priority": 0,
+            "loop": true,
+            "replayOnEvent": false,
+            "returnToDefault": false,
+            "frames": [
+                {
+                    "frame": 1,
+                    "durationMs": 200
+                },
+                {
+                    "frame": 2,
+                    "durationMs": 200
+                }
+            ]
+        },
+        "attack": {
+            "priority": 0,
+            "loop": false,
+            "replayOnEvent": false,
+            "returnToDefault": false,
+            "frames": [
+                {
+                    "frame": 3,
+                    "durationMs": 200
+                },
+                {
+                    "frame": 4,
+                    "durationMs": 200
+                },
+                {
+                    "frame": 5,
+                    "durationMs": 200
+                }
+            ]
+        }
+    }
+}

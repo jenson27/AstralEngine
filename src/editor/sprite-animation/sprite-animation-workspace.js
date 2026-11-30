@@ -1,5 +1,6 @@
+import { AstralLogger } from "../../diagnostics/logger.js";
+import { GetAssetFileUrl } from "../asset-file-url.js";
 import { SpriteAnimationDocument } from "./sprite-animation-document.js";
-import { GetAssetFileUrl } from "../panels/asset-browser/asset-browser-model.js";
 
 function GetFileName(path) {
     return path.split("/").filter(Boolean).at(-1) ?? "Sprite Animation";
@@ -32,7 +33,12 @@ function CreateAnimationDescriptor(document, definition) {
 }
 
 export class SpriteAnimationWorkspace {
-    constructor({ getAssetMetadata, fileStore, fetcher = globalThis.fetch?.bind(globalThis) }) {
+    constructor({
+        getAssetMetadata,
+        fileStore,
+        fetcher = globalThis.fetch?.bind(globalThis),
+        logger = AstralLogger,
+    }) {
         if (typeof getAssetMetadata !== "function") {
             throw new TypeError("SpriteAnimationWorkspace requires asset metadata.");
         }
@@ -47,8 +53,10 @@ export class SpriteAnimationWorkspace {
         this._fetcher = fetcher;
         this._documents = new Map();
         this._documentsByPath = new Map();
-        this._activeDocumentId = null;
+        this._openingByPath = new Map();
+        this._reloadVersions = new Map();
         this._listeners = new Set();
+        this._logger = logger;
         this._isDisposed = false;
     }
 
@@ -64,7 +72,6 @@ export class SpriteAnimationWorkspace {
                 relativePath: document.RelativePath,
                 isDirty: document.IsDirty,
             })),
-            activeDocumentId: this._activeDocumentId,
         };
     }
 
@@ -81,10 +88,24 @@ export class SpriteAnimationWorkspace {
         this._RequireNotDisposed();
         const existing = this._documentsByPath.get(relativePath);
         if (existing) {
-            this.ActivateDocument(existing.Id);
             return existing;
         }
 
+        const pending = this._openingByPath.get(relativePath);
+        if (pending) {
+            return pending;
+        }
+
+        const opening = this._LoadAssetDocument(relativePath, assetId).finally(() => {
+            if (this._openingByPath.get(relativePath) === opening) {
+                this._openingByPath.delete(relativePath);
+            }
+        });
+        this._openingByPath.set(relativePath, opening);
+        return opening;
+    }
+
+    async _LoadAssetDocument(relativePath, assetId) {
         const catalog = this._getAssetMetadata();
         const descriptor = catalog?.GetRequired?.(assetId);
         if (
@@ -104,6 +125,10 @@ export class SpriteAnimationWorkspace {
             fileData = { content: "", hash: null };
         }
 
+        if (this._isDisposed) {
+            throw new Error("SpriteAnimationWorkspace has been disposed.");
+        }
+
         let texture = null;
         if (!loadError) {
             try {
@@ -111,6 +136,17 @@ export class SpriteAnimationWorkspace {
             } catch (error) {
                 loadError = error.message;
             }
+        }
+
+        if (this._isDisposed) {
+            texture?.bitmap?.close?.();
+            throw new Error("SpriteAnimationWorkspace has been disposed.");
+        }
+
+        const openedDocument = this._documentsByPath.get(relativePath);
+        if (openedDocument) {
+            texture?.bitmap?.close?.();
+            return openedDocument;
         }
 
         const document = new SpriteAnimationDocument({
@@ -128,7 +164,6 @@ export class SpriteAnimationWorkspace {
             type: "document",
             documentId: document.Id,
         }));
-        this.ActivateDocument(document.Id);
         return document;
     }
 
@@ -214,7 +249,6 @@ export class SpriteAnimationWorkspace {
             type: "document",
             documentId: document.Id,
         }));
-        this.ActivateDocument(document.Id);
         return document;
     }
 
@@ -321,18 +355,6 @@ export class SpriteAnimationWorkspace {
         return result;
     }
 
-    ActivateDocument(documentId) {
-        if (!this._documents.has(documentId)) {
-            return false;
-        }
-        if (this._activeDocumentId === documentId) {
-            return false;
-        }
-        this._activeDocumentId = documentId;
-        this._Notify({ type: "active-document", documentId });
-        return true;
-    }
-
     CloseDocument(documentId) {
         const document = this._documents.get(documentId);
         if (!document) {
@@ -340,26 +362,38 @@ export class SpriteAnimationWorkspace {
         }
         this._documents.delete(documentId);
         this._documentsByPath.delete(document.RelativePath);
+        this._reloadVersions.delete(documentId);
         document.Dispose();
-        if (this._activeDocumentId === documentId) {
-            this._activeDocumentId = null;
-        }
         this._Notify({ type: "closed-document", documentId });
         return true;
     }
 
     async ReloadDocument(documentId) {
+        this._RequireNotDisposed();
         const document = this._documents.get(documentId);
         if (!document) {
             return false;
         }
+        const version = (this._reloadVersions.get(documentId) ?? 0) + 1;
+        this._reloadVersions.set(documentId, version);
+        const isCurrent = () =>
+            !this._isDisposed &&
+            this._documents.get(documentId) === document &&
+            this._reloadVersions.get(documentId) === version;
         const fileData = await this._fileStore.Read(document.RelativePath);
+        if (!isCurrent()) {
+            return false;
+        }
         const catalog = this._getAssetMetadata();
         const descriptor = catalog.GetRequired(document.AssetId);
         const texture = await this._LoadTexture(
             descriptor.source.textureAssetId,
             catalog,
         );
+        if (!isCurrent()) {
+            texture?.bitmap?.close?.();
+            return false;
+        }
         document.Reload(fileData.content, fileData.hash, texture, descriptor);
         return true;
     }
@@ -374,6 +408,8 @@ export class SpriteAnimationWorkspace {
         }
         this._documents.clear();
         this._documentsByPath.clear();
+        this._openingByPath.clear();
+        this._reloadVersions.clear();
         this._listeners.clear();
     }
 
@@ -420,7 +456,14 @@ export class SpriteAnimationWorkspace {
 
     _Notify(change) {
         for (const listener of [...this._listeners]) {
-            listener(this, change);
+            try {
+                listener(this, change);
+            } catch (error) {
+                this._logger?.Error?.(
+                    "Sprite animation workspace listener failed.",
+                    error,
+                );
+            }
         }
     }
 }

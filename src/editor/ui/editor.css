@@ -477,7 +477,7 @@
     min-height: 0;
 }
 
-.editor-scene-tabs {
+.editor-document-tabs {
     display: flex;
     flex: 0 0 2.25rem;
     align-items: stretch;
@@ -490,7 +490,6 @@
     background: #171c24;
 }
 
-.editor-scene-tab-item,
 .editor-document-tab-item {
     display: inline-flex;
     flex: 0 0 auto;
@@ -503,14 +502,11 @@
     background: transparent;
 }
 
-.editor-scene-tab-item[data-active="true"],
 .editor-document-tab-item[data-active="true"] {
     border-color: #303946;
     background: #202631;
 }
 
-.editor-scene-tab,
-.editor-scene-tab-close,
 .editor-document-tab,
 .editor-document-tab-close {
     border: 0;
@@ -520,7 +516,6 @@
     cursor: pointer;
 }
 
-.editor-scene-tab,
 .editor-document-tab {
     display: inline-flex;
     align-items: center;
@@ -532,25 +527,21 @@
     white-space: nowrap;
 }
 
-.editor-scene-tab[aria-selected="true"],
 .editor-document-tab[aria-selected="true"] {
     color: #edf3fb;
 }
 
-.editor-scene-tab-title,
 .editor-document-tab-title {
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.editor-scene-tab-dirty,
 .editor-document-tab-dirty {
     color: #f2c66d;
     font-size: 1.1rem;
     line-height: 0.75;
 }
 
-.editor-scene-tab-close,
 .editor-document-tab-close {
     flex: 0 0 auto;
     width: 1.8rem;
@@ -559,23 +550,18 @@
     font-size: 1.2rem;
 }
 
-.editor-scene-tab-close:hover,
-.editor-scene-tab-close:focus-visible,
 .editor-document-tab-close:hover,
 .editor-document-tab-close:focus-visible {
     color: #ffffff;
     background: #394354;
 }
 
-.editor-scene-tab:focus-visible,
-.editor-scene-tab-close:focus-visible,
 .editor-document-tab:focus-visible,
 .editor-document-tab-close:focus-visible {
     outline: 1px solid #72b7ff;
     outline-offset: -2px;
 }
 
-.editor-scene-tabs-empty,
 .editor-document-tabs-empty {
     align-self: center;
     padding-inline: 0.4rem;

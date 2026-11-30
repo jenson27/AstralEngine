@@ -1,4 +1,5 @@
 import { EditorDocumentTabs } from "../ui/editor-document-tabs.js";
+import { AstralLogger } from "../../diagnostics/logger.js";
 
 export class EditorDocumentWorkspace {
     constructor({
@@ -17,8 +18,7 @@ export class EditorDocumentWorkspace {
             typeof sceneWorkspace.ActivateDocument !== "function" ||
             !animationWorkspace ||
             typeof animationWorkspace.GetSnapshot !== "function" ||
-            typeof animationWorkspace.Subscribe !== "function" ||
-            typeof animationWorkspace.ActivateDocument !== "function"
+            typeof animationWorkspace.Subscribe !== "function"
         ) {
             throw new TypeError("EditorDocumentWorkspace requires scene and animation workspaces.");
         }
@@ -34,6 +34,7 @@ export class EditorDocumentWorkspace {
         this._activeDocumentId = sceneWorkspace.ActiveDocument?.id ?? null;
         this._previousDocumentIds = [];
         this._closingDocumentId = null;
+        this._activationIntent = 0;
         this._isDisposed = false;
         this._tabs = new EditorDocumentTabs(
             rootElement.querySelector("#editor-document-tabs"),
@@ -74,7 +75,9 @@ export class EditorDocumentWorkspace {
         const animationDocument = this._animationWorkspace.GetDocument(documentId);
         return animationDocument
             ? {
-                ...animationDocument.GetSnapshot(),
+                id: animationDocument.Id,
+                title: animationDocument.Title,
+                relativePath: animationDocument.RelativePath,
                 isDirty: animationDocument.IsDirty,
                 kind: "sprite-animation",
                 document: animationDocument,
@@ -109,8 +112,18 @@ export class EditorDocumentWorkspace {
         return () => this._listeners.delete(listener);
     }
 
-    async ActivateDocument(documentId) {
+    BeginActivationIntent() {
+        this._activationIntent += 1;
+        return this._activationIntent;
+    }
+
+    async ActivateDocument(documentId, activationIntent = null) {
         if (this._isDisposed) {
+            return false;
+        }
+        if (activationIntent === null) {
+            this._activationIntent += 1;
+        } else if (activationIntent !== this._activationIntent) {
             return false;
         }
         const document = this.GetDocument(documentId);
@@ -119,8 +132,6 @@ export class EditorDocumentWorkspace {
         }
         if (document.kind === "scene") {
             this._sceneWorkspace.ActivateDocument(documentId);
-        } else {
-            this._animationWorkspace.ActivateDocument(documentId);
         }
         if (this._activeDocumentId !== documentId) {
             if (this._activeDocumentId) {
@@ -145,6 +156,9 @@ export class EditorDocumentWorkspace {
         let closed;
         try {
             closed = await this._onCloseDocument(document);
+        } catch (error) {
+            AstralLogger.Error("Editor document close failed.", error);
+            return false;
         } finally {
             this._closingDocumentId = null;
         }
@@ -182,16 +196,20 @@ export class EditorDocumentWorkspace {
             return;
         }
         const current = this.GetDocument(this._activeDocumentId);
-        if (!current && this._closingDocumentId !== this._activeDocumentId) {
+        const isClosingActiveDocument =
+            this._closingDocumentId !== null &&
+            this._closingDocumentId === this._activeDocumentId;
+        if (!current && !isClosingActiveDocument) {
             const snapshot = kind === "scene"
                 ? this._sceneWorkspace.GetSnapshot()
-                : this._animationWorkspace.GetSnapshot();
-            const sourceActiveId = snapshot.activeDocumentId;
-            if (sourceActiveId && this.GetDocument(sourceActiveId)) {
-                this._activeDocumentId = sourceActiveId;
-            } else if (!this._activeDocumentId) {
-                this._activeDocumentId = this.GetSnapshot().documents[0]?.id ?? null;
-            }
+                : null;
+            const sourceActiveId = snapshot?.activeDocumentId;
+            this._activeDocumentId =
+                (sourceActiveId && this.GetDocument(sourceActiveId)
+                    ? sourceActiveId
+                    : null) ??
+                this.GetSnapshot().documents[0]?.id ??
+                null;
         }
         this._Render();
         this._Notify({ type: "documents", kind });
