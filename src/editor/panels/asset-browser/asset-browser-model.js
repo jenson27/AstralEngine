@@ -1,3 +1,5 @@
+export { GetAssetFileUrl } from "../../asset-file-url.js";
+
 const ASSET_FILE_TYPE_LABELS = Object.freeze({
     folder: "Folder",
     image: "Image",
@@ -70,13 +72,5 @@ export function FormatAssetFileSize(sizeBytes) {
     } while (size >= 1024 && unitIndex < units.length - 1);
 
     return `${size.toFixed(size >= 10 ? 0 : 1)} ${units[unitIndex]} (${sizeBytes.toLocaleString()} bytes)`;
-}
-
-export function GetAssetFileUrl(relativePath) {
-    const encodedPath = relativePath
-        .split("/")
-        .map((segment) => encodeURIComponent(segment))
-        .join("/");
-    return `/assets/${encodedPath}`;
 }
 

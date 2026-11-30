@@ -18,6 +18,10 @@ class FakeElement {
 
     append(...elements) {
         for (const element of elements) {
+            if (element.tagName === "#DOCUMENT-FRAGMENT") {
+                this.append(...element.children);
+                continue;
+            }
             element.remove();
             element.parentElement = this;
             this.children.push(element);
@@ -101,7 +105,10 @@ function InstallFakeDom(context) {
     });
     Object.defineProperty(globalThis, "document", {
         configurable: true,
-        value: { createElement: (tagName) => new FakeElement(tagName) },
+        value: {
+            createElement: (tagName) => new FakeElement(tagName),
+            createDocumentFragment: () => new FakeElement("#document-fragment"),
+        },
     });
 
     context.after(() => {
@@ -227,6 +234,7 @@ test("panel status counts filtered files and visible folders", async (context) =
 
     searchInput.value = "missing";
     searchInput.Dispatch("input");
+    await new Promise((resolve) => setTimeout(resolve, 130));
     assert.equal(status.textContent, "0 files · 0 folders");
 });
 

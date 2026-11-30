@@ -1,4 +1,4 @@
-import { GetAssetFileUrl } from "../panels/asset-browser/asset-browser-model.js";
+import { GetAssetFileUrl } from "../asset-file-url.js";
 
 function CreateElement(tagName, className = "", text = "") {
     const element = document.createElement(tagName);
@@ -24,17 +24,42 @@ export class ProjectImagePicker {
         this._fetcher = fetcher;
         this._dialog = this._CreateDialog();
         this._entries = [];
+        this._entryButtons = new Map();
+        this._emptyMessage = null;
+        this._cachedImages = null;
+        this._loadController = null;
         this._resolvePick = null;
         this._selectedPath = null;
-        this._isLoading = false;
+        this._ignoreNextClose = false;
         this._isDisposed = false;
         this._onClick = (event) => this._HandleClick(event);
-        this._onInput = () => this._RenderEntries();
-        this._onClose = () => this._Finish(null);
+        this._onInput = () => {
+            clearTimeout(this._searchRenderTimer);
+            this._searchRenderTimer = setTimeout(() => this._RenderEntries(), 120);
+        };
+        this._onClose = () => {
+            if (this._ignoreNextClose) {
+                this._ignoreNextClose = false;
+                return;
+            }
+            this._AbortImageLoad();
+            this._Finish(null);
+        };
+        this._eventTarget = rootElement.ownerDocument?.defaultView ?? globalThis.window;
+        this._onAssetsChanged = () => {
+            this._cachedImages = null;
+            if (this._dialog.open) {
+                void this._LoadImages({ force: true });
+            }
+        };
         this._dialog.addEventListener("click", this._onClick);
         this._dialog.addEventListener("close", this._onClose);
         this._dialog.querySelector("[data-role='image-search']")
             .addEventListener("input", this._onInput);
+        this._eventTarget?.addEventListener(
+            "astral:project-assets-changed",
+            this._onAssetsChanged,
+        );
         this._root.append(this._dialog);
     }
 
@@ -43,18 +68,24 @@ export class ProjectImagePicker {
             return Promise.resolve(null);
         }
         if (this._dialog.open) {
+            this._ignoreNextClose = true;
             this._dialog.close();
+            this._AbortImageLoad();
+            this._Finish(null);
         }
         this._Finish(null);
         this._selectedPath = initialPath;
         this._dialog.querySelector("[data-role='image-search']").value = "";
-        this._dialog.querySelector("[data-role='image-picker-status']").textContent =
-            "Loading project images…";
+        this._entries = this._cachedImages ?? [];
         this._dialog.showModal();
-        void this._LoadImages();
-        return new Promise((resolve) => {
+        const pick = new Promise((resolve) => {
             this._resolvePick = resolve;
         });
+        void this._LoadImages();
+        if (this._cachedImages === null) {
+            this._RenderEntries(true);
+        }
+        return pick;
     }
 
     Dispose() {
@@ -62,11 +93,17 @@ export class ProjectImagePicker {
             return;
         }
         this._isDisposed = true;
+        clearTimeout(this._searchRenderTimer);
+        this._AbortImageLoad();
         this._Finish(null);
         this._dialog.removeEventListener("click", this._onClick);
         this._dialog.removeEventListener("close", this._onClose);
         this._dialog.querySelector("[data-role='image-search']")
             .removeEventListener("input", this._onInput);
+        this._eventTarget?.removeEventListener(
+            "astral:project-assets-changed",
+            this._onAssetsChanged,
+        );
         this._dialog.remove();
     }
 
@@ -78,6 +115,7 @@ export class ProjectImagePicker {
         title.id = "project-image-picker-title";
         header.append(
             title,
+            this._CreateButton("refresh", "Refresh"),
             this._CreateButton("cancel", "Close"),
         );
         const search = document.createElement("input");
@@ -101,31 +139,74 @@ export class ProjectImagePicker {
         return button;
     }
 
-    async _LoadImages() {
-        if (this._isLoading) {
-            return;
+    async _LoadImages({ force = false } = {}) {
+        this._AbortImageLoad();
+        if (force) {
+            this._cachedImages = null;
         }
-        this._isLoading = true;
+        const controller = new AbortController();
+        this._loadController = controller;
+        this._dialog.querySelector("[data-role='image-picker-status']").textContent =
+            "Loading project images…";
         try {
-            const pendingPaths = [""];
-            const visitedPaths = new Set();
-            const images = [];
-            while (pendingPaths.length > 0) {
-                const path = pendingPaths.shift();
-                if (visitedPaths.has(path)) {
-                    continue;
+            const images = this._cachedImages ??
+                await this._ScanImages(controller.signal);
+            if (!images || !this._IsCurrentLoad(controller)) {
+                return;
+            }
+            this._cachedImages = images;
+            this._entries = images;
+            this._dialog.querySelector("[data-role='image-picker-status']").textContent =
+                images.length ? `${images.length} project image${images.length === 1 ? "" : "s"}` : "No images found in the project.";
+            this._RenderEntries(true);
+        } catch (error) {
+            if (!this._IsCurrentLoad(controller)) {
+                return;
+            }
+            controller.abort();
+            this._loadController = null;
+            this._dialog.querySelector("[data-role='image-picker-status']").textContent =
+                "Could not load project images: " + error.message;
+            this._entries = [];
+            this._RenderEntries(true);
+        } finally {
+            if (this._loadController === controller) {
+                this._loadController = null;
+            }
+        }
+    }
+
+    async _ScanImages(signal) {
+        const pendingPaths = [""];
+        const visitedPaths = new Set();
+        const images = [];
+        let pathIndex = 0;
+        while (pathIndex < pendingPaths.length) {
+            const paths = [];
+            while (paths.length < 4 && pathIndex < pendingPaths.length) {
+                const path = pendingPaths[pathIndex++];
+                if (!visitedPaths.has(path)) {
+                    visitedPaths.add(path);
+                    paths.push(path);
                 }
-                visitedPaths.add(path);
+            }
+            const listings = await Promise.all(paths.map(async (path) => {
                 const query = new URLSearchParams({ path });
                 const response = await this._fetcher(
                     "/api/assets?" + query.toString(),
-                    { cache: "no-store" },
+                    { cache: "no-store", signal },
                 );
                 const data = await response.json();
                 if (!response.ok) {
                     throw new Error(data?.error?.message ?? `Could not list assets. HTTP ${response.status}.`);
                 }
-                for (const entry of data.entries ?? []) {
+                return data.entries ?? [];
+            }));
+            if (signal.aborted) {
+                return null;
+            }
+            for (const entries of listings) {
+                for (const entry of entries) {
                     if (entry.kind === "directory") {
                         pendingPaths.push(entry.relativePath);
                     } else if (entry.type === "image") {
@@ -133,43 +214,67 @@ export class ProjectImagePicker {
                     }
                 }
             }
-            images.sort((left, right) => left.relativePath.localeCompare(right.relativePath));
-            this._entries = images;
-            this._dialog.querySelector("[data-role='image-picker-status']").textContent =
-                images.length ? `${images.length} project image${images.length === 1 ? "" : "s"}` : "No images found in the project.";
-            this._RenderEntries();
-        } catch (error) {
-            this._dialog.querySelector("[data-role='image-picker-status']").textContent =
-                "Could not load project images: " + error.message;
-            this._entries = [];
-            this._RenderEntries();
-        } finally {
-            this._isLoading = false;
         }
+        images.sort((left, right) => left.relativePath.localeCompare(right.relativePath));
+        return images;
     }
 
-    _RenderEntries() {
+    _IsCurrentLoad(controller) {
+        return !this._isDisposed &&
+            this._loadController === controller &&
+            this._dialog.open;
+    }
+
+    _AbortImageLoad() {
+        this._loadController?.abort();
+        this._loadController = null;
+    }
+
+    _RenderEntries(rebuild = false) {
+        clearTimeout(this._searchRenderTimer);
+        this._searchRenderTimer = null;
         const container = this._dialog.querySelector("[data-role='image-picker-entries']");
+        if (rebuild) {
+            this._entryButtons.clear();
+            for (const entry of this._entries) {
+                const button = this._CreateButton("select-image", "");
+                button.className = "project-image-picker-entry";
+                button.dataset.imagePath = entry.relativePath;
+                button.setAttribute("aria-pressed", String(entry.relativePath === this._selectedPath));
+                const image = document.createElement("img");
+                image.alt = "";
+                image.loading = "lazy";
+                image.src = GetAssetFileUrl(entry.relativePath);
+                button.append(image, CreateElement("span", "", entry.relativePath));
+                this._entryButtons.set(entry.relativePath, button);
+            }
+        }
         const query = this._dialog.querySelector("[data-role='image-search']")
             .value.trim().toLocaleLowerCase();
         const entries = this._entries.filter((entry) =>
             !query || entry.relativePath.toLocaleLowerCase().includes(query),
         );
-        container.replaceChildren();
+        const fragment = document.createDocumentFragment();
         for (const entry of entries) {
-            const button = this._CreateButton("select-image", "");
-            button.className = "project-image-picker-entry";
-            button.dataset.imagePath = entry.relativePath;
-            button.setAttribute("aria-pressed", String(entry.relativePath === this._selectedPath));
-            const image = document.createElement("img");
-            image.alt = "";
-            image.loading = "lazy";
-            image.src = GetAssetFileUrl(entry.relativePath);
-            button.append(image, CreateElement("span", "", entry.relativePath));
-            container.append(button);
+            const button = this._entryButtons.get(entry.relativePath);
+            if (button) {
+                fragment.append(button);
+            }
         }
+        container.replaceChildren(fragment);
+        this._emptyMessage = null;
         if (entries.length === 0) {
-            container.append(CreateElement("p", "", query ? "No images match this search." : "No project images are available."));
+            this._emptyMessage = CreateElement(
+                "p",
+                "",
+                query
+                    ? "No images match this search."
+                    : this._loadController
+                      ? "Loading project images…"
+                      : "No project images are available.",
+            );
+            container.append(this._emptyMessage);
+            return;
         }
     }
 
@@ -189,6 +294,8 @@ export class ProjectImagePicker {
             }
         } else if (button.dataset.action === "cancel") {
             this._dialog.close();
+        } else if (button.dataset.action === "refresh") {
+            void this._LoadImages({ force: true });
         }
     }
 

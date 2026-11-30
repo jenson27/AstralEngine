@@ -271,7 +271,7 @@ export class InspectorPanel {
             this._lastStructuralRevision !== entityManager.StructuralRevision;
 
         if (shouldRebuild) {
-            this._BuildInspector(scene, entityId);
+            this._componentView.Build(scene, entityId);
         }
 
         this._lastScene = scene;
@@ -428,18 +428,6 @@ export class InspectorPanel {
         deleteButton.disabled = isBusy || !hasCurrentSelection;
     }
 
-    _BuildInspector(scene, entityId) {
-        this._componentView.Build(scene, entityId);
-    }
-
-    _RenderComponentCreationFields(typeId, container) {
-        this._componentView.RenderCreationFields(typeId, container);
-    }
-
-    _UpdateAuthoringControls() {
-        this._componentView.UpdateAuthoringControls();
-    }
-
     async _HandleChange(event) {
         const componentSelect = event.target.closest(
             '[data-role="component-type"]',
@@ -448,11 +436,11 @@ export class InspectorPanel {
             const fields = this._root.querySelector(
                 '[data-role="component-create-fields"]',
             );
-            this._RenderComponentCreationFields(
+            this._componentView.RenderCreationFields(
                 componentSelect.value,
                 fields,
             );
-            this._UpdateAuthoringControls();
+            this._componentView.UpdateAuthoringControls();
             return;
         }
 
@@ -463,7 +451,7 @@ export class InspectorPanel {
             componentCreateField &&
             this._root.contains(componentCreateField)
         ) {
-            this._UpdateAuthoringControls();
+            this._componentView.UpdateAuthoringControls();
             return;
         }
 

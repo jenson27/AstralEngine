@@ -18,10 +18,12 @@
 | `AssetBrowserPanel._GetCatalogAssetIds()` | Finds catalog IDs that refer to a project file |
 | `AssetBrowserView.Render()` / `RenderBreadcrumbs()` / `RenderDetails()` | Renders browser state, selection, paths, and file details |
 | `AssetBrowserView` scene-entry handlers | Opens scene files through the editor callback |
-| `EditorSceneWorkspace` / `SceneDocumentTabs` | Opens scene documents and renders their editor tabs |
+| `EditorSceneWorkspace` | Opens and activates scene documents |
+| `EditorDocumentWorkspace` / `EditorDocumentTabs` | Tracks shared scene and animation documents and renders their tabs |
 | `AssetBrowserView.SetStatus()` / `SetRefreshDisabled()` / `Dispose()` | Updates status and controls and removes view event listeners |
 | `ASSET_FILE_TYPE_OPTIONS` / `FilterAssetEntries()` | Defines type filters and filters entries in the selected folder |
-| `GetAssetFileTypeLabel()` / `FormatAssetFileSize()` / `GetAssetFileUrl()` | Formats file types and sizes and builds asset URLs |
+| `GetAssetFileTypeLabel()` / `FormatAssetFileSize()` | Formats file types and sizes |
+| `GetAssetFileUrl()` | Encodes project asset paths for browser requests |
 | `GET /api/assets` / `HandleAssetDirectoryRequest()` | Lists direct entries under the asset root and returns version 1 errors |
 | `src/editor/main.js` | Registers Asset Browser in the bottom dock |
 
@@ -126,8 +128,10 @@
 - `src/editor/panels/asset-browser/asset-browser-directory-state.js`
 - `src/editor/panels/asset-browser/asset-browser-view.js`
 - `src/editor/panels/asset-browser/asset-browser-model.js`
+- `src/editor/asset-file-url.js`
 - `src/editor/scene/editor-scene-workspace.js`
-- `src/editor/ui/scene-document-tabs.js`
+- `src/editor/documents/editor-document-workspace.js`
+- `src/editor/ui/editor-document-tabs.js`
 - `src/core/assets/asset-catalog.js`
 - `src/editor/main.js`
 - `server/asset-directory-api.cjs`

@@ -103,7 +103,9 @@
                 "baseColorTextureAssetId": "texture:grass"
             },
             "version": 1,
-            "dependencies": ["texture:grass"]
+            "dependencies": [
+                "texture:grass"
+            ]
         },
         {
             "id": "texture:grass-top",
@@ -148,7 +150,9 @@
                 "textureAssetId": "texture:neutrophil-sheet"
             },
             "version": 1,
-            "dependencies": ["texture:neutrophil-sheet"]
+            "dependencies": [
+                "texture:neutrophil-sheet"
+            ]
         },
         {
             "id": "material:grass-top",
@@ -159,7 +163,9 @@
                 "baseColorTextureAssetId": "texture:grass-top"
             },
             "version": 1,
-            "dependencies": ["texture:grass-top"]
+            "dependencies": [
+                "texture:grass-top"
+            ]
         },
         {
             "id": "material:dirt",
@@ -170,7 +176,9 @@
                 "baseColorTextureAssetId": "texture:dirt"
             },
             "version": 1,
-            "dependencies": ["texture:dirt"]
+            "dependencies": [
+                "texture:dirt"
+            ]
         },
         {
             "id": "model:die6",
@@ -193,6 +201,31 @@
             },
             "version": 1,
             "dependencies": []
+        },
+        {
+            "id": "texture:textures/sprite_animations/Basophil.png",
+            "typeId": "texture",
+            "loaderId": "image:texture",
+            "source": {
+                "kind": "image",
+                "url": "/assets/textures/sprite_animations/Basophil.png"
+            },
+            "version": 1,
+            "dependencies": []
+        },
+        {
+            "id": "sprite-animation:basophil",
+            "typeId": "sprite-animation",
+            "loaderId": "sprite:animation",
+            "source": {
+                "kind": "sprite-animation",
+                "url": "/assets/animations/basophil.sprite-animation.json",
+                "textureAssetId": "texture:textures/sprite_animations/Basophil.png"
+            },
+            "version": 1,
+            "dependencies": [
+                "texture:textures/sprite_animations/Basophil.png"
+            ]
         }
     ]
 }
