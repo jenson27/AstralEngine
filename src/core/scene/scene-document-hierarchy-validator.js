@@ -1,13 +1,22 @@
 import { IsEntityId } from "../ecs/entity-id.js";
+import { FindActiveCameraScaleViolation } from "./active-camera-scale-rule.js";
 
 export function ValidateActiveCameraTransform(data) {
     const { scalesByEntityId, parentByChildId } =
         BuildTransformHierarchyLookups(data.entities);
-
-    ValidateActiveCameraHierarchyScale(
+    const violation = FindActiveCameraScaleViolation(
         data.activeCameraEntityId,
-        scalesByEntityId,
-        parentByChildId,
+        (entityId) => parentByChildId.get(entityId),
+        (entityId) => scalesByEntityId.get(entityId),
+    );
+
+    // The component loader reports malformed Transform data.
+    if (!violation || violation.kind === "malformed-scale") {
+        return;
+    }
+
+    throw new RangeError(
+        "The active camera and its parents must have unit scale.",
     );
 }
 
@@ -48,42 +57,6 @@ function BuildTransformHierarchyLookups(entities) {
     }
 
     return { scalesByEntityId, parentByChildId };
-}
-
-function ValidateActiveCameraHierarchyScale(
-    cameraEntityId,
-    scalesByEntityId,
-    parentByChildId,
-) {
-    let entityId = cameraEntityId;
-    const visitedEntityIds = new Set();
-
-    while (entityId !== undefined) {
-        if (visitedEntityIds.has(entityId)) {
-            throw new Error("Parent hierarchy contains a cycle.");
-        }
-
-        visitedEntityIds.add(entityId);
-
-        const scale = scalesByEntityId.get(entityId);
-
-        // The component loader reports malformed Transform data.
-        if (
-            !Array.isArray(scale) ||
-            scale.length !== 3 ||
-            !scale.every(Number.isFinite)
-        ) {
-            return;
-        }
-
-        if (scale.some((value) => Math.abs(value - 1) > 1e-6)) {
-            throw new RangeError(
-                "The active camera and its parents must have unit scale.",
-            );
-        }
-
-        entityId = parentByChildId.get(entityId);
-    }
 }
 
 function CollectParentRelationships(

@@ -3,6 +3,7 @@ import test from "node:test";
 import { AngularVelocity } from "../../src/components/angular-velocity.js";
 import { Parent } from "../../src/components/parent.js";
 import { Transform } from "../../src/components/transform.js";
+import { CreateComponentTypeMetadata } from "../../src/core/ecs/component-type-metadata.js";
 import { CreateSceneComponentRegistry } from "../../src/components/register-scene-components.js";
 import { SceneLoader } from "../../src/core/scene/scene-loader.js";
 import { EditorCommandHistory } from "../../src/editor/state/editor-command-history.js";
@@ -233,16 +234,43 @@ test("rejects deletion of the active camera", (context) => {
     assert.equal(history.CanUndo, false);
 });
 
+test("catalog prevents removing a type required by another type", () => {
+    class RequiredType {}
+    class DependentType {}
+
+    const catalog = new EditorComponentAuthoringCatalog();
+    catalog.Register(
+        CreateComponentTypeMetadata("required", RequiredType),
+        { title: "Required" },
+    );
+    catalog.Register(
+        CreateComponentTypeMetadata("dependent", DependentType, [RequiredType]),
+        { title: "Dependent" },
+    );
+    const entityManager = {
+        GetComponentEntries: () => [
+            { componentType: RequiredType },
+            { componentType: DependentType },
+        ],
+    };
+    const context = { entityId: "test-entity", entityManager };
+
+    assert.equal(catalog.CanRemove(RequiredType, context), false);
+    assert.equal(catalog.CanRemove(DependentType, context), true);
+});
+
 test("guards pending component creation and rejects stale async targets", async (context) => {
     class DeferredComponent {}
 
     let deferred = CreateDeferred();
     const componentCatalog = new EditorComponentAuthoringCatalog();
-    componentCatalog.Register("deferred", DeferredComponent, {
-        title: "Deferred",
-        create: () => deferred.promise,
-        requiredComponentTypes: [Transform],
-    });
+    componentCatalog.Register(
+        CreateComponentTypeMetadata("deferred", DeferredComponent, [Transform]),
+        {
+            title: "Deferred",
+            create: () => deferred.promise,
+        },
+    );
     const harness = CreateHarness(context, componentCatalog);
     const { scene, history, selection, sceneManager, controller } = harness;
 

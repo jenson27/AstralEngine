@@ -1,6 +1,7 @@
 import { CommandBuffer } from "../ecs/command-buffer.js";
 import { EntityManager } from "../ecs/entity-manager.js";
 import { IsEntityId } from "../ecs/entity-id.js";
+import { FindActiveCameraScaleViolation } from "./active-camera-scale-rule.js";
 import { SceneHierarchy } from "./scene-hierarchy.js";
 import { SystemPhase, SystemScheduler } from "./system-scheduler.js";
 import { Camera } from "../../components/graphics/camera.js";
@@ -20,12 +21,21 @@ function ReadVector3(value, name) {
 }
 
 export class Scene {
-    constructor(name) {
+    constructor(name, componentRegistry = null) {
         if (typeof name !== "string" || name.trim() === "") {
             throw new TypeError("Scene name must be a non-empty string.");
         }
+        if (
+            componentRegistry !== null &&
+            typeof componentRegistry.ValidateComponentTypes !== "function"
+        ) {
+            throw new TypeError(
+                "Scene component registry must validate component types.",
+            );
+        }
 
         this._name = name;
+        this._componentRegistry = componentRegistry;
         this._activeCameraEntityId = null;
         this._state = "created";
         this._entityManager = new EntityManager((change) =>
@@ -206,6 +216,7 @@ export class Scene {
             throw new Error("Scene can only be initialized once.");
         }
 
+        this._ValidateAllComponentTypeRequirements();
         this._state = "initializing";
 
         try {
@@ -337,19 +348,11 @@ export class Scene {
         }
 
         let isHierarchyActive = true;
-        let hasUnitScale = true;
         this._hierarchy.ForEachAncestor(
             this._activeCameraEntityId,
             (entityId) => {
                 if (!this._entityManager.IsEntityActive(entityId)) {
                     isHierarchyActive = false;
-                }
-
-                const scale = this._entityManager
-                    .GetComponent(entityId, Transform)
-                    .scale;
-                if (!this._HasUnitScale(scale)) {
-                    hasUnitScale = false;
                 }
             },
             parentByChildId,
@@ -360,22 +363,32 @@ export class Scene {
                 "The active camera and its parents must be active.",
             );
         }
-        if (!hasUnitScale) {
+        if (this._FindActiveCameraScaleViolation({ parentByChildId })) {
             throw new RangeError(
                 "The active camera and its parents must have unit scale.",
             );
         }
     }
 
-    _HasUnitScale(scale) {
-        return (
-            scale?.length === 3 &&
-            Number.isFinite(scale[0]) &&
-            Number.isFinite(scale[1]) &&
-            Number.isFinite(scale[2]) &&
-            Math.abs(scale[0] - 1) <= 1e-6 &&
-            Math.abs(scale[1] - 1) <= 1e-6 &&
-            Math.abs(scale[2] - 1) <= 1e-6
+    _FindActiveCameraScaleViolation({
+        parentByChildId = null,
+        scaleOverrideEntityId = null,
+        scaleOverride = null,
+    } = {}) {
+        const effectiveParentByChildId =
+            parentByChildId ?? this._hierarchy.GetParentByChildId();
+
+        return FindActiveCameraScaleViolation(
+            this._activeCameraEntityId,
+            (entityId) =>
+                effectiveParentByChildId.get(entityId) ?? null,
+            (entityId) =>
+                entityId === scaleOverrideEntityId
+                    ? scaleOverride
+                    : this._entityManager.GetComponent(
+                          entityId,
+                          Transform,
+                      )?.scale,
         );
     }
 
@@ -399,6 +412,16 @@ export class Scene {
         }
 
         this._ValidateRuntimeParentMutation(type, componentType);
+        if (
+            (this._state === "active" || this._state === "initializing") &&
+            (type === "add-component" || type === "remove-component")
+        ) {
+            this._ValidateComponentTypeRequirements(
+                entityId,
+                type,
+                componentType,
+            );
+        }
 
         if (type === "set-entity-active") {
             this._ValidateEntityActiveState(entityId, isActive);
@@ -426,6 +449,41 @@ export class Scene {
         this._ValidateDirectEntityDestruction(type, entityId);
         this._ValidateActiveCameraMutation(type, entityId, componentType);
         this._ValidateParentTransformRemoval(type, entityId, componentType);
+    }
+
+    _ValidateAllComponentTypeRequirements() {
+        if (!this._componentRegistry) {
+            return;
+        }
+
+        for (const entityId of this._entityManager.GetEntityIds()) {
+            const componentTypes = this._entityManager
+                .GetComponentEntries(entityId)
+                .map(({ componentType }) => componentType);
+            this._componentRegistry.ValidateComponentTypes(componentTypes);
+        }
+    }
+
+    _ValidateComponentTypeRequirements(entityId, type, componentType) {
+        if (!this._componentRegistry) {
+            return;
+        }
+
+        const componentTypes = this._entityManager
+            .GetComponentEntries(entityId)
+            .map(({ componentType: currentType }) => currentType);
+
+        if (type === "add-component") {
+            componentTypes.push(componentType);
+        } else {
+            const componentIndex = componentTypes.indexOf(componentType);
+            if (componentIndex === -1) {
+                return;
+            }
+            componentTypes.splice(componentIndex, 1);
+        }
+
+        this._componentRegistry.ValidateComponentTypes(componentTypes);
     }
 
     _ValidateRuntimeParentMutation(type, componentType) {
@@ -529,24 +587,16 @@ export class Scene {
     }
 
     _ValidateActiveCameraTransformScale(entityId, nextScale) {
-        this._hierarchy.ForEachAncestor(
-            this._activeCameraEntityId,
-            (currentEntityId) => {
-                const scale =
-                    currentEntityId === entityId
-                        ? nextScale
-                        : this._entityManager.GetComponent(
-                              currentEntityId,
-                              Transform,
-                          )?.scale;
-
-                if (scale && !this._HasUnitScale(scale)) {
-                    throw new RangeError(
-                        "The active camera and its parents must have unit scale.",
-                    );
-                }
-            },
-        );
+        if (
+            this._FindActiveCameraScaleViolation({
+                scaleOverrideEntityId: entityId,
+                scaleOverride: nextScale,
+            })
+        ) {
+            throw new RangeError(
+                "The active camera and its parents must have unit scale.",
+            );
+        }
     }
 
     _ValidateParentTransformRemoval(type, entityId, componentType) {

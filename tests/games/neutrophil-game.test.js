@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CreateSceneComponentRegistry } from "../../src/components/register-scene-components.js";
+import { SceneComponentMetadata } from "../../src/components/scene-component-metadata.js";
 import { HitPoints } from "../../src/components/gameplay/hit-points.js";
 import { PlayerControlled } from "../../src/components/gameplay/player-controlled.js";
 import { CreateEditorComponentAuthoringCatalog } from "../../src/editor/component-authoring/catalog.js";
@@ -48,6 +49,22 @@ test("registers version 1 scene and editor component metadata", () => {
     assert.ok(authoringCatalog.GetByType(PlayerControlled).create() instanceof PlayerControlled);
     assert.equal(authoringCatalog.GetByType(HitPoints).title, "Hit Points");
     assert.ok(authoringCatalog.GetByType(HitPoints).create() instanceof HitPoints);
+    for (const metadata of Object.values(SceneComponentMetadata)) {
+        assert.strictEqual(
+            sceneTypes.Serializers.GetRuntimeType(metadata.typeId),
+            metadata.componentType,
+        );
+        assert.strictEqual(
+            authoringCatalog.GetById(metadata.typeId).componentType,
+            metadata.componentType,
+        );
+    }
+    for (const typeId of ["playerControlled", "hitPoints"]) {
+        assert.strictEqual(
+            sceneTypes.Serializers.GetRuntimeType(typeId),
+            authoringCatalog.GetById(typeId).componentType,
+        );
+    }
     assert.ok(
         NeutrophilGame.CreateSystems({
             input: { WasActionPressed() {} },

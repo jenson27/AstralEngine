@@ -28,7 +28,7 @@
 - Local matrices come from `Transform.GetInterpolatedModelMatrix(alpha)`
 - The hierarchy system calculates `parentWorldMatrix × localMatrix`
 - Root transforms copy their local matrix to `WorldMatrix`
-- `TransformSnapshotSystem.FixedUpdate()` captures the previous state before the other fixed-update systems in the current application setup
+- In `CreateSystemRegistrations()` in `src/browser/browser-scene-runtime.js`, `TransformSnapshotSystem` runs before the other built-in fixed-update systems
 - `TransformHierarchySystem.PrepareRender()` runs before `RenderSystem` so rendering reads updated world matrices
 - A missing transform on either end of a parent link or a cycle causes an error
 
@@ -71,6 +71,7 @@
 - `src/components/parent.js`
 - `src/components/transform.js`
 - `src/core/scene/scene.js`
+- `src/browser/browser-scene-runtime.js`
 - `src/core/scene/scene-loader.js`
 - `src/systems/transform-snapshot-system.js`
 - `src/systems/transform-hierarchy-system.js`

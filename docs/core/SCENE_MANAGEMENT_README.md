@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`SceneLoader` fetches and parses a versioned JSON document. `SceneDocumentValidator` checks the document, and `SceneBuilder` creates and initializes the scene. `SceneManager` owns the active scene and its asset scope. A `Scene` runs systems and coordinates deferred structural changes through `SceneHierarchy`. These classes do not implement rendering or component-specific behavior; systems and the renderer do that. See [Entity Manager](ENTITY_MANAGER_README.md) and [Serialization](../serialization/SERIALIZATION_README.md) for related data handling.
+The Engine owns browser update cadence. `SceneManager` forwards fixed-update and render-preparation calls to the active scene, and `SystemScheduler` runs systems by phase and insertion order. `SceneLoader` fetches or accepts scene data, validates it, and coordinates scene building. A `Scene` coordinates deferred structural changes through `SceneHierarchy`. These modules do not implement rendering or component-specific behavior; systems and the renderer do that. See [Entity Manager](ENTITY_MANAGER_README.md) and [Serialization](../serialization/SERIALIZATION_README.md) for related data handling.
 
 ## Main parts and responsibilities
 
@@ -66,6 +66,9 @@
 5. Each fixed update runs fixed systems, applies queued parent changes through `SceneHierarchy`, flushes ECS commands, and dispatches component removals
 6. Render preparation runs the `PrepareRender` systems with interpolation alpha and aspect ratio
 7. `Dispose()` destroys entities, dispatches removal notifications, then calls system `Shutdown(scene)` in reverse initialization order
+
+- The browser Engine calls fixed updates zero or more times before render preparation
+- Each phase runs its registered systems in insertion order
 
 - Fixed-update failures are collected across the update phases and returned as an `AggregateError`
 - A scene can be initialized only once; systems must be added before initialization

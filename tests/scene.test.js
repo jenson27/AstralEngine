@@ -241,6 +241,63 @@ test("protects the active camera until another camera is selected", () => {
     scene.Dispose();
 });
 
+test("rejects non-unit scale changes on active camera ancestors", () => {
+    const scene = new Scene("active-camera-scale-test");
+    const parentEntityId = AddTransformEntity(scene);
+    const cameraEntityId = AddCameraEntity(scene);
+
+    scene.EntityManager.AddComponent(
+        cameraEntityId,
+        Parent,
+        new Parent(parentEntityId),
+    );
+    scene.SetActiveCameraEntity(cameraEntityId);
+    scene.Initialize();
+
+    assert.throws(
+        () =>
+            scene.SetTransform(parentEntityId, {
+                position: [0, 0, 0],
+                rotation: [0, 0, 0],
+                scale: [2, 1, 1],
+            }),
+        (error) =>
+            error instanceof RangeError &&
+            error.message ===
+                "The active camera and its parents must have unit scale.",
+    );
+
+    scene.Dispose();
+});
+
+test("rejects parenting the active camera under a non-unit scale", () => {
+    const scene = new Scene("active-camera-reparent-scale-test");
+    const parentEntityId = AddTransformEntity(scene);
+    scene.EntityManager.GetComponent(parentEntityId, Transform).scale = [
+        2,
+        1,
+        1,
+    ];
+    const cameraEntityId = AddCameraEntity(scene);
+
+    scene.SetActiveCameraEntity(cameraEntityId);
+    scene.Initialize();
+
+    assert.throws(
+        () => scene.SetParent(cameraEntityId, parentEntityId),
+        (error) =>
+            error instanceof RangeError &&
+            error.message ===
+                "The active camera and its parents must have unit scale.",
+    );
+    assert.equal(
+        scene.EntityManager.HasComponent(cameraEntityId, Parent),
+        false,
+    );
+
+    scene.Dispose();
+});
+
 test("destroys a hierarchy from children to root at the fixed update boundary", () => {
     const scene = new Scene("hierarchy-destroy-test");
     const rootEntityId = scene.EntityManager.CreateEntity();

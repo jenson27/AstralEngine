@@ -2,7 +2,16 @@ import { HitPoints } from "../components/gameplay/hit-points.js";
 import { PlayerControlled } from "../components/gameplay/player-controlled.js";
 import { AstralLogger } from "../diagnostics/logger.js";
 import { SystemPhase } from "../core/scene/system-scheduler.js";
+import { CreateComponentTypeMetadata } from "../core/ecs/component-type-metadata.js";
 import { SpriteGameplayInputSystem } from "../systems/sprite-gameplay-input-system.js";
+
+const NeutrophilComponentMetadata = Object.freeze({
+    PlayerControlled: CreateComponentTypeMetadata(
+        "playerControlled",
+        PlayerControlled,
+    ),
+    HitPoints: CreateComponentTypeMetadata("hitPoints", HitPoints),
+});
 
 function ValidateAttackImpactPayload(payload) {
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
@@ -31,8 +40,7 @@ export const NeutrophilGame = Object.freeze({
 
     RegisterSceneTypes(registry) {
         registry.Register(
-            "playerControlled",
-            PlayerControlled,
+            NeutrophilComponentMetadata.PlayerControlled,
             () => new PlayerControlled(),
             {
                 Version: 1,
@@ -40,8 +48,7 @@ export const NeutrophilGame = Object.freeze({
             },
         );
         registry.Register(
-            "hitPoints",
-            HitPoints,
+            NeutrophilComponentMetadata.HitPoints,
             (data) => new HitPoints(data.current, data.maximum),
             {
                 Version: 1,
@@ -54,11 +61,11 @@ export const NeutrophilGame = Object.freeze({
     },
 
     RegisterEditorComponents(catalog) {
-        catalog.Register("playerControlled", PlayerControlled, {
+        catalog.Register(NeutrophilComponentMetadata.PlayerControlled, {
             title: "Player Controlled",
             create: () => new PlayerControlled(),
         });
-        catalog.Register("hitPoints", HitPoints, {
+        catalog.Register(NeutrophilComponentMetadata.HitPoints, {
             title: "Hit Points",
             create: () => new HitPoints(),
         });

@@ -12,6 +12,7 @@ import { DirectionalLight } from "./graphics/directional-light.js";
 import { AngularVelocity } from "./angular-velocity.js";
 import { SpriteRenderer } from "./graphics/sprite-renderer.js";
 import { SpriteAnimator } from "./graphics/sprite-animator.js";
+import { SceneComponentMetadata } from "./scene-component-metadata.js";
 
 function ReadVector3(value, name) {
     if (
@@ -41,8 +42,7 @@ export function CreateSceneComponentRegistry() {
     const registry = new ComponentRegistry();
 
     registry.Register(
-        "transform",
-        Transform,
+        SceneComponentMetadata.Transform,
         (data) => {
             const transform = new Transform();
             transform.position = ReadVector3(
@@ -73,8 +73,7 @@ export function CreateSceneComponentRegistry() {
     );
 
     registry.Register(
-        "parent",
-        Parent,
+        SceneComponentMetadata.Parent,
         (data) => new Parent(data.parentEntityId),
         {
             Version: 1,
@@ -85,8 +84,7 @@ export function CreateSceneComponentRegistry() {
     );
 
     registry.Register(
-        "angularVelocity",
-        AngularVelocity,
+        SceneComponentMetadata.AngularVelocity,
         (data) => new AngularVelocity(data.x, data.y, data.z),
         {
             Version: 1,
@@ -102,8 +100,7 @@ export function CreateSceneComponentRegistry() {
     );
 
     registry.Register(
-        "camera",
-        Camera,
+        SceneComponentMetadata.Camera,
         (data) => {
             const camera = new Camera();
             camera.SetSettings({
@@ -132,8 +129,7 @@ export function CreateSceneComponentRegistry() {
     );
 
     registry.Register(
-        "cameraController",
-        CameraController,
+        SceneComponentMetadata.CameraController,
         (data) => new CameraController(data),
         {
             Version: 1,
@@ -150,8 +146,7 @@ export function CreateSceneComponentRegistry() {
     );
 
     registry.Register(
-        "directionalLight",
-        DirectionalLight,
+        SceneComponentMetadata.DirectionalLight,
         (data) => new DirectionalLight(data),
         {
             Version: 1,
@@ -164,8 +159,7 @@ export function CreateSceneComponentRegistry() {
     );
 
     registry.Register(
-        "meshRenderer",
-        MeshRenderer,
+        SceneComponentMetadata.MeshRenderer,
         (data, context) => {
             const resolveAssetHandle = context.RequireService(
                 "ResolveAssetHandle",
@@ -247,8 +241,7 @@ export function CreateSceneComponentRegistry() {
     );
 
     registry.Register(
-        "modelRenderer",
-        ModelRenderer,
+        SceneComponentMetadata.ModelRenderer,
         (data, context) => {
             const resolveAssetHandle = context.RequireService(
                 "ResolveAssetHandle",
@@ -276,8 +269,7 @@ export function CreateSceneComponentRegistry() {
     );
 
     registry.Register(
-        "spriteRenderer",
-        SpriteRenderer,
+        SceneComponentMetadata.SpriteRenderer,
         (data) => new SpriteRenderer(data),
         {
             Version: 1,
@@ -290,8 +282,7 @@ export function CreateSceneComponentRegistry() {
     );
 
     registry.Register(
-        "spriteAnimator",
-        SpriteAnimator,
+        SceneComponentMetadata.SpriteAnimator,
         (data, context) => {
             const resolveAssetHandle = context.RequireService(
                 "ResolveAssetHandle",

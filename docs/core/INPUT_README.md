@@ -48,13 +48,14 @@
 ## Update order
 
 1. Browser events update the source's held keys, key edges, and pointer delta
-2. The application calls `InputManager.Update()` from its fixed-update callback
+2. `BrowserRuntime` calls `InputManager.Update()` before `SceneManager.FixedUpdate()` in the Engine fixed-update callback
 3. Systems query the snapshot during that fixed update
 4. The next `ConsumeFrameInput()` clears key edges and pointer delta
 
 - Held keys remain active across consumes until a key-up or focus-loss event
 - If several fixed steps run in one browser frame, transient pressed/released edges and pointer delta are available to the first consume only
 - A press and release that both occur between consumes report both action edges when the action was inactive before the tap
+- If a browser frame has no fixed update, input is not consumed during that frame; key edges and pointer delta stay buffered until the next consume, unless a focus-loss or pointer-lock event clears them
 
 ## Current scope
 

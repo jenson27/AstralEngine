@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`Engine` runs the browser animation-frame loop and separates fixed simulation updates from render preparation. It owns timing state, but it does not create scenes or register systems; `main.js` wires those parts together. See [Scene Management](SCENE_MANAGEMENT_README.md) for scene updates.
+`Engine` owns frame timing and calls the supplied fixed-update and render-preparation callbacks. `BrowserRuntime` connects those callbacks to the active scene and renderer. `SystemScheduler` runs registered systems in insertion order within each phase. See [Scene Management](SCENE_MANAGEMENT_README.md) for scene lifecycle and system execution.
 
 ## Main parts and responsibilities
 
@@ -49,6 +49,12 @@
 | `SystemScheduler.GetSystems()` | Returns registered systems once each, in phase and insertion order |
 | `SystemScheduler.Run(phase, scene, context)` | Calls `FixedUpdate(scene, context)` or `PrepareRender(scene, context)` in order |
 
+- The Engine runs zero to five fixed updates per browser frame, then calls render preparation once before rendering
+- Systems run in registration order within their phase
+- `CreateSystemRegistrations()` registers fixed systems as transform snapshot, angular velocity, camera control, game systems, then sprite animation
+- Render preparation registers `TransformHierarchySystem` before `RenderSystem`
+- `PrepareRender` prepares rendering; it is not a separate frame-rate gameplay update
+- The scheduler has no priorities or declared system-dependency rules
 - A system must implement the method required by its phase
 - Unknown phases, duplicate registration in one phase, and recursive runs throw
 - A system cannot be added while a phase is running

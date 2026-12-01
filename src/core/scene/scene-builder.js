@@ -8,7 +8,7 @@ export class SceneBuilder {
     }
 
     Build(data, { systems = [], componentServices = {} } = {}, entityIds) {
-        const scene = new Scene(data.name);
+        const scene = new Scene(data.name, this._componentRegistry);
 
         try {
             this._RegisterSystems(scene, systems);

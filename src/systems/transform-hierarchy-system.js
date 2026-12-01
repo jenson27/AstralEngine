@@ -1,17 +1,6 @@
 import { Parent } from "../components/parent.js";
 import { Transform } from "../components/transform.js";
-
-function HasUnitScale(scale) {
-    return (
-        scale?.length === 3 &&
-        Number.isFinite(scale[0]) &&
-        Number.isFinite(scale[1]) &&
-        Number.isFinite(scale[2]) &&
-        Math.abs(scale[0] - 1) <= 1e-6 &&
-        Math.abs(scale[1] - 1) <= 1e-6 &&
-        Math.abs(scale[2] - 1) <= 1e-6
-    );
-}
+import { FindActiveCameraScaleViolation } from "../core/scene/active-camera-scale-rule.js";
 
 export class TransformHierarchySystem {
     constructor() {
@@ -35,25 +24,28 @@ export class TransformHierarchySystem {
     }
 
     _ValidateActiveCameraScale(cameraEntityId) {
-        while (cameraEntityId !== null) {
-            const transform =
-                this._transformsByEntityId.get(cameraEntityId);
+        const violation = FindActiveCameraScaleViolation(
+            cameraEntityId,
+            (entityId) =>
+                this._parentByChildId.get(entityId) ?? null,
+            (entityId) => {
+                const transform = this._transformsByEntityId.get(entityId);
 
-            if (!transform) {
-                throw new Error(
-                    "The active camera hierarchy needs Transform components.",
-                );
-            }
+                if (!transform) {
+                    throw new Error(
+                        "The active camera hierarchy needs Transform components.",
+                    );
+                }
 
-            if (!HasUnitScale(transform.scale)) {
-                throw new RangeError(
-                    "The active camera and its parents must have unit scale. " +
-                        `Invalid scale on entity "${cameraEntityId}".`,
-                );
-            }
+                return transform.scale;
+            },
+        );
 
-            cameraEntityId =
-                this._parentByChildId.get(cameraEntityId) ?? null;
+        if (violation) {
+            throw new RangeError(
+                "The active camera and its parents must have unit scale. " +
+                    `Invalid scale on entity "${violation.entityId}".`,
+            );
         }
     }
 

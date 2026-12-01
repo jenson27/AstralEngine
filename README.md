@@ -1,6 +1,6 @@
 # AstralEngine
 
-AstralEngine is a JavaScript 3D engine that runs in a browser. It uses an entity-component-system design, JSON scene and asset data, and WebGPU for rendering.
+AstralEngine is a browser-based 3D engine written in pure JavaScript, with production use as its goal. It uses an entity-component-system architecture, JSON scene and asset data, and WebGPU for rendering. The documentation describes current capabilities and limits.
 
 ## Documentation
 

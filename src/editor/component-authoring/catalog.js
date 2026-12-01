@@ -2,12 +2,12 @@ import { AngularVelocity } from "../../components/angular-velocity.js";
 import { CameraController } from "../../components/graphics/camera-controller.js";
 import { Camera } from "../../components/graphics/camera.js";
 import { DirectionalLight } from "../../components/graphics/directional-light.js";
-import { MeshRenderer } from "../../components/graphics/mesh-renderer.js";
-import { ModelRenderer } from "../../components/graphics/model-renderer.js";
-import { SpriteAnimator } from "../../components/graphics/sprite-animator.js";
 import { SpriteRenderer } from "../../components/graphics/sprite-renderer.js";
-import { Parent } from "../../components/parent.js";
-import { Transform } from "../../components/transform.js";
+import {
+    CreateComponentTypeMetadata,
+    ValidateComponentTypeRequirements,
+} from "../../core/ecs/component-type-metadata.js";
+import { SceneComponentMetadata } from "../../components/scene-component-metadata.js";
 import { GetSceneAssetReferences } from "../../core/scene/scene-asset-references.js";
 import { InspectorComponentRegistry } from "../panels/inspector/component-registry.js";
 import { AngularVelocityInspector } from "../panels/inspector/components/angular-velocity-inspector.js";
@@ -53,23 +53,22 @@ export class EditorComponentAuthoringCatalog {
         this._inspectorRegistry = new InspectorComponentRegistry();
     }
 
-    Register(typeId, componentType, options = {}) {
-        if (typeof typeId !== "string" || typeId.trim() === "") {
-            throw new TypeError("Component authoring ID is required.");
-        }
-        const normalizedTypeId = typeId.trim();
-        if (
-            typeof componentType !== "function" ||
-            !componentType.prototype
-        ) {
-            throw new TypeError("Component authoring type must be a class.");
-        }
+    Register(metadata, options = {}) {
+        const {
+            typeId,
+            componentType,
+            requiredComponentTypes,
+        } = CreateComponentTypeMetadata(
+            metadata?.typeId,
+            metadata?.componentType,
+            metadata?.requiredComponentTypes,
+        );
+        const normalizedTypeId = typeId;
 
         const title = options.title;
         const create = options.create ?? null;
         const renderAddFields = options.renderAddFields ?? null;
         const canRemove = options.canRemove ?? true;
-        const requiredComponentTypes = options.requiredComponentTypes ?? [];
         const inspector = options.inspector ?? null;
         const getAssetIds = options.getAssetIds ?? null;
         if (typeof title !== "string" || title.trim() === "") {
@@ -225,37 +224,60 @@ export class EditorComponentAuthoringCatalog {
         if (policy === undefined || policy === false) {
             return false;
         }
-        return typeof policy === "function" ? Boolean(policy(context)) : true;
+        if (typeof policy === "function" && !Boolean(policy(context))) {
+            return false;
+        }
+
+        const entityManager =
+            context?.entityManager ?? context?.scene?.EntityManager;
+        if (
+            entityManager &&
+            typeof entityManager.GetComponentEntries === "function"
+        ) {
+            const componentTypes = entityManager
+                .GetComponentEntries(context.entityId)
+                .map(({ componentType: currentType }) => currentType)
+                .filter((currentType) => currentType !== componentType);
+
+            try {
+                ValidateComponentTypeRequirements(
+                    this._definitionsById.values(),
+                    componentTypes,
+                );
+            } catch {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
 
 export function CreateEditorComponentAuthoringCatalog() {
     const catalog = new EditorComponentAuthoringCatalog();
-    catalog.Register("transform", Transform, {
+    catalog.Register(SceneComponentMetadata.Transform, {
         title: "Transform",
         canRemove: false,
         inspector: TransformInspector,
     });
-    catalog.Register("parent", Parent, {
+    catalog.Register(SceneComponentMetadata.Parent, {
         title: "Parent",
         canRemove: false,
         inspector: ParentInspector,
     });
-    catalog.Register("angularVelocity", AngularVelocity, {
+    catalog.Register(SceneComponentMetadata.AngularVelocity, {
         title: "Angular Velocity",
         create: () => new AngularVelocity(),
-        requiredComponentTypes: [Transform],
         inspector: AngularVelocityInspector,
     });
-    catalog.Register("camera", Camera, {
+    catalog.Register(SceneComponentMetadata.Camera, {
         title: "Camera",
         create: () => new Camera(),
         canRemove: ({ scene, entityId }) =>
             scene.ActiveCameraEntityId !== entityId,
-        requiredComponentTypes: [Transform],
         inspector: CameraInspector,
     });
-    catalog.Register("cameraController", CameraController, {
+    catalog.Register(SceneComponentMetadata.CameraController, {
         title: "Camera Controller",
         create: () =>
             new CameraController({
@@ -264,39 +286,34 @@ export function CreateEditorComponentAuthoringCatalog() {
                 lookSensitivity: 0.002,
                 maxPitchRadians: Math.PI * 0.495,
             }),
-        requiredComponentTypes: [Transform, Camera],
         inspector: CameraControllerInspector,
     });
-    catalog.Register("directionalLight", DirectionalLight, {
+    catalog.Register(SceneComponentMetadata.DirectionalLight, {
         title: "Directional Light",
         create: () => new DirectionalLight(),
         inspector: DirectionalLightInspector,
     });
-    catalog.Register("meshRenderer", MeshRenderer, {
+    catalog.Register(SceneComponentMetadata.MeshRenderer, {
         title: "Mesh Renderer",
         create: CreateMeshRenderer,
         renderAddFields: RenderMeshRendererAddFields,
-        requiredComponentTypes: [Transform],
         inspector: MeshRendererInspector,
     });
-    catalog.Register("modelRenderer", ModelRenderer, {
+    catalog.Register(SceneComponentMetadata.ModelRenderer, {
         title: "Model Renderer",
         create: CreateModelRenderer,
         renderAddFields: RenderModelRendererAddFields,
-        requiredComponentTypes: [Transform],
         inspector: ModelRendererInspector,
     });
-    catalog.Register("spriteRenderer", SpriteRenderer, {
+    catalog.Register(SceneComponentMetadata.SpriteRenderer, {
         title: "Sprite Renderer",
         create: () => new SpriteRenderer(),
-        requiredComponentTypes: [Transform],
         inspector: SpriteRendererInspector,
     });
-    catalog.Register("spriteAnimator", SpriteAnimator, {
+    catalog.Register(SceneComponentMetadata.SpriteAnimator, {
         title: "Sprite Animator",
         create: CreateSpriteAnimator,
         renderAddFields: RenderSpriteAnimatorAddFields,
-        requiredComponentTypes: [Transform, SpriteRenderer],
         inspector: SpriteAnimatorInspector,
     });
     return catalog;

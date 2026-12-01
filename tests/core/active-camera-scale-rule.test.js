@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { FindActiveCameraScaleViolation } from "../../src/core/scene/active-camera-scale-rule.js";
+
+test("accepts unit scales throughout the camera ancestor chain", () => {
+    const scalesByEntityId = new Map([
+        ["camera", [1, 1, 1]],
+        ["parent", [1 + 5e-7, 1, 1]],
+    ]);
+    const parentByChildId = new Map([["camera", "parent"]]);
+
+    assert.equal(
+        FindActiveCameraScaleViolation(
+            "camera",
+            (entityId) => parentByChildId.get(entityId) ?? null,
+            (entityId) => scalesByEntityId.get(entityId),
+        ),
+        null,
+    );
+});
+
+test("returns the entity with the first non-unit ancestor scale", () => {
+    const scalesByEntityId = new Map([
+        ["camera", [1, 1, 1]],
+        ["parent", [2, 1, 1]],
+        ["root", [3, 1, 1]],
+    ]);
+    const parentByChildId = new Map([
+        ["camera", "parent"],
+        ["parent", "root"],
+    ]);
+
+    assert.deepEqual(
+        FindActiveCameraScaleViolation(
+            "camera",
+            (entityId) => parentByChildId.get(entityId) ?? null,
+            (entityId) => scalesByEntityId.get(entityId),
+        ),
+        { entityId: "parent", kind: "non-unit-scale" },
+    );
+});
+
+test("classifies malformed scale data separately from non-unit scale", () => {
+    const violation = FindActiveCameraScaleViolation(
+        "camera",
+        () => null,
+        () => [1, 1],
+    );
+
+    assert.deepEqual(violation, {
+        entityId: "camera",
+        kind: "malformed-scale",
+    });
+});
+
+test("detects cycles while walking camera ancestors", () => {
+    const parentByChildId = new Map([
+        ["camera", "parent"],
+        ["parent", "camera"],
+    ]);
+
+    assert.throws(
+        () =>
+            FindActiveCameraScaleViolation(
+                "camera",
+                (entityId) => parentByChildId.get(entityId),
+                () => [1, 1, 1],
+            ),
+        /Parent hierarchy contains a cycle/,
+    );
+});

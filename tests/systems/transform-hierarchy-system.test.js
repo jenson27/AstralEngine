@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Camera } from "../../src/components/graphics/camera.js";
 import { Parent } from "../../src/components/parent.js";
 import { Transform } from "../../src/components/transform.js";
 import { Scene } from "../../src/core/scene/scene.js";
@@ -49,6 +50,39 @@ test("composes interpolated parent and child world matrices", () => {
     } finally {
         scene.Dispose();
     }
+});
+
+test("render preparation catches direct non-unit scale changes in camera ancestors", () => {
+    const scene = new Scene("active-camera-render-scale-test");
+    const parentEntityId = scene.EntityManager.CreateEntity();
+    const cameraEntityId = scene.EntityManager.CreateEntity();
+    const parentTransform = new Transform();
+    const cameraTransform = new Transform();
+
+    scene.EntityManager.AddComponent(parentEntityId, Transform, parentTransform);
+    scene.EntityManager.AddComponent(
+        cameraEntityId,
+        Transform,
+        cameraTransform,
+    );
+    scene.EntityManager.AddComponent(cameraEntityId, Camera, new Camera());
+    scene.EntityManager.AddComponent(
+        cameraEntityId,
+        Parent,
+        new Parent(parentEntityId),
+    );
+    scene.SetActiveCameraEntity(cameraEntityId);
+
+    const system = new TransformHierarchySystem();
+    system.PrepareRender(scene, { interpolationAlpha: 1 });
+    parentTransform.scale[0] = 2;
+
+    assert.throws(
+        () => system.PrepareRender(scene, { interpolationAlpha: 1 }),
+        (error) =>
+            error instanceof RangeError &&
+            error.message.includes(`entity "${parentEntityId}"`),
+    );
 });
 
 test("reparenting preserves local transform and updates world transform", () => {

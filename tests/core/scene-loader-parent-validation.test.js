@@ -9,14 +9,14 @@ const rootEntityId = "20304050-bbbb-4bbb-9bbb-203040506070";
 const childEntityId = "30405060-cccc-4ccc-accc-304050607080";
 const otherEntityId = "40506070-dddd-4ddd-8ddd-405060708090";
 
-function CreateTransformRecord() {
+function CreateTransformRecord(scale = [1, 1, 1]) {
     return {
         typeId: "transform",
         version: 1,
         data: {
             position: [0, 0, 0],
             rotation: [0, 0, 0],
-            scale: [1, 1, 1],
+            scale: [...scale],
         },
     };
 }
@@ -229,5 +229,40 @@ test("rejects parent cycles", () => {
     assert.throws(
         () => CreateSceneLoader().LoadData(data),
         /Parent hierarchy contains a cycle/,
+    );
+});
+
+test("rejects non-unit scale on an active camera ancestor", () => {
+    const camera = CreateCameraEntity();
+    camera.components.push(CreateParentRecord(rootEntityId));
+
+    assert.throws(
+        () =>
+            CreateSceneLoader().LoadData(
+                CreateSceneData([
+                    camera,
+                    {
+                        id: rootEntityId,
+                        components: [CreateTransformRecord([2, 1, 1])],
+                    },
+                ]),
+            ),
+        (error) =>
+            error instanceof RangeError &&
+            error.message ===
+                "The active camera and its parents must have unit scale.",
+    );
+});
+
+test("defers malformed camera scale data to the Transform loader", () => {
+    const camera = CreateCameraEntity();
+    camera.components[0].data.scale = [1, 1];
+
+    assert.throws(
+        () => CreateSceneLoader().LoadData(CreateSceneData([camera])),
+        (error) =>
+            error.cause instanceof TypeError &&
+            error.cause.message ===
+                "Transform scale must contain three finite numbers.",
     );
 });

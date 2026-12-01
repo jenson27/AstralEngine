@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ComponentRegistry } from "../../src/core/ecs/component-registry.js";
+import { CreateComponentTypeMetadata } from "../../src/core/ecs/component-type-metadata.js";
 
 class Counter {
     constructor(value) {
@@ -13,8 +14,7 @@ test("creates current component data without applying old-version migrations", (
     let migrationCount = 0;
 
     registry.Register(
-        "counter",
-        Counter,
+        CreateComponentTypeMetadata("counter", Counter),
         (data) => new Counter(data.value),
         {
             Version: 2,

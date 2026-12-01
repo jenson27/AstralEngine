@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AngularVelocity } from "../../src/components/angular-velocity.js";
 import { MeshRenderer } from "../../src/components/graphics/mesh-renderer.js";
+import { Transform } from "../../src/components/transform.js";
 import { CreateSceneComponentRegistry } from "../../src/components/register-scene-components.js";
 import { AssetHandle } from "../../src/core/assets/asset-handle.js";
 import { SceneLoader } from "../../src/core/scene/scene-loader.js";
 import { CreateCubeMesh } from "../../src/graphics/primitives/cube.js";
 import { Material } from "../../src/graphics/material.js";
+
+const REQUIREMENT_CAMERA_ID = "10203040-aaaa-4aaa-8aaa-102030405060";
+const REQUIREMENT_ENTITY_ID = "20304050-bbbb-4bbb-9bbb-203040506070";
 
 function CreateLoadedHandle(assetId, asset) {
     const handle = new AssetHandle(assetId);
@@ -70,6 +75,60 @@ function CreateDefaultMaterialDocument() {
     };
 }
 
+function CreateRequirementDocument() {
+    return {
+        format: "astral-scene",
+        version: 1,
+        name: "component-requirements",
+        assets: [],
+        activeCameraEntityId: REQUIREMENT_CAMERA_ID,
+        entities: [
+            {
+                id: REQUIREMENT_CAMERA_ID,
+                components: [
+                    {
+                        typeId: "transform",
+                        version: 1,
+                        data: {
+                            position: [0, 0, 0],
+                            rotation: [0, 0, 0],
+                            scale: [1, 1, 1],
+                        },
+                    },
+                    {
+                        typeId: "camera",
+                        version: 1,
+                        data: {
+                            fieldOfView: Math.PI / 3,
+                            nearPlane: 0.1,
+                            farPlane: 100,
+                        },
+                    },
+                ],
+            },
+            {
+                id: REQUIREMENT_ENTITY_ID,
+                components: [
+                    {
+                        typeId: "transform",
+                        version: 1,
+                        data: {
+                            position: [0, 0, 0],
+                            rotation: [0, 0, 0],
+                            scale: [1, 1, 1],
+                        },
+                    },
+                    {
+                        typeId: "angularVelocity",
+                        version: 1,
+                        data: { x: 0, y: 0, z: 0 },
+                    },
+                ],
+            },
+        ],
+    };
+}
+
 test("loads version 1 mesh renderers with a default material asset", async () => {
     const componentRegistry = CreateSceneComponentRegistry();
     const mesh = CreateCubeMesh();
@@ -107,6 +166,34 @@ test("loads version 1 mesh renderers with a default material asset", async () =>
                 material,
             );
         }
+    } finally {
+        scene.Dispose();
+    }
+});
+
+test("validates required component types at scene load and runtime", () => {
+    const loader = new SceneLoader(CreateSceneComponentRegistry());
+    const invalidDocument = CreateRequirementDocument();
+    invalidDocument.entities[1].components = [
+        invalidDocument.entities[1].components[1],
+    ];
+
+    assert.throws(
+        () => loader.LoadData(invalidDocument),
+        /Component "angularVelocity" requires "Transform"/,
+    );
+
+    const scene = loader.LoadData(CreateRequirementDocument());
+    try {
+        assert.throws(
+            () => scene.EntityManager.RemoveComponent(
+                REQUIREMENT_ENTITY_ID,
+                Transform,
+            ),
+            /Component "angularVelocity" requires "Transform"/,
+        );
+        assert.ok(scene.EntityManager.HasComponent(REQUIREMENT_ENTITY_ID, Transform));
+        assert.ok(scene.EntityManager.HasComponent(REQUIREMENT_ENTITY_ID, AngularVelocity));
     } finally {
         scene.Dispose();
     }

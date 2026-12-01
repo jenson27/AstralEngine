@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MeshRenderer } from "../../src/components/graphics/mesh-renderer.js";
+import { CreateComponentTypeMetadata } from "../../src/core/ecs/component-type-metadata.js";
 import { EditorCommandHistory } from "../../src/editor/state/editor-command-history.js";
 import { EditorSelection } from "../../src/editor/state/editor-selection.js";
 import {
@@ -48,14 +49,17 @@ function CreateHarness(inspector) {
     const history = new EditorCommandHistory();
     history.SetScene(scene);
     const componentCatalog = new EditorComponentAuthoringCatalog();
-    componentCatalog.Register("assetComponent", AssetComponent, {
-        title: "Asset Component",
-        inspector,
-        getAssetIds: ({ component, state }) => {
-            const assetId = state?.assetId ?? component?.assetId;
-            return assetId ? [assetId] : [];
+    componentCatalog.Register(
+        CreateComponentTypeMetadata("assetComponent", AssetComponent),
+        {
+            title: "Asset Component",
+            inspector,
+            getAssetIds: ({ component, state }) => {
+                const assetId = state?.assetId ?? component?.assetId;
+                return assetId ? [assetId] : [];
+            },
         },
-    });
+    );
     const controller = new InspectorEditController({
         sceneManager,
         selection,

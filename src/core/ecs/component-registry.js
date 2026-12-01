@@ -1,5 +1,9 @@
 import { SerializationContext } from "../../serialization/serialization-context.js";
 import { TypeSerializerRegistry } from "../../serialization/type-serializer-registry.js";
+import {
+    CreateComponentTypeMetadata,
+    ValidateComponentTypeRequirements,
+} from "./component-type-metadata.js";
 
 export class ComponentRegistry {
     constructor(serializerRegistry = new TypeSerializerRegistry()) {
@@ -17,6 +21,7 @@ export class ComponentRegistry {
 
         this._serializerRegistry = serializerRegistry;
         this._componentVersionsById = new Map();
+        this._componentMetadataByType = new Map();
     }
 
     get Serializers() {
@@ -24,21 +29,16 @@ export class ComponentRegistry {
     }
 
     Register(
-        typeId,
-        componentType,
+        metadata,
         factory,
         { Version = 1, Serialize, Migrate } = {},
     ) {
-        if (typeof typeId !== "string" || typeId.trim() === "") {
-            throw new TypeError("Component type ID must be a non-empty string.");
-        }
-
-        if (
-            typeof componentType !== "function" ||
-            !componentType.prototype
-        ) {
-            throw new TypeError("Component type must be a class.");
-        }
+        const { typeId, componentType, requiredComponentTypes } =
+            CreateComponentTypeMetadata(
+                metadata?.typeId,
+                metadata?.componentType,
+                metadata?.requiredComponentTypes,
+            );
 
         if (typeof factory !== "function") {
             throw new TypeError("Component factory must be a function.");
@@ -55,6 +55,18 @@ export class ComponentRegistry {
             Migrate,
         });
         this._componentVersionsById.set(typeId, Version);
+        this._componentMetadataByType.set(componentType, {
+            typeId,
+            componentType,
+            requiredComponentTypes,
+        });
+    }
+
+    ValidateComponentTypes(componentTypes) {
+        ValidateComponentTypeRequirements(
+            this._componentMetadataByType.values(),
+            componentTypes,
+        );
     }
 
     CreateComponent(typeId, data, services = {}) {
