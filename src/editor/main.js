@@ -10,6 +10,7 @@ import { EditorSelection } from "./state/editor-selection.js";
 import { EditorCommandHistory } from "./state/editor-command-history.js";
 import { EditorSceneAssetTracker } from "./scene/editor-scene-asset-tracker.js";
 import { EditorSceneWorkspace } from "./scene/editor-scene-workspace.js";
+import { EditorEntityNameResolver } from "./scene/editor-entity-name-resolver.js";
 import { EditorSceneDocumentController } from "./scene/editor-scene-document-controller.js";
 import { EditorDocumentWorkspace } from "./documents/editor-document-workspace.js";
 import { ProjectJsonFileStore } from "./documents/project-json-file-store.js";
@@ -41,6 +42,7 @@ let application = null;
 let editorSceneAuthoringController = null;
 let editorSceneAssetTracker = null;
 let editorSceneWorkspace = null;
+let editorEntityNameResolver = null;
 let editorSceneDocumentController = null;
 let spriteAnimationWorkspace = null;
 let spriteAnimationEditorPanel = null;
@@ -57,6 +59,8 @@ function DisposeEditor() {
     startupAbortController.abort();
     editorSceneDocumentController?.Dispose();
     editorSceneDocumentController = null;
+    editorEntityNameResolver?.Dispose();
+    editorEntityNameResolver = null;
     spriteAnimationEditorPanel?.Dispose();
     spriteAnimationEditorPanel = null;
     editorDocumentWorkspace?.Dispose();
@@ -108,6 +112,9 @@ async function MountRunningApplication(runningApplication) {
             !editorSceneAuthoringController?.IsBusy,
         logger: AstralLogger,
     });
+    editorEntityNameResolver = new EditorEntityNameResolver(
+        editorSceneWorkspace,
+    );
     spriteAnimationWorkspace = new SpriteAnimationWorkspace({
         getAssetMetadata: () => runningApplication.GetAssetMetadata(),
         fileStore,
@@ -139,6 +146,8 @@ async function MountRunningApplication(runningApplication) {
         documentWorkspace: editorDocumentWorkspace,
         fileStore,
         imagePicker: projectImagePicker,
+        resolveEntityName: (entityId) =>
+            editorEntityNameResolver.Resolve(entityId),
         logger: AstralLogger,
     });
 

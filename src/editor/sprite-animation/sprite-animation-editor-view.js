@@ -1,5 +1,4 @@
 import { GetClipNames, GetFrameTriggers } from "./sprite-animation-editor-utils.js";
-import { DrawSpriteFrame } from "./sprite-animation-frame-renderer.js";
 import { SpriteAnimationSheetGridView } from "./sprite-animation-sheet-grid-view.js";
 
 function CreateElement(tagName, className = "", text = "") {
@@ -21,40 +20,19 @@ function CreateButton(action, label, className = "") {
 }
 
 export class SpriteAnimationEditorView {
-    constructor(rootElement) {
+    constructor(rootElement, { resolveEntityName = null, timelineView } = {}) {
         this._root = rootElement;
+        this._resolveEntityName = resolveEntityName;
         this._state = null;
         this._sheetGridView = new SpriteAnimationSheetGridView();
-        this._resizeObserver = typeof ResizeObserver === "function"
-            ? new ResizeObserver(() => this._DrawPreview())
-            : null;
-        this._resizeObserver?.observe(this._root);
-        this._frameObserver = typeof IntersectionObserver === "function"
-            ? new IntersectionObserver((entries) => {
-                const state = this._state;
-                const grid = state?.snapshot?.definition?.grid;
-                for (const entry of entries) {
-                    if (!entry.isIntersecting || !this._root.contains(entry.target)) {
-                        continue;
-                    }
-                    this._frameObserver.unobserve(entry.target);
-                    DrawSpriteFrame(
-                        entry.target,
-                        state.texture,
-                        grid,
-                        Number(entry.target.dataset.frameIndex),
-                        true,
-                    );
-                }
-            })
-            : null;
+        this._timelineView = timelineView;
     }
 
     Render(state) {
-        this._frameObserver?.disconnect();
         this._sheetGridView.BeginRender();
         this._state = state;
         const snapshot = state.snapshot;
+        const center = this._timelineView.Render(state);
         this._root.replaceChildren();
         const editor = CreateElement("section", "sprite-animation-editor");
         editor.setAttribute("aria-label", "Sprite animation editor");
@@ -74,7 +52,8 @@ export class SpriteAnimationEditorView {
         const redo = CreateButton("redo", "Redo");
         redo.disabled = !snapshot?.canRedo;
         const save = CreateButton("save", snapshot?.isDraft ? "Create Asset" : "Save");
-        save.disabled = !snapshot?.isDirty || Boolean(snapshot?.validationError);
+        save.disabled = !snapshot?.isDirty || Boolean(snapshot?.validationError) ||
+            Boolean(state.hasInvalidDurationEdit);
         const status = CreateElement("output", "sprite-animation-status");
         status.setAttribute("aria-live", "polite");
         status.dataset.state = state.messageState;
@@ -147,17 +126,6 @@ export class SpriteAnimationEditorView {
         }));
         left.append(this._RenderClipList(definition, clipName));
 
-        const center = CreateElement("div", "sprite-animation-center");
-        const preview = CreateElement("section", "sprite-animation-preview");
-        preview.append(CreateElement("h2", "", "Preview"));
-        const previewCanvas = CreateElement("canvas", "sprite-animation-preview-canvas");
-        previewCanvas.dataset.role = "animation-preview";
-        const previewMessage = CreateElement("p", "sprite-animation-preview-message");
-        previewMessage.textContent = snapshot.validationError ??
-            (selectedFrame ? `Frame ${selectedFrame.frame}` : "Select a clip frame to preview.");
-        preview.append(previewCanvas, previewMessage);
-        center.append(preview);
-        center.append(this._RenderTimeline(clipName, frames, selectedStep, texture, definition.grid));
 
         const inspector = this._RenderInspector(
             definition,
@@ -170,7 +138,7 @@ export class SpriteAnimationEditorView {
         editor.append(layout);
         this._root.append(editor);
         this._sheetGridView.AfterRender();
-        this._DrawPreview();
+        this._timelineView.AfterRender();
     }
 
     UpdateSheetFrameSelection(selectedSheetFrames) {
@@ -190,13 +158,14 @@ export class SpriteAnimationEditorView {
             : 0;
         state.selectedStep = nextStep;
 
-        for (const card of this._root.querySelectorAll("[data-step-index]")) {
-            card.setAttribute(
+        for (const button of this._root.querySelectorAll(
+            '[data-action="select-timeline-frame"]',
+        )) {
+            button.setAttribute(
                 "aria-pressed",
-                String(Number(card.dataset.stepIndex) === nextStep),
+                String(Number(button.dataset.stepIndex) === nextStep),
             );
         }
-
         const definition = state.snapshot.definition;
         const clips = definition.clips &&
             typeof definition.clips === "object" &&
@@ -216,22 +185,17 @@ export class SpriteAnimationEditorView {
             nextStep,
         ));
 
-        const previewMessage = this._root.querySelector(
-            ".sprite-animation-preview-message",
-        );
-        if (previewMessage) {
-            previewMessage.textContent = state.snapshot.validationError ??
-                (selectedFrame
-                    ? `Frame ${selectedFrame.frame}`
-                    : "Select a clip frame to preview.");
-        }
+        this._timelineView.UpdateSelection(nextStep);
+    }
 
-        this._DrawPreview();
+    UpdateFrameDuration(stepIndex, durationMs, snapshot, frames, message) {
+        this._state.snapshot = snapshot;
+        this._state.frames = frames;
+        this._timelineView.UpdateFrameDuration(stepIndex, durationMs, snapshot, frames, message);
     }
 
     Dispose() {
-        this._resizeObserver?.disconnect();
-        this._frameObserver?.disconnect();
+        this._timelineView.Dispose();
         this._sheetGridView.Dispose();
         this._root.replaceChildren();
     }
@@ -258,81 +222,45 @@ export class SpriteAnimationEditorView {
         return section;
     }
 
-    _RenderTimeline(clipName, frames, selectedStep, texture, grid) {
-        const section = CreateElement("section", "sprite-animation-timeline");
-        const heading = CreateElement("div", "sprite-animation-timeline-heading");
-        heading.append(
-            CreateElement("h2", "", "Timeline"),
-            CreateElement("span", "", clipName ?? "No clip selected"),
-        );
-        section.append(heading);
-        const track = CreateElement("div", "sprite-animation-track");
-        track.setAttribute("aria-label", "Animation frames");
-        if (frames.length === 0) {
-            track.append(CreateElement("p", "sprite-animation-muted", "Add frames from the sprite sheet."));
-        }
-        for (const [index, frame] of frames.entries()) {
-            const safeFrame = frame && typeof frame === "object"
-                ? frame
-                : {};
-            const duration = Number(safeFrame.durationMs);
-            const card = CreateButton("select-timeline-frame", "", "sprite-animation-frame");
-            card.dataset.stepIndex = String(index);
-            card.draggable = true;
-            card.setAttribute("aria-pressed", String(index === selectedStep));
-            card.style.flexBasis = `${Math.max(84, Math.min(320, (Number.isFinite(duration) ? duration : 100) * 0.8))}px`;
-            const image = CreateElement("canvas", "sprite-animation-frame-image");
-            image.width = 72;
-            image.height = 72;
-            image.dataset.frameIndex = String(safeFrame.frame);
-            this._ObserveFrameCanvas(image, texture, grid, safeFrame.frame);
-            card.append(
-                image,
-                CreateElement(
-                    "span",
-                    "sprite-animation-frame-number",
-                    `Sheet ${Number.isSafeInteger(safeFrame.frame) ? safeFrame.frame : "?"}`,
-                ),
-                CreateElement(
-                    "span",
-                    "sprite-animation-frame-duration",
-                    `${safeFrame.durationMs ?? "Invalid"} ms`,
-                ),
-            );
-            if (GetFrameTriggers(frame).length > 0) {
-                card.append(CreateElement("span", "sprite-animation-frame-trigger", "Action"));
-            }
-            track.append(card);
-        }
-        section.append(track);
-        return section;
-    }
-
-    _ObserveFrameCanvas(canvas, texture, grid, frameIndex) {
-        if (!Number.isSafeInteger(frameIndex) || frameIndex < 0) {
-            return;
-        }
-        if (this._frameObserver) {
-            this._frameObserver.observe(canvas);
-        } else {
-            DrawSpriteFrame(canvas, texture, grid, frameIndex, true);
-        }
-    }
-
     _RenderInspector(definition, clipName, clip, frame, stepIndex) {
         const section = CreateElement("aside", "sprite-animation-inspector");
         section.append(CreateElement("h2", "", "Properties"));
+
+        const routing = CreateElement("section", "sprite-animation-inspector-group");
+        routing.append(CreateElement("h3", "", "Animation routing"));
+        const defaultLabel = CreateElement("label", "sprite-animation-field", "Default clip");
+        const defaultSelect = CreateElement("select");
+        defaultSelect.dataset.change = "default-clip";
+        for (const name of GetClipNames(definition)) {
+            const option = CreateElement("option", "", name);
+            option.value = name;
+            option.selected = definition.defaultClip === name;
+            defaultSelect.append(option);
+        }
+        defaultLabel.append(defaultSelect);
+        routing.append(
+            defaultLabel,
+            CreateElement(
+                "p",
+                "sprite-animation-help",
+                "Used when the animator starts or returns to default. Named gameplay events use the mappings below; unmapped events do not use this setting.",
+            ),
+            this._RenderEventMappings(definition),
+        );
+        section.append(routing);
+
         if (!clip) {
             section.append(CreateElement("p", "sprite-animation-muted", "Select or create a clip."));
             return section;
         }
 
+        const clipGroup = CreateElement("section", "sprite-animation-inspector-group");
+        clipGroup.append(CreateElement("h3", "", "Selected clip"));
         const name = CreateElement("label", "sprite-animation-field", "Clip name");
         const nameInput = CreateElement("input");
         nameInput.value = clipName;
         nameInput.dataset.role = "clip-name";
         name.append(nameInput, CreateButton("rename-clip", "Rename"));
-        section.append(name);
 
         const loopLabel = CreateElement("label", "sprite-animation-checkbox", "Loop");
         const loop = CreateElement("input");
@@ -340,23 +268,16 @@ export class SpriteAnimationEditorView {
         loop.checked = clip.loop === true;
         loop.dataset.change = "loop";
         loopLabel.prepend(loop);
-        section.append(loopLabel);
+        clipGroup.append(
+            name,
+            loopLabel,
+            CreateButton("delete-clip", "Delete clip", "sprite-animation-danger"),
+        );
+        section.append(clipGroup);
 
-        const defaultLabel = CreateElement("label", "sprite-animation-field", "Default clip");
-        const defaultSelect = CreateElement("select");
-        defaultSelect.dataset.change = "default-clip";
-        for (const nameOption of GetClipNames(definition)) {
-            const option = CreateElement("option", "", nameOption);
-            option.value = nameOption;
-            option.selected = definition.defaultClip === nameOption;
-            defaultSelect.append(option);
-        }
-        defaultLabel.append(defaultSelect);
-        section.append(defaultLabel);
-
-        section.append(this._RenderEventMappings(definition));
-        section.append(CreateButton("delete-clip", "Delete clip", "sprite-animation-danger"));
         if (frame) {
+            const frameGroup = CreateElement("section", "sprite-animation-inspector-group");
+            frameGroup.append(CreateElement("h3", "", "Selected frame"));
             const durationLabel = CreateElement("label", "sprite-animation-field", "Frame duration (ms)");
             const duration = CreateElement("input");
             duration.type = "number";
@@ -365,15 +286,11 @@ export class SpriteAnimationEditorView {
             duration.value = String(frame.durationMs);
             duration.dataset.role = "frame-duration";
             durationLabel.append(duration, CreateButton("set-duration", "Apply"));
-            section.append(durationLabel, CreateButton("delete-frame", "Remove frame", "sprite-animation-danger"));
-            const triggers = GetFrameTriggers(frame);
-            if (triggers.length > 0) {
-                section.append(CreateElement(
-                    "p",
-                    "sprite-animation-trigger-note",
-                    `This frame carries ${triggers.length} gameplay action${triggers.length === 1 ? "" : "s"}. Actions are preserved when frames move.`,
-                ));
-            }
+            frameGroup.append(
+                durationLabel,
+                this._RenderFrameActions(frame),
+            );
+            section.append(frameGroup);
         }
         section.dataset.selectedStep = String(stepIndex);
         return section;
@@ -381,28 +298,44 @@ export class SpriteAnimationEditorView {
 
     _RenderEventMappings(definition) {
         const section = CreateElement("section", "sprite-animation-events");
-        section.append(CreateElement("h3", "", "Event mappings"));
+        section.append(CreateElement("h4", "", "Gameplay event → clip"));
+        section.append(CreateElement(
+            "p",
+            "sprite-animation-help",
+            "When gameplay sends an event, its mapped clip plays. Frame actions run when playback enters a frame.",
+        ));
         for (const [eventName, clipName] of Object.entries(definition.eventToClip ?? {})) {
             const row = CreateElement("div", "sprite-animation-event-row");
-            const event = CreateElement("span", "sprite-animation-event-name", eventName);
+            row.dataset.eventName = eventName;
+            const prompt = CreateElement(
+                "span",
+                "sprite-animation-event-prompt",
+                `When ${eventName} occurs, play:`,
+            );
+            const controls = CreateElement("div", "sprite-animation-event-controls");
             const select = CreateElement("select");
             select.dataset.eventName = eventName;
             select.dataset.change = "event-clip";
+            select.setAttribute("aria-label", `Clip to play when ${eventName} occurs`);
             for (const name of GetClipNames(definition)) {
                 const option = CreateElement("option", "", name);
                 option.value = name;
                 option.selected = clipName === name;
                 select.append(option);
             }
-            row.append(event, select, CreateButton("remove-event", "×", "sprite-animation-icon-button"));
-            row.dataset.eventName = eventName;
+            const remove = CreateButton("remove-event", "×", "sprite-animation-icon-button");
+            remove.setAttribute("aria-label", `Remove ${eventName} event mapping`);
+            controls.append(select, remove);
+            row.append(prompt, controls);
             section.append(row);
         }
         const addRow = CreateElement("div", "sprite-animation-event-add");
+        const eventLabel = CreateElement("label", "sprite-animation-event-field", "Event name");
         const eventInput = CreateElement("input");
         eventInput.type = "text";
-        eventInput.placeholder = "Gameplay event";
         eventInput.dataset.role = "new-event-name";
+        eventLabel.append(eventInput);
+        const clipLabel = CreateElement("label", "sprite-animation-event-field", "Clip to play");
         const target = CreateElement("select");
         target.dataset.role = "new-event-clip";
         for (const name of GetClipNames(definition)) {
@@ -410,25 +343,89 @@ export class SpriteAnimationEditorView {
             option.value = name;
             target.append(option);
         }
-        addRow.append(eventInput, target, CreateButton("add-event", "Add"));
+        clipLabel.append(target);
+        addRow.append(eventLabel, clipLabel, CreateButton("add-event", "Add"));
         section.append(addRow);
         return section;
     }
 
-    _DrawPreview() {
-        const canvas = this._root.querySelector('[data-role="animation-preview"]');
-        const state = this._state;
-        if (!canvas || !state?.snapshot) {
-            return;
+    _RenderFrameActions(frame) {
+        const section = CreateElement("section", "sprite-animation-frame-actions");
+        section.append(CreateElement("h4", "", "Frame actions"));
+        const triggers = GetFrameTriggers(frame);
+        if (triggers.length === 0) {
+            section.append(CreateElement(
+                "p",
+                "sprite-animation-muted",
+                "No actions are assigned to this frame.",
+            ));
+            return section;
         }
-        const frame = state.frames[state.selectedStep];
-        DrawSpriteFrame(
-            canvas,
-            state.texture,
-            state.snapshot.definition?.grid,
-            frame?.frame,
-            false,
-        );
+
+        for (const trigger of triggers) {
+            const card = CreateElement("article", "sprite-animation-action-card");
+            card.append(
+                CreateElement(
+                    "h5",
+                    "",
+                    typeof trigger?.action === "string" && trigger.action
+                        ? trigger.action
+                        : "Unnamed action",
+                ),
+                CreateElement(
+                    "p",
+                    "sprite-animation-help",
+                    "Runs when playback enters this frame. Game code defines what the action does.",
+                ),
+                this._RenderActionPayload(trigger?.payload),
+            );
+            section.append(card);
+        }
+        return section;
     }
+
+    _RenderActionPayload(payload) {
+        const isRecord = payload !== null && typeof payload === "object" && !Array.isArray(payload);
+        const entries = isRecord ? Object.entries(payload) : [];
+        if (payload == null || (isRecord && entries.length === 0)) {
+            return CreateElement("p", "sprite-animation-muted", "No payload.");
+        }
+
+        const isSimple = entries.length > 0 && entries.length <= 4 && entries.every(
+            ([, value]) =>
+                value === null ||
+                typeof value === "number" ||
+                typeof value === "boolean" ||
+                (typeof value === "string" && value.length <= 64),
+        );
+        if (isSimple) {
+            const list = CreateElement("dl", "sprite-animation-action-payload");
+            for (const [key, value] of entries) {
+                const label = key
+                    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+                    .replace(/[_-]+/g, " ")
+                    .replace(/\b\w/g, (letter) => letter.toUpperCase())
+                    .replace(/\bId\b/g, "ID");
+                let displayValue = value === null ? "null" : String(value);
+                if (/EntityId$/i.test(key) && typeof value === "string") {
+                    const entityName = this._resolveEntityName?.(value);
+                    if (entityName) {
+                        displayValue = `${entityName} (${value})`;
+                    }
+                }
+                list.append(
+                    CreateElement("dt", "", label),
+                    CreateElement("dd", "", displayValue),
+                );
+            }
+            return list;
+        }
+
+        const details = CreateElement("details", "sprite-animation-payload-details");
+        details.append(CreateElement("summary", "", "Payload details"));
+        details.append(CreateElement("pre", "", JSON.stringify(payload, null, 2)));
+        return details;
+    }
+
 
 }

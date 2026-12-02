@@ -3,6 +3,9 @@ import { ProjectJsonConflictError } from "../documents/project-json-file-store.j
 import { CloseOpenMenus } from "../ui/dom-utils.js";
 import { GetClipNames, GetFrameTriggers } from "./sprite-animation-editor-utils.js";
 import { SpriteAnimationEditorView } from "./sprite-animation-editor-view.js";
+import { SpriteAnimationTimelineView } from "./sprite-animation-timeline-view.js";
+
+const ACTION_NOT_HANDLED = null;
 
 export class SpriteAnimationEditorPanel {
     constructor({
@@ -11,6 +14,7 @@ export class SpriteAnimationEditorPanel {
         documentWorkspace,
         fileStore,
         imagePicker,
+        resolveEntityName = null,
         logger = AstralLogger,
     }) {
         if (!(rootElement instanceof HTMLElement)) {
@@ -37,7 +41,11 @@ export class SpriteAnimationEditorPanel {
 
         this._root = rootElement;
         this._ownerDocument = rootElement.ownerDocument ?? globalThis.document;
-        this._view = new SpriteAnimationEditorView(rootElement);
+        this._timelineView = new SpriteAnimationTimelineView(rootElement);
+        this._view = new SpriteAnimationEditorView(rootElement, {
+            resolveEntityName,
+            timelineView: this._timelineView,
+        });
         this._workspace = workspace;
         this._documentWorkspace = documentWorkspace;
         this._fileStore = fileStore;
@@ -49,6 +57,7 @@ export class SpriteAnimationEditorPanel {
         this._selectedSheetFrames = new Set();
         this._lastSheetFrame = null;
         this._conflicts = new Map();
+        this._invalidDurationEdit = null;
         this._message = "";
         this._messageState = "";
         this._isDisposed = false;
@@ -61,6 +70,7 @@ export class SpriteAnimationEditorPanel {
         );
         this._onClick = (event) => this._HandleClick(event);
         this._onChange = (event) => this._HandleChange(event);
+        this._onFocusOut = (event) => this._HandleFocusOut(event);
         this._onDragStart = (event) => this._HandleDragStart(event);
         this._onDragOver = (event) => this._HandleDragOver(event);
         this._onDrop = (event) => this._HandleDrop(event);
@@ -81,6 +91,7 @@ export class SpriteAnimationEditorPanel {
         );
         this._root.addEventListener("click", this._onClick);
         this._root.addEventListener("change", this._onChange);
+        this._root.addEventListener("focusout", this._onFocusOut);
         this._root.addEventListener("dragstart", this._onDragStart);
         this._root.addEventListener("dragover", this._onDragOver);
         this._root.addEventListener("drop", this._onDrop);
@@ -118,6 +129,7 @@ export class SpriteAnimationEditorPanel {
         this._unsubscribeDocuments?.();
         this._root.removeEventListener("click", this._onClick);
         this._root.removeEventListener("change", this._onChange);
+        this._root.removeEventListener("focusout", this._onFocusOut);
         this._root.removeEventListener("dragstart", this._onDragStart);
         this._root.removeEventListener("dragover", this._onDragOver);
         this._root.removeEventListener("drop", this._onDrop);
@@ -198,6 +210,8 @@ export class SpriteAnimationEditorPanel {
             message: this._message,
             messageState: this._messageState,
             conflict: document ? this._conflicts.get(document.Id) ?? null : null,
+            invalidDurationEdit: this._invalidDurationEdit,
+            hasInvalidDurationEdit: this._invalidDurationEdit?.documentId === document?.Id,
         });
     }
 
@@ -209,7 +223,9 @@ export class SpriteAnimationEditorPanel {
             this._SelectSheetFrame(Number(sheetCell.dataset.frameIndex), event);
             return;
         }
-        const timelineFrame = event.target.closest("[data-step-index]");
+        const timelineFrame = event.target.closest(
+            '[data-action="select-timeline-frame"]',
+        );
         if (timelineFrame && this._root.contains(timelineFrame)) {
             const selectedStep = Number(timelineFrame.dataset.stepIndex);
             this._selectedStepById.set(this._activeDocument.Id, selectedStep);
@@ -221,6 +237,79 @@ export class SpriteAnimationEditorPanel {
             return;
         }
         void this._RunAction(button.dataset.action, button);
+    }
+
+    _HandleFocusOut(event) {
+        const input = event.target;
+        if (
+            !input.matches?.('[data-role="timeline-frame-duration"]') ||
+            input.dataset.cancelled === "true"
+        ) {
+            return;
+        }
+        const durationMs = Number(input.value);
+        if (!Number.isFinite(durationMs) || durationMs <= 0) {
+            this._RememberInvalidDurationEdit(
+                input,
+                "Enter a duration greater than 0 ms.",
+            );
+            return;
+        }
+        const document = this._workspace.GetDocument(input.dataset.documentId);
+        if (!document) {
+            return;
+        }
+        this._ApplyFrameDurationEdit(input, document, durationMs);
+    }
+
+    _RememberInvalidDurationEdit(input, error, documentId = input.dataset.documentId) {
+        this._invalidDurationEdit = {
+            documentId,
+            clipName: input.dataset.clipName,
+            stepIndex: Number(input.dataset.stepIndex),
+            value: String(input.value),
+            error,
+        };
+        this._timelineView.ShowFrameDurationError(input, error);
+    }
+
+    _ApplyFrameDurationEdit(input, document, durationMs) {
+        const stepIndex = Number(input.dataset.stepIndex);
+        const clipName = input.dataset.clipName;
+        const isActiveEdit = document === this._activeDocument &&
+            clipName === this._GetSelectedClipName() &&
+            input.isConnected;
+        try {
+            if (
+                this._invalidDurationEdit?.documentId === document.Id &&
+                this._invalidDurationEdit.clipName === clipName &&
+                this._invalidDurationEdit.stepIndex === stepIndex
+            ) {
+                this._invalidDurationEdit = null;
+            }
+            this._timelineView.ClearFrameDurationError(input);
+            this._timelineView.SetDurationEditValidity(
+                this._invalidDurationEdit?.documentId === this._activeDocument?.Id,
+            );
+            if (isActiveEdit) {
+                this._timelineView.PausePreview();
+            }
+            document.SetFrameDuration(clipName, stepIndex, durationMs);
+            if (isActiveEdit) {
+                this._message = "Frame duration updated.";
+                this._messageState = "";
+                this._view.UpdateFrameDuration(
+                    stepIndex,
+                    durationMs,
+                    document.GetSnapshot(),
+                    document.GetFrameSequence(clipName),
+                    this._message,
+                );
+            }
+        } catch (error) {
+            this._RememberInvalidDurationEdit(input, error.message, document.Id);
+            this._logger?.Error("Sprite animation frame duration update failed.", error);
+        }
     }
 
     _HandleChange(event) {
@@ -236,6 +325,7 @@ export class SpriteAnimationEditorPanel {
         const clipName = this._GetSelectedClipName();
         try {
             if (control.dataset.change === "loop") {
+                this._timelineView.PausePreview();
                 this._activeDocument.SetLoop(clipName, control.checked);
             } else if (control.dataset.change === "default-clip") {
                 this._activeDocument.SetDefaultClip(control.value);
@@ -249,6 +339,12 @@ export class SpriteAnimationEditorPanel {
     }
 
     _HandleDragStart(event) {
+        if (event.target.closest(
+            '[data-action="delete-frame"], [data-action="edit-frame-duration"], [data-role="timeline-frame-duration"]',
+        )) {
+            event.preventDefault();
+            return;
+        }
         const frame = event.target.closest("[data-step-index]");
         if (!frame || !this._activeDocument) {
             return;
@@ -279,22 +375,87 @@ export class SpriteAnimationEditorPanel {
             if (dragged?.documentId !== this._activeDocument.Id) {
                 return;
             }
+            const clipName = this._GetSelectedClipName();
+            const fromIndex = dragged.stepIndex;
+            const toIndex = Number(target.dataset.stepIndex);
+            const edit = this._invalidDurationEdit;
+            if (edit?.documentId === this._activeDocument.Id && edit.clipName === clipName) {
+                if (edit.stepIndex === fromIndex) {
+                    edit.stepIndex = toIndex;
+                } else if (fromIndex < toIndex && edit.stepIndex > fromIndex && edit.stepIndex <= toIndex) {
+                    edit.stepIndex -= 1;
+                } else if (fromIndex > toIndex && edit.stepIndex >= toIndex && edit.stepIndex < fromIndex) {
+                    edit.stepIndex += 1;
+                }
+            }
+            this._timelineView.PausePreview();
             this._activeDocument.MoveFrame(
-                this._GetSelectedClipName(),
-                dragged.stepIndex,
-                Number(target.dataset.stepIndex),
+                clipName,
+                fromIndex,
+                toIndex,
             );
-            this._selectedStepById.set(this._activeDocument.Id, Number(target.dataset.stepIndex));
+            this._selectedStepById.set(this._activeDocument.Id, toIndex);
+            this._Render();
         } catch (error) {
             this._HandleError(error);
         }
     }
 
     _HandleKeyDown(event) {
-        if (!event.ctrlKey && !event.metaKey) {
+        const target = event.target;
+        if (target.matches?.('[data-role="timeline-frame-duration"]')) {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                target.blur();
+            } else if (event.key === "Escape") {
+                event.preventDefault();
+                target.dataset.cancelled = "true";
+                if (
+                    this._invalidDurationEdit?.documentId === target.dataset.documentId &&
+                    this._invalidDurationEdit.clipName === target.dataset.clipName &&
+                    this._invalidDurationEdit.stepIndex === Number(target.dataset.stepIndex)
+                ) {
+                    this._invalidDurationEdit = null;
+                }
+                this._timelineView.SetDurationEditValidity(
+                    this._invalidDurationEdit?.documentId === this._activeDocument?.Id,
+                );
+                this._timelineView.CancelFrameDurationEdit(target);
+            }
             return;
         }
-        const target = event.target;
+        if (!event.ctrlKey && !event.metaKey) {
+            const frameButton = target.closest?.(
+                '[data-action="select-timeline-frame"]',
+            );
+            if (
+                (frameButton || target === this._root.querySelector(".sprite-animation-track")) &&
+                (event.key === "ArrowLeft" || event.key === "ArrowRight")
+            ) {
+                event.preventDefault();
+                const frames = this._activeDocument?.GetFrameSequence(
+                    this._GetSelectedClipName(),
+                ) ?? [];
+                const currentStep = Number(frameButton?.dataset.stepIndex ??
+                    this._selectedStepById.get(this._activeDocument?.Id) ?? 0);
+                const direction = event.key === "ArrowRight" ? 1 : -1;
+                const nextStep = Math.max(0, Math.min(frames.length - 1, currentStep + direction));
+                this._SelectTimelineStep(nextStep);
+                return;
+            }
+            if (
+                event.code === "Space" &&
+                (
+                    target === this._root.querySelector(".sprite-animation-track") ||
+                    frameButton ||
+                    target.matches?.('[data-role="animation-preview"]')
+                )
+            ) {
+                event.preventDefault();
+                this._timelineView.TogglePreviewPlayback();
+            }
+            return;
+        }
         if (
             target instanceof HTMLInputElement ||
             target instanceof HTMLTextAreaElement ||
@@ -318,6 +479,23 @@ export class SpriteAnimationEditorPanel {
         }
     }
 
+    _SelectTimelineStep(stepIndex) {
+        const document = this._activeDocument;
+        if (!document) {
+            return;
+        }
+        const frames = document.GetFrameSequence(this._GetSelectedClipName());
+        if (frames.length === 0) {
+            return;
+        }
+        const nextStep = Math.max(0, Math.min(frames.length - 1, stepIndex));
+        this._selectedStepById.set(document.Id, nextStep);
+        this._view.UpdateTimelineSelection(nextStep);
+        this._root.querySelector(
+            `[data-action="select-timeline-frame"][data-step-index="${nextStep}"]`,
+        )?.focus();
+    }
+
     async _RunAction(action, button) {
         const document = this._activeDocument;
         if (!document) {
@@ -325,124 +503,279 @@ export class SpriteAnimationEditorPanel {
         }
         const clipName = this._GetSelectedClipName();
         try {
-            switch (action) {
-                case "undo":
-                    document.Undo();
-                    break;
-                case "redo":
-                    document.Redo();
-                    break;
-                case "save":
-                    await this._SaveActiveDocument();
-                    return;
-                case "change-image": {
-                    const texturePath = await this._imagePicker?.PickImage();
-                    if (!texturePath) {
-                        return;
-                    }
-                    await this._workspace.ChangeTexture(document.Id, texturePath);
-                    this._SetMessage("Sprite sheet image changed. Check the frame grid before saving.");
-                    break;
-                }
-                case "rename-draft": {
-                    const name = this._root.querySelector('[data-role="draft-name"]')?.value.trim() ?? "";
-                    await this._workspace.RenameDraft(document.Id, name);
-                    this._SetMessage("Draft name updated.");
-                    break;
-                }
-                case "add-clip": {
-                    const input = this._root.querySelector('[data-role="new-clip-name"]');
-                    const name = document.AddClip(input?.value ?? "");
-                    this._selectedClipById.set(document.Id, name);
-                    this._selectedStepById.set(document.Id, 0);
-                    input.value = "";
-                    break;
-                }
-                case "select-clip":
-                    this._selectedClipById.set(document.Id, button.dataset.clipName);
-                    this._selectedStepById.set(document.Id, 0);
-                    break;
-                case "add-frames": {
-                    const clip = this._RequireSelectedClip();
-                    const frameIndices = [...this._selectedSheetFrames].sort((a, b) => a - b);
-                    const selectedStep = this._selectedStepById.get(document.Id) ?? null;
-                    document.AddFrames(clip, frameIndices, selectedStep);
-                    this._selectedSheetFrames.clear();
-                    this._selectedStepById.set(document.Id, document.GetFrameSequence(clip).length - 1);
-                    break;
-                }
-                case "rename-clip": {
-                    const input = this._root.querySelector('[data-role="clip-name"]');
-                    const nextName = input?.value ?? "";
-                    document.RenameClip(clipName, nextName);
-                    this._selectedClipById.set(document.Id, nextName.trim());
-                    break;
-                }
-                case "delete-clip": {
-                    const frames = document.GetFrameSequence(clipName);
-                    const hasTriggers = frames.some((frame) => GetFrameTriggers(frame).length > 0);
-                    if (hasTriggers && !globalThis.confirm("This clip contains gameplay actions. Delete the clip and its actions?")) {
-                        return;
-                    }
-                    document.DeleteClip(clipName);
-                    const definition = document.GetSnapshot().definition;
-                    this._selectedClipById.set(
-                        document.Id,
-                        definition.defaultClip ?? GetClipNames(definition)[0] ?? null,
-                    );
-                    this._selectedStepById.set(document.Id, 0);
-                    break;
-                }
-                case "delete-frame": {
-                    const step = this._selectedStepById.get(document.Id) ?? 0;
-                    const frame = document.GetFrameSequence(clipName)[step];
-                    const hasTriggers = GetFrameTriggers(frame).length > 0;
-                    if (hasTriggers && !globalThis.confirm("Remove this frame and its gameplay actions?")) {
-                        return;
-                    }
-                    document.RemoveFrame(clipName, step, true);
-                    this._selectedStepById.set(document.Id, Math.max(0, step - 1));
-                    break;
-                }
-                case "set-duration": {
-                    const input = this._root.querySelector('[data-role="frame-duration"]');
-                    document.SetFrameDuration(
-                        clipName,
-                        this._selectedStepById.get(document.Id) ?? 0,
-                        Number(input?.value),
-                    );
-                    break;
-                }
-                case "add-event": {
-                    const eventName = this._root.querySelector('[data-role="new-event-name"]')?.value ?? "";
-                    const targetClip = this._root.querySelector('[data-role="new-event-clip"]')?.value ?? null;
-                    document.SetEventClip(eventName, targetClip);
-                    break;
-                }
-                case "remove-event": {
-                    const row = button.closest("[data-event-name]");
-                    document.SetEventClip(row.dataset.eventName, null);
-                    break;
-                }
-                case "reload-latest":
-                    if (document.IsDirty && !globalThis.confirm("Discard editor changes and reload the latest file?")) {
-                        return;
-                    }
-                    await this._workspace.ReloadDocument(document.Id);
-                    this._conflicts.delete(document.Id);
-                    this._SetMessage("Loaded the latest file.");
-                    break;
-                case "overwrite-latest":
-                    await this._OverwriteLatest(document);
-                    return;
-                default:
-                    return;
+            if (this._RunTimelineAction(action, button, document)) {
+                return;
             }
-            this._SetMessage("Changes applied.");
-            this._Render();
+            if (action === "save") {
+                await this._SaveActiveDocument();
+                return;
+            }
+            if (action === "overwrite-latest") {
+                await this._OverwriteLatest(document);
+                return;
+            }
+
+            let result = this._RunHistoryAction(action, document);
+            if (result === ACTION_NOT_HANDLED) {
+                result = this._RunClipAction(
+                    action,
+                    button,
+                    document,
+                    clipName,
+                );
+            }
+            if (result === ACTION_NOT_HANDLED) {
+                result = this._RunEventAction(action, button, document);
+            }
+            if (result === ACTION_NOT_HANDLED) {
+                result = await this._RunWorkspaceAction(action, document);
+            }
+            if (result === true) {
+                this._SetMessage("Changes applied.");
+            }
         } catch (error) {
             this._HandleError(error);
         }
+    }
+
+    _RunHistoryAction(action, document) {
+        switch (action) {
+            case "undo":
+                this._timelineView.PausePreview();
+                document.Undo();
+                return true;
+            case "redo":
+                this._timelineView.PausePreview();
+                document.Redo();
+                return true;
+            default:
+                return ACTION_NOT_HANDLED;
+        }
+    }
+
+    async _RunWorkspaceAction(action, document) {
+        switch (action) {
+            case "change-image": {
+                const texturePath = await this._imagePicker?.PickImage();
+                if (!texturePath) {
+                    return false;
+                }
+                await this._workspace.ChangeTexture(document.Id, texturePath);
+                return true;
+            }
+            case "rename-draft": {
+                const name = this._root.querySelector(
+                    '[data-role="draft-name"]',
+                )?.value.trim() ?? "";
+                await this._workspace.RenameDraft(document.Id, name);
+                return true;
+            }
+            case "reload-latest":
+                if (
+                    document.IsDirty &&
+                    !globalThis.confirm(
+                        "Discard editor changes and reload the latest file?",
+                    )
+                ) {
+                    return false;
+                }
+                await this._workspace.ReloadDocument(document.Id);
+                this._conflicts.delete(document.Id);
+                return true;
+            default:
+                return ACTION_NOT_HANDLED;
+        }
+    }
+
+    _RunClipAction(action, button, document, clipName) {
+        switch (action) {
+            case "add-clip": {
+                const input = this._root.querySelector(
+                    '[data-role="new-clip-name"]',
+                );
+                const name = document.AddClip(input?.value ?? "");
+                this._selectedClipById.set(document.Id, name);
+                this._selectedStepById.set(document.Id, 0);
+                input.value = "";
+                return true;
+            }
+            case "select-clip":
+                this._selectedClipById.set(document.Id, button.dataset.clipName);
+                this._selectedStepById.set(document.Id, 0);
+                return true;
+            case "add-frames": {
+                this._timelineView.PausePreview();
+                const clip = this._RequireSelectedClip();
+                const frameIndices = [...this._selectedSheetFrames]
+                    .sort((a, b) => a - b);
+                const selectedStep = this._selectedStepById.get(document.Id) ?? null;
+                document.AddFrames(clip, frameIndices, selectedStep);
+                this._selectedSheetFrames.clear();
+                this._selectedStepById.set(
+                    document.Id,
+                    document.GetFrameSequence(clip).length - 1,
+                );
+                return true;
+            }
+            case "rename-clip": {
+                const input = this._root.querySelector('[data-role="clip-name"]');
+                const nextName = input?.value ?? "";
+                document.RenameClip(clipName, nextName);
+                this._selectedClipById.set(document.Id, nextName.trim());
+                if (
+                    this._invalidDurationEdit?.documentId === document.Id &&
+                    this._invalidDurationEdit.clipName === clipName
+                ) {
+                    this._invalidDurationEdit.clipName = nextName.trim();
+                }
+                return true;
+            }
+            case "delete-clip": {
+                const frames = document.GetFrameSequence(clipName);
+                const hasTriggers = frames.some(
+                    (frame) => GetFrameTriggers(frame).length > 0,
+                );
+                if (
+                    hasTriggers &&
+                    !globalThis.confirm(
+                        "This clip contains gameplay actions. Delete the clip and its actions?",
+                    )
+                ) {
+                    return false;
+                }
+                if (
+                    this._invalidDurationEdit?.documentId === document.Id &&
+                    this._invalidDurationEdit.clipName === clipName
+                ) {
+                    this._invalidDurationEdit = null;
+                }
+                this._timelineView.SetDurationEditValidity(
+                    this._invalidDurationEdit?.documentId === document.Id,
+                );
+                document.DeleteClip(clipName);
+                const definition = document.GetSnapshot().definition;
+                this._selectedClipById.set(
+                    document.Id,
+                    definition.defaultClip ?? GetClipNames(definition)[0] ?? null,
+                );
+                this._selectedStepById.set(document.Id, 0);
+                return true;
+            }
+            case "delete-frame":
+                return this._RemoveFrame(document, clipName, button);
+            case "set-duration": {
+                this._timelineView.PausePreview();
+                const input = this._root.querySelector(
+                    '[data-role="frame-duration"]',
+                );
+                document.SetFrameDuration(
+                    clipName,
+                    this._selectedStepById.get(document.Id) ?? 0,
+                    Number(input?.value),
+                );
+                return true;
+            }
+            default:
+                return ACTION_NOT_HANDLED;
+        }
+    }
+
+    _RunEventAction(action, button, document) {
+        switch (action) {
+            case "add-event": {
+                const eventName = this._root.querySelector(
+                    '[data-role="new-event-name"]',
+                )?.value ?? "";
+                const targetClip = this._root.querySelector(
+                    '[data-role="new-event-clip"]',
+                )?.value ?? null;
+                document.SetEventClip(eventName, targetClip);
+                return true;
+            }
+            case "remove-event": {
+                const row = button.closest("[data-event-name]");
+                document.SetEventClip(row.dataset.eventName, null);
+                return true;
+            }
+            default:
+                return ACTION_NOT_HANDLED;
+        }
+    }
+
+    _RunTimelineAction(action, button, document) {
+        switch (action) {
+            case "preview-toggle":
+                this._timelineView.TogglePreviewPlayback();
+                return true;
+            case "preview-stop":
+                this._timelineView.StopPreview();
+                return true;
+            case "timeline-scroll-left":
+                this._timelineView.ScrollTimeline(-1);
+                return true;
+            case "timeline-scroll-right":
+                this._timelineView.ScrollTimeline(1);
+                return true;
+            case "timeline-zoom-in":
+            case "timeline-zoom-out":
+            case "timeline-zoom-fit":
+                this._timelineView.ZoomTimeline(action);
+                return true;
+            case "edit-frame-duration": {
+                if (this._invalidDurationEdit?.documentId === document.Id) {
+                    this._SetMessage("Fix or cancel the invalid frame duration first.", "error");
+                    return true;
+                }
+                const stepIndex = Number(button.dataset.stepIndex);
+                this._selectedStepById.set(document.Id, stepIndex);
+                this._view.UpdateTimelineSelection(stepIndex);
+                this._timelineView.BeginFrameDurationEdit(stepIndex);
+                return true;
+            }
+            default:
+                return false;
+        }
+    }
+
+    _RemoveFrame(document, clipName, button) {
+        const frames = document.GetFrameSequence(clipName);
+        const requestedStep = Number(button.dataset.stepIndex);
+        const selectedStep = this._selectedStepById.get(document.Id) ?? 0;
+        const step = button.dataset.stepIndex !== undefined &&
+            Number.isSafeInteger(requestedStep) &&
+            requestedStep >= 0 &&
+            requestedStep < frames.length
+            ? requestedStep
+            : selectedStep;
+        const frame = frames[step];
+        const hasTriggers = GetFrameTriggers(frame).length > 0;
+        if (hasTriggers && !globalThis.confirm("Remove this frame and its gameplay actions?")) {
+            return false;
+        }
+
+        this._timelineView.PausePreview();
+        let nextSelectedStep = selectedStep;
+        if (selectedStep > step) {
+            nextSelectedStep -= 1;
+        } else if (selectedStep === step) {
+            nextSelectedStep = Math.min(step, frames.length - 2);
+        }
+        this._selectedStepById.set(document.Id, Math.max(0, nextSelectedStep));
+        if (
+            this._invalidDurationEdit?.documentId === document.Id &&
+            this._invalidDurationEdit.clipName === clipName
+        ) {
+            if (this._invalidDurationEdit.stepIndex === step) {
+                this._invalidDurationEdit = null;
+            } else if (this._invalidDurationEdit.stepIndex > step) {
+                this._invalidDurationEdit.stepIndex -= 1;
+            }
+        }
+        this._timelineView.SetDurationEditValidity(
+            this._invalidDurationEdit?.documentId === document.Id,
+        );
+        document.RemoveFrame(clipName, step, true);
+        return true;
     }
 
     _SelectSheetFrame(frameIndex, event) {
@@ -474,6 +807,10 @@ export class SpriteAnimationEditorPanel {
     }
 
     async _SaveDocument(document, expectedHash = document.GetHash()) {
+        if (this._invalidDurationEdit?.documentId === document.Id) {
+            this._SetMessage("Fix the frame duration or press Escape to cancel it.", "error");
+            return false;
+        }
         const wasDraft = document.GetSnapshot().isDraft;
         try {
             if (typeof this._fileStore.SaveAssetTransaction === "function") {

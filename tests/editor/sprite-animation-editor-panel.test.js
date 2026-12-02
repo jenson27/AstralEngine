@@ -24,12 +24,17 @@ class FakeElement {
         this.disabled = false;
         this.width = 300;
         this.height = 150;
+        this.isConnected = true;
+        this.scrollLeft = 0;
+        this.scrollWidth = 600;
+        this.clientWidth = 300;
     }
 
     append(...elements) {
         for (const element of elements) {
             element.remove();
             element.parentElement = this;
+            element.isConnected = this.isConnected;
             this.children.push(element);
         }
     }
@@ -38,6 +43,7 @@ class FakeElement {
         for (const element of [...elements].reverse()) {
             element.remove();
             element.parentElement = this;
+            element.isConnected = this.isConnected;
             this.children.unshift(element);
         }
     }
@@ -45,6 +51,7 @@ class FakeElement {
     replaceChildren(...elements) {
         for (const child of this.children) {
             child.parentElement = null;
+            child.isConnected = false;
         }
         this.children = [];
         this.append(...elements);
@@ -52,16 +59,26 @@ class FakeElement {
 
     remove() {
         if (!this.parentElement) {
+            this.isConnected = false;
             return;
         }
         this.parentElement.children = this.parentElement.children.filter(
             (child) => child !== this,
         );
         this.parentElement = null;
+        this.isConnected = false;
     }
 
     setAttribute(name, value) {
         this.attributes.set(name, String(value));
+    }
+
+    getAttribute(name) {
+        return this.attributes.get(name) ?? null;
+    }
+
+    removeAttribute(name) {
+        this.attributes.delete(name);
     }
 
     addEventListener(name, handler) {
@@ -89,6 +106,10 @@ class FakeElement {
         return null;
     }
 
+    matches(selector) {
+        return this.Matches(selector);
+    }
+
     contains(element) {
         return element === this || this.children.some((child) => child.contains(element));
     }
@@ -112,18 +133,81 @@ class FakeElement {
     }
 
     Matches(selector) {
+        if (selector.includes(",")) {
+            return selector.split(",").some((part) => this.Matches(part.trim()));
+        }
         if (selector.startsWith("#")) {
             return this.id === selector.slice(1);
         }
-        const match = selector.match(/^\[data-([a-z0-9-]+)(?:=["']([^"']*)["'])?\]$/);
-        if (!match) {
+        const tagName = selector.match(/^[a-z][a-z0-9-]*/i)?.[0];
+        if (tagName && this.tagName !== tagName.toUpperCase()) {
             return false;
         }
-        const key = match[1].replace(/-([a-z])/g, (_full, letter) =>
-            letter.toUpperCase(),
-        );
-        return this.dataset[key] !== undefined &&
-            (match[2] === undefined || this.dataset[key] === match[2]);
+        for (const [, className] of selector.matchAll(/\.([a-z0-9_-]+)/gi)) {
+            if (!this.className.split(/\s+/).includes(className)) {
+                return false;
+            }
+        }
+        for (const [, name, quotedValue, bareValue] of selector.matchAll(
+            /\[([a-z0-9-]+)(?:=(?:"([^"]*)"|'([^']*)'))?\]/gi,
+        )) {
+            const value = quotedValue ?? bareValue;
+            if (name.startsWith("data-")) {
+                const key = name.slice(5).replace(/-([a-z])/g, (_full, letter) =>
+                    letter.toUpperCase(),
+                );
+                if (this.dataset[key] === undefined ||
+                    (value !== undefined && this.dataset[key] !== value)) {
+                    return false;
+                }
+            } else if (
+                !this.attributes.has(name) ||
+                (value !== undefined && this.attributes.get(name) !== value)
+            ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    replaceWith(element) {
+        const parent = this.parentElement;
+        if (!parent) {
+            return;
+        }
+        element.remove();
+        const index = parent.children.indexOf(this);
+        this.parentElement = null;
+        this.isConnected = false;
+        element.parentElement = parent;
+        element.isConnected = parent.isConnected;
+        parent.children.splice(index, 1, element);
+    }
+
+    insertAdjacentElement(position, element) {
+        if (position !== "afterend" || !this.parentElement) {
+            return null;
+        }
+        element.remove();
+        const parent = this.parentElement;
+        const index = parent.children.indexOf(this);
+        element.parentElement = parent;
+        element.isConnected = parent.isConnected;
+        parent.children.splice(index + 1, 0, element);
+        return element;
+    }
+
+    focus() {}
+
+    select() {}
+
+    blur() {
+        for (let element = this.parentElement; element; element = element.parentElement) {
+            if (element.listeners.has("focusout")) {
+                element.Dispatch("focusout", { target: this });
+                return;
+            }
+        }
     }
 
     getBoundingClientRect() {
@@ -146,7 +230,13 @@ class FakeElement {
 
 function InstallFakeDom(context, previewDrawCalls) {
     const previous = new Map(
-        ["HTMLElement", "document"].map((name) => [
+        [
+            "HTMLElement",
+            "HTMLInputElement",
+            "HTMLTextAreaElement",
+            "HTMLSelectElement",
+            "document",
+        ].map((name) => [
             name,
             Object.getOwnPropertyDescriptor(globalThis, name),
         ]),
@@ -155,6 +245,12 @@ function InstallFakeDom(context, previewDrawCalls) {
         configurable: true,
         value: FakeElement,
     });
+    for (const name of ["HTMLInputElement", "HTMLTextAreaElement", "HTMLSelectElement"]) {
+        Object.defineProperty(globalThis, name, {
+            configurable: true,
+            value: class {},
+        });
+    }
     Object.defineProperty(globalThis, "document", {
         configurable: true,
         value: {
@@ -172,7 +268,7 @@ function InstallFakeDom(context, previewDrawCalls) {
     });
 }
 
-function CreateAnimationDefinition() {
+function CreateAnimationDefinition({ withAction = false } = {}) {
     return {
         version: 1,
         textureAssetId: "texture:sprite-sheet",
@@ -192,7 +288,11 @@ function CreateAnimationDefinition() {
                 priority: 0,
                 loop: true,
                 frames: [
-                    { frame: 0, durationMs: 100 },
+                    {
+                        frame: 0,
+                        durationMs: 100,
+                        ...(withAction ? { triggers: [{ action: "attackImpact" }] } : {}),
+                    },
                     { frame: 1, durationMs: 100 },
                 ],
             },
@@ -284,6 +384,90 @@ function GetLastPreviewDraw(previewDrawCalls) {
     return previewDrawCalls.filter(
         ({ canvas }) => canvas.dataset.role === "animation-preview",
     ).at(-1);
+}
+
+function FindFrameAction(root, action, stepIndex) {
+    return root.querySelectorAll("[data-action]").find((element) =>
+        element.dataset.action === action &&
+        Number(element.dataset.stepIndex) === stepIndex,
+    );
+}
+
+async function CreateEditorHarness(context, { withAction = false, onSave = null } = {}) {
+    const previewDrawCalls = [];
+    InstallFakeDom(context, previewDrawCalls);
+    const { root, animationRoot } = CreateDocumentShell(previewDrawCalls);
+    const sceneWorkspace = new EditorSceneWorkspace({
+        sceneManager: CreateSceneManager(),
+        commandHistory: new EditorCommandHistory(),
+        selection: new EditorSelection(),
+    });
+    const bitmap = { width: 13, height: 6, close() {} };
+    const previousImageBitmap = Object.getOwnPropertyDescriptor(
+        globalThis,
+        "createImageBitmap",
+    );
+    Object.defineProperty(globalThis, "createImageBitmap", {
+        configurable: true,
+        writable: true,
+        value: async () => bitmap,
+    });
+    context.after(() => {
+        if (previousImageBitmap) {
+            Object.defineProperty(globalThis, "createImageBitmap", previousImageBitmap);
+        } else {
+            Reflect.deleteProperty(globalThis, "createImageBitmap");
+        }
+    });
+
+    const animationWorkspace = new SpriteAnimationWorkspace({
+        getAssetMetadata: () => CreateAssetCatalog(),
+        fileStore: {
+            async Read() {
+                return {
+                    content: JSON.stringify(CreateAnimationDefinition({ withAction })),
+                    hash: "c".repeat(64),
+                };
+            },
+        },
+        fetcher: async () => ({ ok: true, blob: async () => ({}) }),
+    });
+    const documentWorkspace = new EditorDocumentWorkspace({
+        rootElement: root,
+        sceneWorkspace,
+        animationWorkspace,
+        onCloseDocument: async () => true,
+    });
+    const saves = [];
+    const panel = new SpriteAnimationEditorPanel({
+        rootElement: animationRoot,
+        workspace: animationWorkspace,
+        documentWorkspace,
+        fileStore: {
+            Save(relativePath, content, expectedHash) {
+                saves.push({ relativePath, content, expectedHash });
+                return onSave
+                    ? onSave(relativePath, content, expectedHash)
+                    : Promise.resolve({ hash: "d".repeat(64) });
+            },
+        },
+    });
+    context.after(() => {
+        panel.Dispose();
+        documentWorkspace.Dispose();
+        animationWorkspace.Dispose();
+        sceneWorkspace.Dispose();
+    });
+
+    const openedDocument = await panel.OpenAsset(
+        "animations/test.sprite-animation.json",
+        "sprite-animation:test",
+    );
+    await documentWorkspace.ActivateDocument(openedDocument.Id);
+    const activeDocument = animationWorkspace.GetDocument(
+        documentWorkspace.ActiveDocument.id,
+    );
+    return { animationRoot, activeDocument, panel, previewDrawCalls, saves };
 }
 
 test("selecting a clip previews that clip's first sprite-sheet frame", async (context) => {
@@ -393,4 +577,165 @@ test("selecting a clip previews that clip's first sprite-sheet frame", async (co
         animationWorkspace.Dispose();
         sceneWorkspace.Dispose();
     }
+});
+
+test("deleting another frame preserves the selected frame", async (context) => {
+    const harness = await CreateEditorHarness(context);
+    const { activeDocument, animationRoot } = harness;
+    const selectedFrame = FindFrameAction(animationRoot, "select-timeline-frame", 1);
+    animationRoot.Dispatch("click", { target: selectedFrame });
+
+    const removeFirstFrame = FindFrameAction(animationRoot, "delete-frame", 0);
+    animationRoot.Dispatch("click", { target: removeFirstFrame });
+
+    const selectedAfterRemoval = animationRoot.querySelectorAll(
+        '[data-action="select-timeline-frame"]',
+    ).find((button) => button.getAttribute("aria-pressed") === "true");
+    assert.equal(activeDocument.GetFrameSequence("idle")[0].frame, 1);
+    assert.equal(selectedAfterRemoval.dataset.stepIndex, "0");
+    assert.equal(selectedAfterRemoval.querySelector("canvas").dataset.frameIndex, "1");
+});
+
+test("canceling an action-bearing frame removal keeps playback running", async (context) => {
+    const harness = await CreateEditorHarness(context, { withAction: true });
+    const previousConfirm = Object.getOwnPropertyDescriptor(globalThis, "confirm");
+    Object.defineProperty(globalThis, "confirm", {
+        configurable: true,
+        value: () => false,
+    });
+    context.after(() => {
+        if (previousConfirm) {
+            Object.defineProperty(globalThis, "confirm", previousConfirm);
+        } else {
+            Reflect.deleteProperty(globalThis, "confirm");
+        }
+    });
+
+    const play = FindAction(harness.animationRoot, "preview-toggle");
+    harness.animationRoot.Dispatch("click", { target: play });
+    assert.equal(play.getAttribute("aria-pressed"), "true");
+
+    const removeActionFrame = FindFrameAction(harness.animationRoot, "delete-frame", 0);
+    harness.animationRoot.Dispatch("click", { target: removeActionFrame });
+
+    assert.equal(
+        FindAction(harness.animationRoot, "preview-toggle").getAttribute("aria-pressed"),
+        "true",
+    );
+    assert.equal(harness.activeDocument.GetFrameSequence("idle").length, 2);
+});
+
+test("invalid inline duration blocks saving until corrected or canceled", async (context) => {
+    const harness = await CreateEditorHarness(context);
+    const { activeDocument, animationRoot, saves } = harness;
+    activeDocument.SetLoop("idle", false);
+
+    animationRoot.Dispatch("click", {
+        target: FindFrameAction(animationRoot, "edit-frame-duration", 0),
+    });
+    let input = animationRoot.querySelector('[data-role="timeline-frame-duration"]');
+    input.value = "0";
+    animationRoot.Dispatch("focusout", { target: input });
+
+    assert.equal(input.getAttribute("aria-invalid"), "true");
+    assert.equal(FindAction(animationRoot, "save").disabled, true);
+    assert.match(
+        animationRoot.querySelector(".sprite-animation-duration-error").textContent,
+        /greater than 0/,
+    );
+
+    animationRoot.Dispatch("keydown", {
+        target: animationRoot,
+        ctrlKey: true,
+        key: "s",
+        preventDefault() {},
+    });
+    await new Promise(setImmediate);
+    assert.equal(saves.length, 0);
+    input = animationRoot.querySelector('[data-role="timeline-frame-duration"]');
+    assert.equal(input.value, "0");
+
+    animationRoot.Dispatch("keydown", {
+        target: input,
+        key: "Escape",
+        preventDefault() {},
+    });
+    assert.equal(animationRoot.querySelector('[data-role="timeline-frame-duration"]'), null);
+    assert.equal(FindAction(animationRoot, "save").disabled, false);
+
+    animationRoot.Dispatch("click", {
+        target: FindFrameAction(animationRoot, "edit-frame-duration", 0),
+    });
+    input = animationRoot.querySelector('[data-role="timeline-frame-duration"]');
+    input.value = "0";
+    animationRoot.Dispatch("focusout", { target: input });
+    input.value = "250";
+    animationRoot.Dispatch("focusout", { target: input });
+
+    assert.equal(activeDocument.GetFrameSequence("idle")[0].durationMs, 250);
+    assert.equal(animationRoot.querySelector(".sprite-animation-duration-error"), null);
+    assert.equal(FindAction(animationRoot, "save").disabled, false);
+});
+
+test("timeline playback advances, pauses, and stops at the first frame", async (context) => {
+    const previousRequest = Object.getOwnPropertyDescriptor(globalThis, "requestAnimationFrame");
+    const previousCancel = Object.getOwnPropertyDescriptor(globalThis, "cancelAnimationFrame");
+    let nextFrameId = 0;
+    const callbacks = new Map();
+    Object.defineProperty(globalThis, "requestAnimationFrame", {
+        configurable: true,
+        value: (callback) => {
+            nextFrameId += 1;
+            callbacks.set(nextFrameId, callback);
+            return nextFrameId;
+        },
+    });
+    Object.defineProperty(globalThis, "cancelAnimationFrame", {
+        configurable: true,
+        value: (frameId) => callbacks.delete(frameId),
+    });
+    context.after(() => {
+        for (const [name, descriptor] of [
+            ["requestAnimationFrame", previousRequest],
+            ["cancelAnimationFrame", previousCancel],
+        ]) {
+            if (descriptor) {
+                Object.defineProperty(globalThis, name, descriptor);
+            } else {
+                Reflect.deleteProperty(globalThis, name);
+            }
+        }
+    });
+
+    const harness = await CreateEditorHarness(context);
+    const { animationRoot } = harness;
+    animationRoot.Dispatch("click", {
+        target: FindAction(animationRoot, "preview-toggle"),
+    });
+    const tick = (timestamp) => {
+        const [frameId, callback] = callbacks.entries().next().value;
+        callbacks.delete(frameId);
+        callback(timestamp);
+    };
+    tick(0);
+    tick(150);
+
+    assert.match(
+        animationRoot.querySelector('[data-role="preview-status"]').textContent,
+        /Playing · Frame 2 of 2/,
+    );
+    animationRoot.Dispatch("click", {
+        target: FindAction(animationRoot, "preview-toggle"),
+    });
+    assert.match(
+        animationRoot.querySelector('[data-role="preview-status"]').textContent,
+        /Paused · Frame 2 of 2/,
+    );
+    animationRoot.Dispatch("click", {
+        target: FindAction(animationRoot, "preview-stop"),
+    });
+    assert.match(
+        animationRoot.querySelector('[data-role="preview-status"]').textContent,
+        /Frame 1 of 2/,
+    );
 });
