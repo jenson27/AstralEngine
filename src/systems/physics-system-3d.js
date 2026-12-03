@@ -97,7 +97,11 @@ export class PhysicsSystem3D {
             "SetLinearVelocity",
             "SetAngularVelocity",
             "SetGravity",
+            "GetGravity",
             "DrainEvents",
+            "Raycast",
+            "Overlap",
+            "ShapeCast",
         ];
         if (
             !world ||
@@ -123,7 +127,11 @@ export class PhysicsSystem3D {
                     value: ReadVector3(gravity, "Physics gravity"),
                 });
             },
+            GetGravity: () => this._ReadGravity(),
             DrainEvents: () => this.DrainEvents(),
+            Raycast: (options) => this._world.Raycast(options),
+            Overlap: (options) => this._world.Overlap(options),
+            ShapeCast: (options) => this._world.ShapeCast(options),
         });
     }
 
@@ -183,6 +191,16 @@ export class PhysicsSystem3D {
             entityId,
             value: ReadVector3(value, `Physics ${type} value`),
         });
+    }
+
+    _ReadGravity() {
+        for (let index = this._commands.length - 1; index >= 0; index -= 1) {
+            const command = this._commands[index];
+            if (command.type === "set-gravity") {
+                return [...command.value];
+            }
+        }
+        return this._world.GetGravity();
     }
 
     _ApplyCommands() {

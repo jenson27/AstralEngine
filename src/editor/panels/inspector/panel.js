@@ -1,6 +1,7 @@
 import { EditorCommandHistory } from "../../state/editor-command-history.js";
 import { InspectorEditController } from "./edit-controller.js";
 import { InspectorComponentView } from "./component-view.js";
+import { CreateDefaultPhysicsLayerRegistry3D } from "../../../physics/physics-layer-registry-3d.js";
 
 const REFRESH_INTERVAL_MS = 250;
 
@@ -13,6 +14,7 @@ function ValidateDependencies(
     componentCatalog,
     authoringController,
     assetTracker,
+    physicsLayerSettings,
 ) {
     if (
         !sceneManager ||
@@ -69,6 +71,13 @@ function ValidateDependencies(
     if (assetTracker !== null && typeof assetTracker.Refresh !== "function") {
         throw new TypeError("InspectorPanel asset tracker must support refresh.");
     }
+    if (
+        physicsLayerSettings !== null &&
+        (typeof physicsLayerSettings.GetLayers !== "function" ||
+            typeof physicsLayerSettings.Subscribe !== "function")
+    ) {
+        throw new TypeError("InspectorPanel requires physics layer settings.");
+    }
 }
 
 export class InspectorPanel {
@@ -81,6 +90,7 @@ export class InspectorPanel {
         componentCatalog,
         authoringController,
         assetTracker = null,
+        physicsLayerSettings = null,
     ) {
         ValidateDependencies(
             sceneManager,
@@ -91,6 +101,7 @@ export class InspectorPanel {
             componentCatalog,
             authoringController,
             assetTracker,
+            physicsLayerSettings,
         );
 
         this._sceneManager = sceneManager;
@@ -101,6 +112,7 @@ export class InspectorPanel {
         this._componentCatalog = componentCatalog;
         this._authoringController = authoringController;
         this._assetTracker = assetTracker;
+        this._physicsLayerSettings = physicsLayerSettings;
         this._componentTypesByKey = new Map();
         this._refreshTimer = null;
         this._isVisible = true;
@@ -129,6 +141,9 @@ export class InspectorPanel {
             componentTypesByKey: this._componentTypesByKey,
             isBusy: () =>
                 this._editController.IsBusy || this._authoringController.IsBusy,
+            getPhysicsLayers: () =>
+                this._physicsLayerSettings?.GetLayers() ??
+                CreateDefaultPhysicsLayerRegistry3D().layers,
         });
         this._onChange = (event) => void this._HandleChange(event);
         this._onHistoryClick = (event) => this._HandleHistoryClick(event);
@@ -150,6 +165,8 @@ export class InspectorPanel {
         this._unsubscribeSelection = null;
         this._unsubscribeHistory?.();
         this._unsubscribeHistory = null;
+        this._unsubscribePhysicsLayers?.();
+        this._unsubscribePhysicsLayers = null;
     }
 
     OnHide() {
@@ -230,6 +247,13 @@ export class InspectorPanel {
         });
         this._unsubscribeHistory = this._history.Subscribe(() =>
             this._UpdateHistoryControls(),
+        );
+        this._unsubscribePhysicsLayers = this._physicsLayerSettings?.Subscribe(
+            () => {
+                if (this._isVisible) {
+                    this._Refresh(true);
+                }
+            },
         );
         this._Refresh(true);
         this._StartRefreshTimer();

@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Physics Query Benchmark</title>
+        <style>
+            body {
+                background: #15191f;
+                color: #e8edf2;
+                font: 14px/1.5 system-ui, sans-serif;
+                margin: 2rem;
+            }
+            pre {
+                background: #202630;
+                overflow: auto;
+                padding: 1rem;
+                white-space: pre-wrap;
+            }
+            a {
+                color: #8ab4f8;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>Physics Query Benchmark</h1>
+        <p>
+            CPU timing for raycasts, overlaps, and shape casts. Collision
+            detection uses sweep-and-prune in both runs. The query index changes
+            between sweep-and-prune and the dynamic AABB tree. Each run uses
+            16, 64, or 256 dynamic bodies in stack, sparse, and clustered layouts.
+            No renderer is used.
+        </p>
+        <p><a href="./physics-baseline.html">Open the collision broadphase benchmark</a></p>
+        <pre id="results">Preparing query benchmark…</pre>
+        <script type="module">
+            const resultsElement = document.querySelector("#results");
+            resultsElement.textContent = "Loading benchmark modules…";
+
+            try {
+                const [{ Profiler }, baseline] = await Promise.all([
+                    import("../../diagnostics/profiling/profiler.js"),
+                    import("./physics-baseline.js"),
+                ]);
+                const {
+                    CreateNeutrophilPhysicsQueryBenchmarkHarness,
+                    CreatePhysicsQueryBenchmarkWorkload,
+                    PhysicsBaselineBodyCounts,
+                    PhysicsBaselineLayouts,
+                    PhysicsBaselineWarmupFrames,
+                    PhysicsBroadphaseBenchmarkCaptures,
+                    PhysicsBroadphaseBenchmarkStrategies,
+                    PhysicsQueryBenchmarkSampleFrames,
+                    PhysicsQueryBenchmarkTypes,
+                    SummarizePhysicsBaseline,
+                    SummarizePhysicsQueryCaptures,
+                } = baseline;
+                const queryMethods = {
+                    raycast: "Raycast",
+                    overlap: "Overlap",
+                    shapeCast: "ShapeCast",
+                };
+
+                function RoundMilliseconds(value) {
+                    return Number(value.toFixed(3));
+                }
+
+                function SummarizeSamples(samples) {
+                    const sorted = [...samples].sort((left, right) => left - right);
+                    const percentile = (value) =>
+                        sorted[Math.max(0, Math.ceil(sorted.length * value) - 1)] ?? 0;
+                    return {
+                        p50: RoundMilliseconds(percentile(0.5)),
+                        p95: RoundMilliseconds(percentile(0.95)),
+                        max: RoundMilliseconds(sorted.at(-1) ?? 0),
+                    };
+                }
+
+                function NormalizeHit(hit, entityManager) {
+                    const normalizeNumber = (value) =>
+                        Number(value.toFixed(6));
+                    return [
+                        entityManager.GetEntityName(hit.entityId),
+                        hit.colliderIndex,
+                        normalizeNumber(hit.distance),
+                        hit.point.map(normalizeNumber),
+                        hit.normal.map(normalizeNumber),
+                        hit.isTrigger,
+                    ];
+                }
+
+                function CreateResultSignature(queryType, result, entityManager) {
+                    if (queryType === "overlap") {
+                        return JSON.stringify(
+                            result
+                                .map((hit) => NormalizeHit(hit, entityManager))
+                                .sort((left, right) =>
+                                    JSON.stringify(left).localeCompare(
+                                        JSON.stringify(right),
+                                    ),
+                                ),
+                        );
+                    }
+                    return result === null
+                        ? "null"
+                        : JSON.stringify(NormalizeHit(result, entityManager));
+                }
+
+                async function YieldToBrowser() {
+                    await new Promise((resolve) => requestAnimationFrame(resolve));
+                }
+
+                async function RunQueryCapture(bodyCount, layout, queryStrategy) {
+                    const { scene, physicsAPI } =
+                        CreateNeutrophilPhysicsQueryBenchmarkHarness(
+                            bodyCount,
+                            { layout, queryStrategy },
+                        );
+                    const frameCount =
+                        PhysicsBaselineWarmupFrames +
+                        PhysicsQueryBenchmarkSampleFrames;
+                    const profiler = new Profiler({ maxFrames: frameCount });
+
+                    try {
+                        for (let frameIndex = 0; frameIndex < frameCount; frameIndex += 1) {
+                            profiler.BeginFrame(frameIndex);
+                            scene.FixedUpdate(
+                                1 / 60,
+                                (frameIndex + 1) / 60,
+                                { profiler },
+                            );
+                            profiler.EndFrame();
+                            if (frameIndex % 8 === 7) {
+                                await YieldToBrowser();
+                            }
+                        }
+
+                        const physicsSummary = SummarizePhysicsBaseline(
+                            profiler.GetFrames(),
+                        );
+                        const workload = CreatePhysicsQueryBenchmarkWorkload(
+                            layout,
+                            bodyCount,
+                        );
+                        const queryTimingsMs = {};
+                        const queryHitCounts = {};
+                        const resultSignatures = {};
+
+                        for (const queryType of PhysicsQueryBenchmarkTypes) {
+                            const method = physicsAPI[queryMethods[queryType]];
+                            for (let index = 0; index < 16; index += 1) {
+                                method(workload[index][queryType]);
+                            }
+
+                            const samples = [];
+                            const signatures = [];
+                            let hitCount = 0;
+                            for (let index = 0; index < workload.length; index += 1) {
+                                const startTime = performance.now();
+                                const result = method(workload[index][queryType]);
+                                samples.push(performance.now() - startTime);
+                                signatures.push(
+                                    CreateResultSignature(
+                                        queryType,
+                                        result,
+                                        scene.EntityManager,
+                                    ),
+                                );
+                                hitCount +=
+                                    queryType === "overlap"
+                                        ? result.length
+                                        : result === null
+                                          ? 0
+                                          : 1;
+                                if (index % 32 === 31) {
+                                    await YieldToBrowser();
+                                }
+                            }
+                            queryTimingsMs[queryType] = SummarizeSamples(samples);
+                            queryHitCounts[queryType] = hitCount;
+                            resultSignatures[queryType] = signatures;
+                        }
+
+                        return {
+                            queryTimingsMs,
+                            queryHitCounts,
+                            queryIndexSyncP95Ms:
+                                physicsSummary.physicsStageMs[
+                                    "physics.query-index-sync"
+                                ].p95,
+                            resultSignatures,
+                        };
+                    } finally {
+                        scene.Dispose();
+                    }
+                }
+
+                const report = {
+                    browser: navigator.userAgent,
+                    logicalProcessors: navigator.hardwareConcurrency ?? null,
+                    fixedStepSeconds: 1 / 60,
+                    collisionStrategy: "sweep-and-prune",
+                    fixedStepsPerCapture:
+                        PhysicsBaselineWarmupFrames +
+                        PhysicsQueryBenchmarkSampleFrames,
+                    queryCountPerType: 256,
+                    queryTypes: PhysicsQueryBenchmarkTypes,
+                    queryScenarios: [],
+                    queryResultParity: [],
+                };
+                resultsElement.textContent = JSON.stringify(report, null, 2);
+
+                const capturesByScenario = new Map();
+                const totalCaptures =
+                    PhysicsBaselineLayouts.length *
+                    PhysicsBaselineBodyCounts.length *
+                    PhysicsBroadphaseBenchmarkStrategies.length *
+                    PhysicsBroadphaseBenchmarkCaptures;
+                let completedCaptures = 0;
+
+                for (const layout of PhysicsBaselineLayouts) {
+                    for (const bodyCount of PhysicsBaselineBodyCounts) {
+                        const capturesByStrategy = new Map(
+                            PhysicsBroadphaseBenchmarkStrategies.map(
+                                (strategy) => [strategy, []],
+                            ),
+                        );
+                        for (
+                            let captureIndex = 0;
+                            captureIndex < PhysicsBroadphaseBenchmarkCaptures;
+                            captureIndex += 1
+                        ) {
+                            const strategies =
+                                captureIndex % 2 === 0
+                                    ? PhysicsBroadphaseBenchmarkStrategies
+                                    : [...PhysicsBroadphaseBenchmarkStrategies].reverse();
+                            const runByStrategy = new Map();
+
+                            for (const queryStrategy of strategies) {
+                                resultsElement.textContent =
+                                    `Query capture ${completedCaptures + 1}/${totalCaptures}: ` +
+                                    `${layout}, ${bodyCount} dynamic bodies, ` +
+                                    `${queryStrategy}, run ${captureIndex + 1}/` +
+                                    `${PhysicsBroadphaseBenchmarkCaptures}\n\n` +
+                                    JSON.stringify(report, null, 2);
+                                await YieldToBrowser();
+                                const capture = await RunQueryCapture(
+                                    bodyCount,
+                                    layout,
+                                    queryStrategy,
+                                );
+                                runByStrategy.set(queryStrategy, capture);
+                                const { resultSignatures, ...summary } = capture;
+                                capturesByStrategy.get(queryStrategy).push(summary);
+                                completedCaptures += 1;
+                            }
+
+                            const [firstStrategy, secondStrategy] =
+                                PhysicsBroadphaseBenchmarkStrategies;
+                            const first = runByStrategy.get(firstStrategy);
+                            const second = runByStrategy.get(secondStrategy);
+                            const matchingQueryTypes =
+                                PhysicsQueryBenchmarkTypes.filter(
+                                    (queryType) =>
+                                        JSON.stringify(
+                                            first.resultSignatures[queryType],
+                                        ) ===
+                                        JSON.stringify(
+                                            second.resultSignatures[queryType],
+                                        ),
+                                );
+                            report.queryResultParity.push({
+                                layout,
+                                bodyCount,
+                                capture: captureIndex + 1,
+                                matchingQueryTypes,
+                                allMatch:
+                                    matchingQueryTypes.length ===
+                                    PhysicsQueryBenchmarkTypes.length,
+                            });
+                        }
+
+                        for (const queryStrategy of PhysicsBroadphaseBenchmarkStrategies) {
+                            capturesByScenario.set(
+                                `${layout}/${bodyCount}/${queryStrategy}`,
+                                {
+                                    layout,
+                                    bodyCount,
+                                    queryStrategy,
+                                    captures: capturesByStrategy.get(queryStrategy),
+                                },
+                            );
+                        }
+                    }
+                }
+
+                report.queryScenarios = [...capturesByScenario.values()].map(
+                    SummarizePhysicsQueryCaptures,
+                );
+                report.queryResultsMatch = report.queryResultParity.every(
+                    (comparison) => comparison.allMatch,
+                );
+                resultsElement.textContent = JSON.stringify(report, null, 2);
+            } catch (error) {
+                resultsElement.textContent = error.stack ?? error.message;
+            }
+        </script>
+    </body>
+</html>

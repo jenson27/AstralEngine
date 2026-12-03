@@ -6,6 +6,7 @@ import { ImageTextureLoader } from "../graphics/assets/image-texture-loader.js";
 import { MaterialLoader } from "../graphics/assets/material-loader.js";
 import { GlbModelLoader } from "../graphics/assets/glb-model-loader.js";
 import { SpriteAnimationLoader } from "../graphics/assets/sprite-animation-loader.js";
+import { PhysicsColliderLoader } from "../graphics/assets/physics-collider-loader.js";
 
 async function FetchRequiredResponse(url, resourceName, signal) {
     const response = await fetch(url, { signal });
@@ -55,6 +56,10 @@ export async function CreateBrowserAssetRuntime({
     assetLoaderRegistry.Register(
         "sprite:animation",
         new SpriteAnimationLoader(fetcher),
+    );
+    assetLoaderRegistry.Register(
+        "physics:collider",
+        new PhysicsColliderLoader(fetcher),
     );
 
     return {

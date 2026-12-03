@@ -1,3 +1,5 @@
+import { GetPhysicsColliderGeometry3D } from "./physics-collider-asset-3d.js";
+
 function ReadVertices(vertices, name, minimumCount) {
     if (!Array.isArray(vertices) || vertices.length < minimumCount) {
         throw new TypeError(
@@ -408,6 +410,16 @@ const cookedGeometryByCollider = new WeakMap();
 export function GetCookedColliderGeometry(collider) {
     if (!collider || typeof collider !== "object") {
         throw new TypeError("Collider geometry source must be an object.");
+    }
+    if (collider.physicsAssetHandle) {
+        return GetPhysicsColliderGeometry3D(
+            collider.physicsAssetHandle.Current,
+            collider.shape,
+            collider.geometryIndex,
+        );
+    }
+    if (collider.cookedGeometry) {
+        return collider.cookedGeometry;
     }
     const cachedGeometry = cookedGeometryByCollider.get(collider);
     if (cachedGeometry) {

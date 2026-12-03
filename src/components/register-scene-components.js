@@ -11,10 +11,12 @@ import { ModelRenderer } from "./graphics/model-renderer.js";
 import { DirectionalLight } from "./graphics/directional-light.js";
 import { AngularVelocity } from "./angular-velocity.js";
 import { ColliderSet3D } from "./collider-set-3d.js";
+import { CharacterController3D } from "./character-controller-3d.js";
 import { PhysicsBody3D } from "./physics-body-3d.js";
 import { SpriteRenderer } from "./graphics/sprite-renderer.js";
 import { SpriteAnimator } from "./graphics/sprite-animator.js";
 import { SceneComponentMetadata } from "./scene-component-metadata.js";
+import { GetPhysicsColliderGeometry3D } from "../physics/physics-collider-asset-3d.js";
 
 function ReadVector3(value, name) {
     if (
@@ -36,6 +38,8 @@ function SerializeColliderShape(shape) {
         friction: shape.friction,
         restitution: shape.restitution,
         isTrigger: shape.isTrigger,
+        layer: shape.layer,
+        collisionMask: shape.collisionMask,
     };
     if (shape.shape === "sphere") {
         serialized.radius = shape.radius;
@@ -44,6 +48,9 @@ function SerializeColliderShape(shape) {
             shape.halfExtents,
             "Collider half extents",
         );
+    } else if (shape.physicsAssetId) {
+        serialized.physicsAssetId = shape.physicsAssetId;
+        serialized.geometryIndex = shape.geometryIndex;
     } else {
         serialized.vertices = shape.vertices.map((vertex) =>
             ReadVector3(vertex, "Collider vertex"),
@@ -152,12 +159,37 @@ export function CreateSceneComponentRegistry() {
 
     registry.Register(
         SceneComponentMetadata.ColliderSet3D,
-        (data) => new ColliderSet3D(data.shapes),
+        (data, context) => {
+            const shapes = data.shapes.map((shape) => {
+                if (shape.physicsAssetId === undefined) {
+                    return shape;
+                }
+                const assetHandle = context.RequireService(
+                    "ResolveAssetHandle",
+                )(shape.physicsAssetId, "physics-collider");
+                GetPhysicsColliderGeometry3D(
+                    assetHandle.Current,
+                    shape.shape,
+                    shape.geometryIndex,
+                );
+                return { ...shape, physicsAssetHandle: assetHandle };
+            });
+            return new ColliderSet3D(shapes);
+        },
         {
             Version: 1,
             Serialize: (colliderSet) => ({
                 shapes: colliderSet.shapes.map(SerializeColliderShape),
             }),
+        },
+    );
+
+    registry.Register(
+        SceneComponentMetadata.CharacterController3D,
+        (data) => new CharacterController3D(data),
+        {
+            Version: 1,
+            Serialize: (controller) => controller.Settings,
         },
     );
 

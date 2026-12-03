@@ -57,6 +57,19 @@ export function CreateSelect(container, labelText, fieldId, value, options) {
     return CreateLabeledControl(container, labelText, fieldId, select);
 }
 
+export function CreateCheckbox(container, labelText, fieldId, checked) {
+    const label = CreateElement("label", "inspector-checkbox");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = checked;
+    input.dataset.inspectorField = fieldId;
+    const caption = document.createElement("span");
+    caption.textContent = labelText;
+    label.append(input, caption, CreateFieldError(fieldId));
+    container.append(label);
+    return input;
+}
+
 export function CreateVectorFields(
     container,
     title,

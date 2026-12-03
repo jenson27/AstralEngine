@@ -3,6 +3,8 @@ import { ConsolePanel } from "./diagnostics/console-panel.js";
 import { MemoryTrackerPanel } from "./diagnostics/memory-tracker/panel.js";
 import { ProfilerPanel } from "./diagnostics/profiler/panel.js";
 import { InspectorPanel } from "./inspector/panel.js";
+import { PhysicsLayerSettingsPanel } from "./physics-layer-settings-panel.js";
+import { PhysicsColliderCookerPanel } from "./physics-collider-cooker-panel.js";
 import { SceneHierarchyPanel } from "./scene-hierarchy-panel.js";
 
 export function RegisterEditorPanels(editorShell) {
@@ -45,6 +47,26 @@ export function RegisterEditorPanels(editorShell) {
         create: (contentElement, context) =>
             new MemoryTrackerPanel(context.memoryTracker, contentElement),
     });
+    editorShell.RegisterPanel("physics-layers", {
+        title: "Physics Layers",
+        dock: "bottom",
+        create: (contentElement, context) =>
+            new PhysicsLayerSettingsPanel(
+                contentElement,
+                context.physicsLayerSettings,
+            ),
+    });
+    editorShell.RegisterPanel("physics-collider-cooker", {
+        title: "Physics Colliders",
+        dock: "bottom",
+        create: (contentElement, context) =>
+            new PhysicsColliderCookerPanel(contentElement, {
+                getAssetMetadata: context.getAssetMetadata,
+                fileStore: context.projectFileStore,
+                onSaved: context.onPhysicsColliderSaved,
+                logger: context.logger,
+            }),
+    });
     editorShell.RegisterPanel("hierarchy", {
         title: "Hierarchy",
         dock: "left",
@@ -69,6 +91,7 @@ export function RegisterEditorPanels(editorShell) {
                 context.componentCatalog,
                 context.sceneAuthoringController,
                 context.assetTracker,
+                context.physicsLayerSettings,
             ),
     });
 }

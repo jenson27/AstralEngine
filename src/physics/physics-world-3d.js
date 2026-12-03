@@ -19,11 +19,21 @@ import {
     IntegrateQuaternion,
 } from "./physics-math-3d.js";
 import {
+    CreatePhysicsShapeProxy,
     FindContacts,
     FindEarliestStaticSphereImpact,
 } from "./physics-collision-3d.js";
 import { GetCookedColliderGeometry } from "./physics-shape-cooker-3d.js";
 import { ProfileScope } from "../diagnostics/profiling/profiler.js";
+import {
+    CreatePhysicsBroadphase,
+    PhysicsBroadphaseStrategy,
+} from "./physics-broadphase-3d.js";
+import {
+    OverlapPhysicsWorld,
+    RaycastPhysicsWorld,
+    ShapeCastPhysicsWorld,
+} from "./physics-query-3d.js";
 
 const SOLVER_ITERATIONS = 8;
 const POSITION_SLOP = 0.0001;
@@ -34,9 +44,11 @@ const WARM_START_DISTANCE = 0.02;
 const SLEEP_LINEAR_SPEED = 0.05;
 const SLEEP_ANGULAR_SPEED = 0.05;
 const SLEEP_DELAY = 0.5;
+const BENCHMARK_WORLD_TOKEN = Symbol("PhysicsWorld3D benchmark factory");
 const PHYSICS_FRAME_COUNTERS = [
     "physics.bodies",
     "physics.colliders",
+    "physics.broadphase.nodes-visited",
     "physics.broadphase.x-tests",
     "physics.broadphase.aabb-tests",
     "physics.broadphase.pairs",
@@ -95,6 +107,8 @@ function NormalizeCollider(collider, index) {
         friction: collider.friction ?? 0.5,
         restitution: collider.restitution ?? 0,
         isTrigger: collider.isTrigger ?? false,
+        layer: collider.layer ?? 0,
+        collisionMask: collider.collisionMask ?? 0xffffffff,
     };
     if (collider.shape === "sphere") {
         normalized.radius = collider.radius;
@@ -102,9 +116,9 @@ function NormalizeCollider(collider, index) {
         normalized.halfExtents = [...collider.halfExtents];
     } else {
         normalized.cookedGeometry = GetCookedColliderGeometry(collider);
-        normalized.vertices = collider.vertices;
+        normalized.vertices = normalized.cookedGeometry.vertices;
         if (collider.shape === "staticMesh") {
-            normalized.indices = collider.indices;
+            normalized.indices = normalized.cookedGeometry.indices;
         }
     }
     return normalized;
@@ -787,9 +801,9 @@ function UpdateSleepingBodies(bodies, deltaTime) {
     }
 }
 
-function CreateContactCache(contacts) {
+function CreateContactCache(solvedContacts, skippedContacts, previousCache) {
     const cache = new Map();
-    for (const contact of contacts) {
+    for (const contact of solvedContacts) {
         let points = cache.get(contact.key);
         if (!points) {
             points = [];
@@ -802,6 +816,15 @@ function CreateContactCache(contacts) {
             normalImpulse: contact.normalImpulse,
             tangentImpulse: contact.tangentImpulse,
         });
+    }
+    for (const contact of skippedContacts) {
+        if (cache.has(contact.key)) {
+            continue;
+        }
+        const previousContacts = previousCache.get(contact.key);
+        if (previousContacts) {
+            cache.set(contact.key, previousContacts);
+        }
     }
     return cache;
 }
@@ -870,9 +893,24 @@ function CreateStepResults(bodies) {
 }
 
 export class PhysicsWorld3D {
-    constructor({ gravity = [0, -9.81, 0] } = {}) {
+    constructor(
+        { gravity = [0, -9.81, 0] } = {},
+        internalOptions = null,
+    ) {
         this._gravity = ReadVector3(gravity, "Physics world gravity");
+        this._broadphase =
+            internalOptions?.token === BENCHMARK_WORLD_TOKEN
+                ? internalOptions.broadphase
+                : CreatePhysicsBroadphase(
+                      PhysicsBroadphaseStrategy.SweepAndPrune,
+                  );
+        this._queryBroadphase =
+            internalOptions?.token === BENCHMARK_WORLD_TOKEN
+                ? (internalOptions.queryBroadphase ?? this._broadphase)
+                : this._broadphase;
+        this._queryAabb = (bounds) => this._queryBroadphase.QueryAabb(bounds);
         this._bodies = new Map();
+        this._completedQueryProxies = [];
         this._contactCache = new Map();
         this._overlapState = new Map();
         this._events = [];
@@ -917,6 +955,10 @@ export class PhysicsWorld3D {
 
     SetGravity(gravity) {
         this._gravity = ReadVector3(gravity, "Physics world gravity");
+    }
+
+    GetGravity() {
+        return [...this._gravity];
     }
 
     ApplyForce(entityId, force) {
@@ -972,6 +1014,30 @@ export class PhysicsWorld3D {
         return events;
     }
 
+    Raycast(options) {
+        return RaycastPhysicsWorld(
+            this._completedQueryProxies,
+            options,
+            this._queryAabb,
+        );
+    }
+
+    Overlap(options) {
+        return OverlapPhysicsWorld(
+            this._completedQueryProxies,
+            options,
+            this._queryAabb,
+        );
+    }
+
+    ShapeCast(options) {
+        return ShapeCastPhysicsWorld(
+            this._completedQueryProxies,
+            options,
+            this._queryAabb,
+        );
+    }
+
     Step(deltaTime, options = {}) {
         let profiler = options?.profiler ?? null;
         if (Array.isArray(deltaTime)) {
@@ -1003,24 +1069,40 @@ export class PhysicsWorld3D {
             ),
             "physics",
         );
-        const contacts = FindContacts(bodies, { profiler, metrics });
+        const contacts = FindContacts(bodies, {
+            profiler,
+            metrics,
+            broadphase: this._broadphase,
+        });
         WakeBodiesInActiveContacts(contacts);
         const solidContacts = contacts.filter((contact) => !contact.isTrigger);
+        const solverContacts = [];
+        const skippedContacts = [];
+        for (const contact of solidContacts) {
+            if (
+                contact.left.inverseMass === 0 &&
+                contact.right.inverseMass === 0
+            ) {
+                skippedContacts.push(contact);
+            } else {
+                solverContacts.push(contact);
+            }
+        }
         ProfileScope(
             profiler,
             "physics.solver",
             () => {
-                PrepareContacts(solidContacts, this._contactCache, deltaTime);
+                PrepareContacts(solverContacts, this._contactCache, deltaTime);
                 for (
                     let iteration = 0;
                     iteration < SOLVER_ITERATIONS;
                     iteration += 1
                 ) {
-                    for (const contact of solidContacts) {
+                    for (const contact of solverContacts) {
                         SolveContact(contact);
                     }
                 }
-                CorrectPenetrations(solidContacts);
+                CorrectPenetrations(solverContacts);
             },
             "physics",
         );
@@ -1039,7 +1121,11 @@ export class PhysicsWorld3D {
             profiler,
             "physics.events",
             () => {
-                this._contactCache = CreateContactCache(solidContacts);
+                this._contactCache = CreateContactCache(
+                    solverContacts,
+                    skippedContacts,
+                    this._contactCache,
+                );
                 const currentOverlaps = CreateOverlapSnapshot(contacts);
                 this._events = CreateCollisionEvents(
                     this._overlapState,
@@ -1049,7 +1135,51 @@ export class PhysicsWorld3D {
             },
             "physics",
         );
+        ProfileScope(
+            profiler,
+            "physics.query-snapshot",
+            () => {
+                this._completedQueryProxies = bodies.flatMap((body) =>
+                    body.colliders.map((collider, colliderIndex) =>
+                        CreatePhysicsShapeProxy(
+                            body,
+                            collider,
+                            colliderIndex,
+                        ),
+                    ),
+                );
+            },
+            "physics",
+        );
+        ProfileScope(
+            profiler,
+            "physics.query-index-sync",
+            () => this._queryBroadphase.SynchronizeProxies(
+                this._completedQueryProxies,
+            ),
+            "physics",
+        );
         AccumulatePhysicsMetrics(profiler, metrics);
         return CreateStepResults(bodies);
     }
+}
+
+export function CreatePhysicsWorldForBenchmark({
+    strategy,
+    queryStrategy = PhysicsBroadphaseStrategy.SweepAndPrune,
+    gravity = [0, -9.81, 0],
+} = {}) {
+    const broadphase = CreatePhysicsBroadphase(strategy);
+    const queryBroadphase =
+        strategy === queryStrategy
+            ? broadphase
+            : CreatePhysicsBroadphase(queryStrategy);
+    return new PhysicsWorld3D(
+        { gravity },
+        {
+            token: BENCHMARK_WORLD_TOKEN,
+            broadphase,
+            queryBroadphase,
+        },
+    );
 }

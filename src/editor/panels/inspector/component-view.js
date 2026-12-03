@@ -14,6 +14,7 @@ export class InspectorComponentView {
         assetAccess,
         componentTypesByKey,
         isBusy,
+        getPhysicsLayers,
     }) {
         this._root = root;
         this._componentCatalog = componentCatalog;
@@ -21,6 +22,7 @@ export class InspectorComponentView {
         this._assetAccess = assetAccess;
         this._componentTypesByKey = componentTypesByKey;
         this._isBusy = isBusy;
+        this._getPhysicsLayers = getPhysicsLayers;
         this._reportedInspectorErrors = new Set();
     }
 
@@ -133,6 +135,7 @@ export class InspectorComponentView {
         try {
             definition?.renderAddFields?.(container, {
                 getAssetMetadata: this._getAssetMetadata,
+                getPhysicsLayers: this._getPhysicsLayers,
             });
         } catch (error) {
             const status = this._root.querySelector(
@@ -302,6 +305,7 @@ export class InspectorComponentView {
             componentType,
             component,
             assetAccess: this._assetAccess,
+            getPhysicsLayers: this._getPhysicsLayers,
         };
     }
 

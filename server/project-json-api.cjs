@@ -25,13 +25,25 @@ function NormalizeProjectJsonPath(relativePath) {
     }
 
     const segments = relativePath.split("/");
+    const isPhysicsLayerSettings =
+        relativePath === "settings/physics-layers.json";
+    const isPhysicsColliderAsset =
+        segments.length === 3 &&
+        segments[0] === "physics" &&
+        segments[1] === "colliders" &&
+        segments[2].endsWith(".physics-collider.json");
     if (
         segments.length < 2 ||
         segments.some((segment) => segment === "" || segment === "." || segment === "..") ||
-        !["animations", "scenes"].includes(segments[0]) ||
+        (!isPhysicsLayerSettings &&
+            !isPhysicsColliderAsset &&
+            !["animations", "scenes"].includes(segments[0])) ||
         path.extname(relativePath).toLowerCase() !== ".json"
     ) {
-        throw CreateApiError(403, "Only JSON files under assets/animations or assets/scenes can be saved.");
+        throw CreateApiError(
+            403,
+            "Only scene, animation, physics collider, and physics layer settings JSON can be saved.",
+        );
     }
 
     return segments.join("/");
@@ -327,8 +339,8 @@ function ValidateManifestUpsert(upsert) {
     }
     const descriptor = upsert.descriptor;
     if (
-        !["texture", "sprite-animation"].includes(descriptor.typeId) ||
-        !["image:texture", "sprite:animation"].includes(descriptor.loaderId) ||
+        !["texture", "sprite-animation", "physics-collider"].includes(descriptor.typeId) ||
+        !["image:texture", "sprite:animation", "physics:collider"].includes(descriptor.loaderId) ||
         descriptor.version !== 1 ||
         !Array.isArray(descriptor.dependencies) ||
         !descriptor.source ||
@@ -352,6 +364,16 @@ function ValidateManifestUpsert(upsert) {
             typeof descriptor.source.textureAssetId !== "string")
     ) {
         throw CreateApiError(400, "Sprite animation manifest descriptor is invalid.");
+    }
+    if (
+        descriptor.typeId === "physics-collider" &&
+        (descriptor.loaderId !== "physics:collider" ||
+            descriptor.source.kind !== "physics-collider" ||
+            typeof descriptor.source.url !== "string" ||
+            !descriptor.source.url.startsWith("/assets/physics/colliders/") ||
+            !descriptor.source.url.endsWith(".physics-collider.json"))
+    ) {
+        throw CreateApiError(400, "Physics collider manifest descriptor is invalid.");
     }
 }
 
@@ -440,14 +462,40 @@ async function SaveProjectAssetTransaction(assetRoot, payload) {
         if (typeof file?.content !== "string") {
             throw CreateApiError(400, "Project asset file content must be text.");
         }
+        let content;
         try {
-            JSON.parse(file.content);
+            content = JSON.parse(file.content);
         } catch {
             throw CreateApiError(400, "Project asset file content is invalid JSON.");
         }
         const destination = await ResolveProjectDestination(assetRoot, file.path);
-        if (!destination.relativePath.startsWith("animations/")) {
-            throw CreateApiError(403, "Project asset transactions can only write animation JSON files.");
+        const isAnimationFile =
+            destination.relativePath.startsWith("animations/") &&
+            destination.relativePath.endsWith(".sprite-animation.json");
+        const isPhysicsColliderFile =
+            destination.relativePath.startsWith("physics/colliders/") &&
+            destination.relativePath.endsWith(".physics-collider.json");
+        if (!isAnimationFile && !isPhysicsColliderFile) {
+            throw CreateApiError(403, "Project asset transactions can only write supported animation or physics collider JSON files.");
+        }
+        if (isPhysicsColliderFile) {
+            const encodedPath = destination.relativePath
+                .split("/")
+                .map((segment) => encodeURIComponent(segment))
+                .join("/");
+            const expectedUrl = `/assets/${encodedPath}`;
+            const matchingUpsert = payload.manifestUpserts.find(
+                (upsert) =>
+                    upsert.descriptor.typeId === "physics-collider" &&
+                    upsert.descriptor.source.url === expectedUrl,
+            );
+            if (
+                content?.type !== "astral-physics-collider" ||
+                content.version !== 1 ||
+                !matchingUpsert
+            ) {
+                throw CreateApiError(400, "Physics collider file and manifest update must identify the same version 1 asset.");
+            }
         }
         if (filePaths.has(destination.relativePath)) {
             throw CreateApiError(400, "Project asset transaction has duplicate file paths.");
@@ -483,7 +531,7 @@ async function SaveProjectAssetTransaction(assetRoot, payload) {
                         throw CreateApiError(409, "A project file already exists at this path.");
                     }
                     if (GetHash(previousContent) !== destination.expectedHash) {
-                        throw CreateApiError(409, "Project animation file changed outside the editor.", {
+                        throw CreateApiError(409, "Project asset file changed outside the editor.", {
                             currentHash: GetHash(previousContent),
                         });
                     }
@@ -492,7 +540,7 @@ async function SaveProjectAssetTransaction(assetRoot, payload) {
                         throw error;
                     }
                     if (destination.expectedHash !== null) {
-                        throw CreateApiError(404, "Project animation file was not found.");
+                        throw CreateApiError(404, "Project asset file was not found.");
                     }
                 }
                 previousValues.push(previousContent);
@@ -522,7 +570,7 @@ async function SaveProjectAssetTransaction(assetRoot, payload) {
                         "utf8",
                     );
                     if (GetHash(latestContent) !== destination.expectedHash) {
-                        throw CreateApiError(409, "Project animation file changed while saving.", {
+                        throw CreateApiError(409, "Project asset file changed while saving.", {
                             currentHash: GetHash(latestContent),
                         });
                     }

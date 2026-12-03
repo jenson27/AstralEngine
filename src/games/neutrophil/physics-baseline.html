@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Neutrophil Physics Baseline</title>
+        <title>Physics Broadphase Benchmark</title>
         <style>
             body {
                 background: #15191f;
@@ -20,85 +20,163 @@
         </style>
     </head>
     <body>
-        <h1>Neutrophil Physics Baseline</h1>
-        <p>CPU physics timing in the fixed-step engine. No renderer is used.</p>
+        <h1>Physics Broadphase Benchmark</h1>
+        <p>
+            CPU physics timing in the fixed-step engine. The runner compares
+            sweep-and-prune with a dynamic AABB tree. No renderer is used.
+        </p>
+        <p>
+            <a href="./physics-query-baseline.html">Open the query benchmark</a>
+        </p>
         <pre id="results">Preparing benchmark…</pre>
         <script type="module">
-            import { Engine } from "../../core/engine.js";
-            import { Profiler } from "../../diagnostics/profiling/profiler.js";
-            import {
-                CreateNeutrophilPhysicsBenchmarkScene,
-                PhysicsBaselineBodyCounts,
-                PhysicsBaselineSampleFrames,
-                PhysicsBaselineWarmupFrames,
-                SummarizePhysicsBaseline,
-            } from "./physics-baseline.js";
-
             const resultsElement = document.querySelector("#results");
-            const frameCount =
-                PhysicsBaselineWarmupFrames + PhysicsBaselineSampleFrames;
-
-            async function RunScenario(bodyCount) {
-                const scene = CreateNeutrophilPhysicsBenchmarkScene(bodyCount);
-                const profiler = new Profiler({ maxFrames: frameCount });
-                const engine = new Engine(
-                    { Render() {} },
-                    (deltaTime, elapsedTime, diagnostics) =>
-                        scene.FixedUpdate(deltaTime, elapsedTime, diagnostics),
-                    () => {},
-                    { profiler },
-                );
-
-                engine.Start();
-                try {
-                    const frames = await new Promise((resolve, reject) => {
-                        const poll = () => {
-                            const capturedFrames = profiler.GetFrames();
-                            if (capturedFrames.length >= frameCount) {
-                                engine.Stop();
-                                resolve(capturedFrames);
-                                return;
-                            }
-                            if (!engine.IsRunning) {
-                                reject(
-                                    new Error(
-                                        "Engine stopped before capture completed.",
-                                    ),
-                                );
-                                return;
-                            }
-                            requestAnimationFrame(poll);
-                        };
-                        requestAnimationFrame(poll);
-                    });
-
-                    return {
-                        bodyCount,
-                        ...SummarizePhysicsBaseline(frames),
-                    };
-                } finally {
-                    engine.Stop();
-                    scene.Dispose();
-                }
-            }
+            resultsElement.textContent = "Loading benchmark modules…";
 
             try {
+                const [
+                    { Engine },
+                    { Profiler },
+                    baseline,
+                ] = await Promise.all([
+                    import("../../core/engine.js"),
+                    import("../../diagnostics/profiling/profiler.js"),
+                    import("./physics-baseline.js"),
+                ]);
+                const {
+                    CreateNeutrophilPhysicsBenchmarkScene,
+                    PhysicsBaselineLayouts,
+                    PhysicsBaselineBodyCounts,
+                    PhysicsBaselineSampleFrames,
+                    PhysicsBaselineWarmupFrames,
+                    PhysicsBroadphaseBenchmarkCaptures,
+                    PhysicsBroadphaseBenchmarkStrategies,
+                    AssessPhysicsBroadphaseBenchmark,
+                    SummarizePhysicsBroadphaseCaptures,
+                    SummarizePhysicsBaseline,
+                } = baseline;
+                const frameCount =
+                    PhysicsBaselineWarmupFrames + PhysicsBaselineSampleFrames;
+
+                async function RunScenario(bodyCount, layout, strategy) {
+                    const scene = CreateNeutrophilPhysicsBenchmarkScene(
+                        bodyCount,
+                        { layout, strategy },
+                    );
+                    const profiler = new Profiler({ maxFrames: frameCount });
+                    const engine = new Engine(
+                        { Render() {} },
+                        (deltaTime, elapsedTime, diagnostics) =>
+                            scene.FixedUpdate(
+                                deltaTime,
+                                elapsedTime,
+                                diagnostics,
+                            ),
+                        () => {},
+                        { profiler },
+                    );
+
+                    engine.Start();
+                    try {
+                        const frames = await new Promise((resolve, reject) => {
+                            const poll = () => {
+                                const capturedFrames = profiler.GetFrames();
+                                if (capturedFrames.length >= frameCount) {
+                                    engine.Stop();
+                                    resolve(capturedFrames);
+                                    return;
+                                }
+                                if (!engine.IsRunning) {
+                                    reject(
+                                        new Error(
+                                            "Engine stopped before capture completed.",
+                                        ),
+                                    );
+                                    return;
+                                }
+                                requestAnimationFrame(poll);
+                            }
+                            requestAnimationFrame(poll);
+                        });
+
+                        return SummarizePhysicsBaseline(frames);
+                    } finally {
+                        engine.Stop();
+                        scene.Dispose();
+                    }
+                }
+
                 const report = {
                     browser: navigator.userAgent,
                     logicalProcessors: navigator.hardwareConcurrency ?? null,
                     fixedStepSeconds: 1 / 60,
                     maximumStepsPerFrame: 5,
                     scenarios: [],
+                    comparison: null,
                 };
                 resultsElement.textContent = JSON.stringify(report, null, 2);
 
-                for (const bodyCount of PhysicsBaselineBodyCounts) {
-                    resultsElement.textContent =
-                        `Running ${bodyCount} bodies…\n\n` +
-                        JSON.stringify(report, null, 2);
-                    report.scenarios.push(await RunScenario(bodyCount));
-                    resultsElement.textContent = JSON.stringify(report, null, 2);
+                const capturesByScenario = new Map();
+                const totalCaptures =
+                    PhysicsBaselineLayouts.length *
+                    PhysicsBaselineBodyCounts.length *
+                    PhysicsBroadphaseBenchmarkStrategies.length *
+                    PhysicsBroadphaseBenchmarkCaptures;
+                let completedCaptures = 0;
+
+                for (const layout of PhysicsBaselineLayouts) {
+                    for (const bodyCount of PhysicsBaselineBodyCounts) {
+                        const workloadStrategies =
+                            PhysicsBroadphaseBenchmarkStrategies;
+                        for (
+                            let captureIndex = 0;
+                            captureIndex < PhysicsBroadphaseBenchmarkCaptures;
+                            captureIndex += 1
+                        ) {
+                            const strategyOrder =
+                                captureIndex % 2 === 0
+                                    ? workloadStrategies
+                                    : [...workloadStrategies].reverse();
+                            for (const strategy of strategyOrder) {
+                                const scenarioKey =
+                                    `${layout}/${bodyCount}/${strategy}`;
+                                if (!capturesByScenario.has(scenarioKey)) {
+                                    capturesByScenario.set(scenarioKey, {
+                                        layout,
+                                        bodyCount,
+                                        strategy,
+                                        captures: [],
+                                    });
+                                }
+                                resultsElement.textContent =
+                                    `Capture ${completedCaptures + 1}/${totalCaptures}: ` +
+                                    `${layout}, ${bodyCount} dynamic bodies, ` +
+                                    `${strategy}, run ${captureIndex + 1}/` +
+                                    `${PhysicsBroadphaseBenchmarkCaptures}\n\n` +
+                                    JSON.stringify(report, null, 2);
+                                const capture = await RunScenario(
+                                    bodyCount,
+                                    layout,
+                                    strategy,
+                                );
+                                capturesByScenario
+                                    .get(scenarioKey)
+                                    .captures.push(capture);
+                                completedCaptures += 1;
+                            }
+                        }
+                    }
                 }
+
+                report.scenarios = [...capturesByScenario.values()].map(
+                    SummarizePhysicsBroadphaseCaptures,
+                );
+                report.comparison = AssessPhysicsBroadphaseBenchmark(
+                    report.scenarios,
+                );
+                report.note =
+                    "Recommendation only. The default broadphase is unchanged.";
+                resultsElement.textContent = JSON.stringify(report, null, 2);
             } catch (error) {
                 resultsElement.textContent = error.stack ?? error.message;
             }

@@ -211,7 +211,7 @@ export class AssetBrowserPanel {
         return assetIds
             .map((assetId) => catalog.GetRequired(assetId))
             .find((descriptor) =>
-                ["scene", "sprite-animation"].includes(descriptor.typeId),
+                ["scene", "sprite-animation", "physics-collider"].includes(descriptor.typeId),
             ) ?? null;
     }
 

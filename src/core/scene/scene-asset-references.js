@@ -101,5 +101,19 @@ export function GetSceneAssetReferences(typeId, source = {}) {
             : [];
     }
 
+    if (typeId === "colliderSet3D") {
+        const shapes = hasRuntimeSource
+            ? (Array.isArray(state) ? state : state?.shapes) ?? component?.shapes
+            : data?.shapes;
+        if (!Array.isArray(shapes)) {
+            return [];
+        }
+        return shapes.flatMap((shape, index) =>
+            typeof shape?.physicsAssetId === "string"
+                ? [[`shapes.${index}.physicsAssetId`, shape.physicsAssetId]]
+                : [],
+        );
+    }
+
     return [];
 }

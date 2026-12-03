@@ -26,12 +26,21 @@ test("registers physics body and collider settings in the editor catalog", async
     assert.equal(colliders.shapes.length, 1);
 });
 
-test("Inspector edits body and multiple collider settings", () => {
+test("Inspector edits body and multiple collider settings", async () => {
     const catalog = CreateEditorComponentAuthoringCatalog();
     const bodyInspector = catalog.GetInspectorByType(PhysicsBody3D);
     const colliderInspector = catalog.GetInspectorByType(ColliderSet3D);
     const body = new PhysicsBody3D();
     const colliders = new ColliderSet3D();
+    const applyColliderEdit = async (input, fieldId) => {
+        const edit = await colliderInspector.prepareApply({
+            component: colliders,
+            input,
+            fieldId,
+            readNumber: (fieldInput) => Number(fieldInput.value),
+        });
+        edit.Commit();
+    };
 
     bodyInspector.apply({
         component: body,
@@ -69,48 +78,34 @@ test("Inspector edits body and multiple collider settings", () => {
     assert.equal(body.ccdEnabled, true);
     assert.equal(body.allowSleep, false);
 
-    colliderInspector.apply({
-        component: colliders,
-        input: { value: "2" },
-        fieldId: "colliderSet3D.count",
-        readNumber: (input) => Number(input.value),
-    });
-    colliderInspector.apply({
-        component: colliders,
-        input: { value: "box" },
-        fieldId: "colliderSet3D.shapes.1.shape",
-        readNumber: (input) => Number(input.value),
-    });
-    colliderInspector.apply({
-        component: colliders,
-        input: { value: "2" },
-        fieldId: "colliderSet3D.shapes.1.halfExtents.1",
-        readNumber: (input) => Number(input.value),
-    });
-    colliderInspector.apply({
-        component: colliders,
-        input: { value: "0.5" },
-        fieldId: "colliderSet3D.shapes.1.rotation.2",
-        readNumber: (input) => Number(input.value),
-    });
-    colliderInspector.apply({
-        component: colliders,
-        input: { value: "0.8" },
-        fieldId: "colliderSet3D.shapes.1.friction",
-        readNumber: (input) => Number(input.value),
-    });
-    colliderInspector.apply({
-        component: colliders,
-        input: { value: "0.25" },
-        fieldId: "colliderSet3D.shapes.1.restitution",
-        readNumber: (input) => Number(input.value),
-    });
-    colliderInspector.apply({
-        component: colliders,
-        input: { value: "trigger" },
-        fieldId: "colliderSet3D.shapes.1.collisionMode",
-        readNumber: (input) => Number(input.value),
-    });
+    await applyColliderEdit(
+        { value: "2" },
+        "colliderSet3D.count",
+    );
+    await applyColliderEdit(
+        { value: "box" },
+        "colliderSet3D.shapes.1.shape",
+    );
+    await applyColliderEdit(
+        { value: "2" },
+        "colliderSet3D.shapes.1.halfExtents.1",
+    );
+    await applyColliderEdit(
+        { value: "0.5" },
+        "colliderSet3D.shapes.1.rotation.2",
+    );
+    await applyColliderEdit(
+        { value: "0.8" },
+        "colliderSet3D.shapes.1.friction",
+    );
+    await applyColliderEdit(
+        { value: "0.25" },
+        "colliderSet3D.shapes.1.restitution",
+    );
+    await applyColliderEdit(
+        { value: "trigger" },
+        "colliderSet3D.shapes.1.collisionMode",
+    );
     assert.equal(colliders.shapes.length, 2);
     assert.equal(colliders.shapes[1].shape, "box");
     assert.equal(colliders.shapes[1].halfExtents[1], 2);
@@ -119,15 +114,12 @@ test("Inspector edits body and multiple collider settings", () => {
     assert.equal(colliders.shapes[1].restitution, 0.25);
     assert.equal(colliders.shapes[1].isTrigger, true);
 
-    colliderInspector.apply({
-        component: colliders,
-        input: { value: "convex" },
-        fieldId: "colliderSet3D.shapes.1.shape",
-        readNumber: (input) => Number(input.value),
-    });
-    colliderInspector.apply({
-        component: colliders,
-        input: {
+    await applyColliderEdit(
+        { value: "convex" },
+        "colliderSet3D.shapes.1.shape",
+    );
+    await applyColliderEdit(
+        {
             value: JSON.stringify([
                 [0, 0, 0],
                 [1, 0, 0],
@@ -135,9 +127,8 @@ test("Inspector edits body and multiple collider settings", () => {
                 [0, 0, 1],
             ]),
         },
-        fieldId: "colliderSet3D.shapes.1.vertices",
-        readNumber: (input) => Number(input.value),
-    });
+        "colliderSet3D.shapes.1.vertices",
+    );
     assert.equal(colliders.shapes[1].shape, "convex");
     assert.equal(colliders.shapes[1].vertices.length, 4);
 });

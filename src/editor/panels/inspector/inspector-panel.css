@@ -264,6 +264,28 @@
     font-size: 0.72rem;
 }
 
+.inspector-layer-mask {
+    min-width: 0;
+    border: 1px solid #303946;
+    border-radius: 0.25rem;
+    padding: 0.4rem;
+}
+
+.inspector-layer-mask summary {
+    color: #aeb9c8;
+    font-size: 0.72rem;
+    cursor: pointer;
+}
+
+.inspector-layer-mask-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem 0.4rem;
+    max-height: 10rem;
+    margin-top: 0.45rem;
+    overflow: auto;
+}
+
 .inspector-readonly-field {
     display: grid;
     gap: 0.15rem;

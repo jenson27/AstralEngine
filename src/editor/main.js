@@ -14,6 +14,7 @@ import { EditorEntityNameResolver } from "./scene/editor-entity-name-resolver.js
 import { EditorSceneDocumentController } from "./scene/editor-scene-document-controller.js";
 import { EditorDocumentWorkspace } from "./documents/editor-document-workspace.js";
 import { ProjectJsonFileStore } from "./documents/project-json-file-store.js";
+import { PhysicsLayerSettingsController } from "./documents/physics-layer-settings-controller.js";
 import { ProjectImagePicker } from "./documents/project-image-picker.js";
 import { SpriteAnimationWorkspace } from "./sprite-animation/sprite-animation-workspace.js";
 import { SpriteAnimationEditorPanel } from "./sprite-animation/sprite-animation-editor-panel.js";
@@ -48,6 +49,7 @@ let spriteAnimationWorkspace = null;
 let spriteAnimationEditorPanel = null;
 let editorDocumentWorkspace = null;
 let projectImagePicker = null;
+let physicsLayerSettingsController = null;
 let isDisposed = false;
 const startupAbortController = new AbortController();
 
@@ -67,6 +69,7 @@ function DisposeEditor() {
     editorDocumentWorkspace = null;
     projectImagePicker?.Dispose();
     projectImagePicker = null;
+    physicsLayerSettingsController = null;
     editorSceneAssetTracker?.Dispose();
     editorSceneAssetTracker = null;
 
@@ -102,6 +105,13 @@ async function MountRunningApplication(runningApplication) {
         assetTracker: editorSceneAssetTracker,
     });
     const fileStore = new ProjectJsonFileStore();
+    physicsLayerSettingsController = new PhysicsLayerSettingsController(
+        fileStore,
+    );
+    await physicsLayerSettingsController.Load();
+    if (isDisposed) {
+        return;
+    }
     projectImagePicker = new ProjectImagePicker();
     editorSceneWorkspace = new EditorSceneWorkspace({
         sceneManager: runningApplication.SceneManager,
@@ -158,6 +168,10 @@ async function MountRunningApplication(runningApplication) {
         commandHistory: editorCommandHistory,
         componentCatalog: editorComponentCatalog,
         assetTracker: editorSceneAssetTracker,
+        physicsLayerSettings: physicsLayerSettingsController,
+        projectFileStore: fileStore,
+        onPhysicsColliderSaved: () =>
+            runningApplication.NotifyManifestReloadMayProceed(),
         sceneAuthoringController: editorSceneAuthoringController,
         logger: AstralLogger,
         sceneManager: runningApplication.SceneManager,

@@ -95,6 +95,8 @@ test("registers physics components for versioned scene save and load", () => {
                     friction: 0.5,
                     restitution: 0,
                     isTrigger: false,
+                    layer: 0,
+                    collisionMask: 0xffffffff,
                 },
                 {
                     shape: "box",
@@ -104,6 +106,8 @@ test("registers physics components for versioned scene save and load", () => {
                     friction: 0.5,
                     restitution: 0,
                     isTrigger: false,
+                    layer: 0,
+                    collisionMask: 0xffffffff,
                 },
                 {
                     shape: "convex",
@@ -112,6 +116,8 @@ test("registers physics components for versioned scene save and load", () => {
                     friction: 0.5,
                     restitution: 0,
                     isTrigger: false,
+                    layer: 0,
+                    collisionMask: 0xffffffff,
                     vertices: [
                         [0, 0, 0],
                         [1, 0, 0],
@@ -126,6 +132,8 @@ test("registers physics components for versioned scene save and load", () => {
                     friction: 0.5,
                     restitution: 0,
                     isTrigger: false,
+                    layer: 0,
+                    collisionMask: 0xffffffff,
                     vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
                     indices: [0, 1, 2],
                 },

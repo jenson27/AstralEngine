@@ -1,0 +1,71 @@
+.physics-layer-settings-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.65rem;
+}
+
+.physics-layer-settings-description {
+    margin: 0;
+    color: #aeb9c8;
+    font-size: 0.78rem;
+}
+
+.physics-layer-settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 0.35rem 0.65rem;
+}
+
+.physics-layer-setting {
+    display: grid;
+    grid-template-columns: 2.2rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.35rem;
+    color: #aeb9c8;
+    font-size: 0.76rem;
+}
+
+.physics-layer-setting input {
+    min-width: 0;
+    border: 1px solid #414956;
+    border-radius: 0.25rem;
+    padding: 0.3rem 0.4rem;
+    background: #10141b;
+    color: #e8eaf0;
+    font: inherit;
+}
+
+.physics-layer-setting input:disabled {
+    color: #aeb9c8;
+    opacity: 0.75;
+}
+
+.physics-layer-settings-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 1.8rem;
+}
+
+.physics-layer-settings-actions button {
+    border: 1px solid #414956;
+    border-radius: 0.25rem;
+    padding: 0.35rem 0.65rem;
+    background: #202631;
+    color: #e8eaf0;
+    font: inherit;
+}
+
+.physics-layer-settings-actions button:disabled {
+    color: #8995a6;
+}
+
+.physics-layer-settings-actions output {
+    color: #aeb9c8;
+    font-size: 0.76rem;
+}
+
+.physics-layer-settings-actions output[data-error="true"] {
+    color: #f08a86;
+}

@@ -1,12 +1,14 @@
 import { ColliderSet3D } from "../../../../components/collider-set-3d.js";
 import {
     CreateConditionalGroup,
+    CreateCheckbox,
     CreateField,
     CreateSelect,
     CreateTextAreaField,
     CreateVectorFields,
 } from "../field-controls.js";
 import { AreDataValuesEqual } from "../component-value-utils.js";
+import { GetPhysicsColliderGeometry3D } from "../../../../physics/physics-collider-asset-3d.js";
 
 const FIELD_PREFIX = "colliderSet3D.";
 const MAX_INSPECTOR_SHAPES = 32;
@@ -20,13 +22,46 @@ function CopyShapes(colliderSet) {
             ? { halfExtents: [...shape.halfExtents] }
             : {}),
         ...(shape.vertices
+            && !shape.physicsAssetId
             ? { vertices: shape.vertices.map((vertex) => [...vertex]) }
             : {}),
-        ...(shape.indices ? { indices: [...shape.indices] } : {}),
+        ...(shape.indices && !shape.physicsAssetId
+            ? { indices: [...shape.indices] }
+            : {}),
     }));
 }
 
-function Render(container, { component }) {
+function RenderGeometryFields(container, shape, shapePrefix, shapeType, assetAccess) {
+    const geometryPrefix = `${shapePrefix}${shapeType}.`;
+    const assetField = `${geometryPrefix}physicsAssetId`;
+    const assetOptions = assetAccess.GetOptions("physics-collider");
+    if (
+        shape.physicsAssetId &&
+        !assetOptions.some(([assetId]) => assetId === shape.physicsAssetId)
+    ) {
+        assetOptions.push([shape.physicsAssetId, `${shape.physicsAssetId} (missing)`]);
+    }
+    CreateSelect(
+        container,
+        "Geometry source",
+        assetField,
+        shape.physicsAssetId ?? "",
+        [["", "Inline geometry"], ...assetOptions],
+    );
+    const inlineFields = CreateConditionalGroup(container, assetField, "");
+    const geometryIndex = CreateField(
+        container,
+        "Cooked shape index",
+        `${geometryPrefix}geometryIndex`,
+        shape.geometryIndex ?? 0,
+    );
+    geometryIndex.min = "0";
+    geometryIndex.step = "1";
+    geometryIndex.disabled = !shape.physicsAssetId;
+    return inlineFields;
+}
+
+function Render(container, { component, getPhysicsLayers, assetAccess }) {
     const countInput = CreateField(
         container,
         "Shape count",
@@ -40,6 +75,7 @@ function Render(container, { component }) {
     for (const [index, shape] of component.shapes.entries()) {
         const shapePrefix = `${FIELD_PREFIX}shapes.${index}.`;
         const shapeField = `${shapePrefix}shape`;
+        const physicsLayers = getPhysicsLayers();
         CreateSelect(
             container,
             `Shape ${index + 1} type`,
@@ -62,6 +98,33 @@ function Render(container, { component }) {
                 ["trigger", "Trigger"],
             ],
         );
+        CreateSelect(
+            container,
+            `Shape ${index + 1} layer`,
+            `${shapePrefix}layer`,
+            String(shape.layer),
+            physicsLayers.map((layer) => [
+                String(layer.slot),
+                layer.name,
+            ]),
+        );
+        const maskDetails = document.createElement("details");
+        maskDetails.className = "inspector-layer-mask";
+        const maskSummary = document.createElement("summary");
+        maskSummary.textContent = `Shape ${index + 1} collision mask`;
+        const maskOptions = document.createElement("div");
+        maskOptions.className = "inspector-layer-mask-options";
+        const collisionMask = shape.collisionMask ?? 0xffffffff;
+        for (const layer of physicsLayers) {
+            CreateCheckbox(
+                maskOptions,
+                layer.name,
+                `${shapePrefix}collisionMask.${layer.slot}`,
+                (collisionMask & (1 << layer.slot)) !== 0,
+            );
+        }
+        maskDetails.append(maskSummary, maskOptions);
+        container.append(maskDetails);
 
         CreateVectorFields(
             container,
@@ -117,8 +180,15 @@ function Render(container, { component }) {
             shapeField,
             "convex",
         );
-        CreateTextAreaField(
+        const inlineConvexFields = RenderGeometryFields(
             convexFields,
+            shape,
+            shapePrefix,
+            "convex",
+            assetAccess,
+        );
+        CreateTextAreaField(
+            inlineConvexFields,
             "Vertices (JSON)",
             `${shapePrefix}vertices`,
             JSON.stringify(shape.vertices ?? [
@@ -133,8 +203,15 @@ function Render(container, { component }) {
             shapeField,
             "staticMesh",
         );
-        CreateTextAreaField(
+        const inlineMeshFields = RenderGeometryFields(
             meshFields,
+            shape,
+            shapePrefix,
+            "staticMesh",
+            assetAccess,
+        );
+        CreateTextAreaField(
+            inlineMeshFields,
             "Vertices (JSON)",
             `${shapePrefix}vertices`,
             JSON.stringify(shape.vertices ?? [
@@ -144,7 +221,7 @@ function Render(container, { component }) {
             ]),
         );
         CreateTextAreaField(
-            meshFields,
+            inlineMeshFields,
             "Triangle indices (JSON)",
             `${shapePrefix}indices`,
             JSON.stringify(shape.indices ?? [0, 1, 2]),
@@ -172,6 +249,8 @@ function ResizeShapes(shapes, input, readNumber) {
             friction: 0.5,
             restitution: 0,
             isTrigger: false,
+            layer: 0,
+            collisionMask: 0xffffffff,
         });
     }
     shapes.length = count;
@@ -186,6 +265,11 @@ function ReadAxis(property, prefix, fieldName) {
 }
 
 function SetShapeType(shape, input) {
+    if (shape.shape !== input.value) {
+        delete shape.physicsAssetId;
+        delete shape.geometryIndex;
+        delete shape.physicsAssetHandle;
+    }
     if (input.value === "sphere") {
         shape.shape = "sphere";
         shape.radius ??= 0.5;
@@ -200,7 +284,7 @@ function SetShapeType(shape, input) {
         delete shape.indices;
     } else if (input.value === "convex") {
         shape.shape = "convex";
-        if (!Array.isArray(shape.vertices) || shape.vertices.length < 4) {
+        if (!shape.physicsAssetId && (!Array.isArray(shape.vertices) || shape.vertices.length < 4)) {
             shape.vertices = [
                 [0, 0, 0],
                 [1, 0, 0],
@@ -270,6 +354,23 @@ function ApplyShapeEdit(shapes, property, input, readNumber) {
         shape.friction = readNumber(input);
     } else if (shapeProperty === "restitution") {
         shape.restitution = readNumber(input);
+    } else if (shapeProperty === "layer") {
+        const layer = Number(input.value);
+        if (!Number.isInteger(layer) || layer < 0 || layer > 31) {
+            throw new RangeError("Collider layer must be from 0 to 31.");
+        }
+        shape.layer = layer;
+    } else if (shapeProperty.startsWith("collisionMask.")) {
+        const layer = Number(shapeProperty.slice("collisionMask.".length));
+        if (!Number.isInteger(layer) || layer < 0 || layer > 31) {
+            throw new RangeError(
+                "Collider collision mask layer must be from 0 to 31.",
+            );
+        }
+        const mask = shape.collisionMask ?? 0xffffffff;
+        shape.collisionMask = input.checked
+            ? (mask | (1 << layer)) >>> 0
+            : (mask & ~(1 << layer)) >>> 0;
     } else if (shapeProperty === "collisionMode") {
         shape.isTrigger = input.value === "trigger";
     } else if (shapeProperty === "vertices") {
@@ -281,15 +382,76 @@ function ApplyShapeEdit(shapes, property, input, readNumber) {
     }
 }
 
-function Apply({ component, input, fieldId, readNumber }) {
+function GetCookedAssetReference(shapes, fieldId) {
+    const match = fieldId
+        .slice(FIELD_PREFIX.length)
+        .match(/^shapes\.(\d+)\.(convex|staticMesh)\.(physicsAssetId|geometryIndex)$/);
+    if (!match) {
+        return null;
+    }
+    const shape = shapes[Number(match[1])];
+    if (!shape || shape.shape !== match[2]) {
+        return null;
+    }
+    return {
+        shape,
+        field: match[3],
+    };
+}
+
+async function PrepareApply({ component, input, fieldId, readNumber, assetAccess }) {
     const shapes = CopyShapes(component);
     const property = fieldId.slice(FIELD_PREFIX.length);
-    if (property === "count") {
+    const cookedReference = GetCookedAssetReference(shapes, fieldId);
+    if (cookedReference) {
+        const shape = cookedReference.shape;
+        if (cookedReference.field === "physicsAssetId" && input.value === "") {
+            if (shape.physicsAssetId && shape.physicsAssetHandle) {
+                const geometry = GetPhysicsColliderGeometry3D(
+                    shape.physicsAssetHandle.Current,
+                    shape.shape,
+                    shape.geometryIndex,
+                );
+                shape.vertices = geometry.vertices.map((vertex) => [...vertex]);
+                if (shape.shape === "staticMesh") {
+                    shape.indices = [...geometry.indices];
+                }
+            }
+            delete shape.physicsAssetId;
+            delete shape.geometryIndex;
+            delete shape.physicsAssetHandle;
+        } else {
+            const assetId = cookedReference.field === "physicsAssetId"
+                ? input.value
+                : shape.physicsAssetId;
+            const geometryIndex = cookedReference.field === "geometryIndex"
+                ? readNumber(input)
+                : assetId !== shape.physicsAssetId
+                    ? 0
+                    : shape.geometryIndex ?? 0;
+            if (!Number.isSafeInteger(geometryIndex) || geometryIndex < 0) {
+                throw new RangeError("Cooked shape index must be a non-negative integer.");
+            }
+            assetAccess.RequireType(assetId, "physics-collider");
+            const handle = await assetAccess.AcquireHandle(assetId);
+            const geometry = GetPhysicsColliderGeometry3D(
+                handle.Current,
+                shape.shape,
+                geometryIndex,
+            );
+            shape.physicsAssetId = assetId;
+            shape.geometryIndex = geometryIndex;
+            shape.physicsAssetHandle = handle;
+            delete shape.vertices;
+            delete shape.indices;
+        }
+    } else if (property === "count") {
         ResizeShapes(shapes, input, readNumber);
     } else {
         ApplyShapeEdit(shapes, property, input, readNumber);
     }
-    component.SetShapes(shapes);
+
+    return { Commit: () => component.SetShapes(shapes) };
 }
 
 function Sync({ component }) {
@@ -308,6 +470,11 @@ function Sync({ component }) {
         values[`${shapePrefix}collisionMode`] = shape.isTrigger
             ? "trigger"
             : "solid";
+        values[`${shapePrefix}layer`] = shape.layer;
+        for (let layer = 0; layer < 32; layer += 1) {
+            values[`${shapePrefix}collisionMask.${layer}`] =
+                (shape.collisionMask & (1 << layer)) !== 0;
+        }
         if (shape.shape === "sphere") {
             values[`${shapePrefix}radius`] = shape.radius;
         } else if (shape.shape === "box") {
@@ -315,9 +482,15 @@ function Sync({ component }) {
                 values[`${shapePrefix}halfExtents.${axis}`] = value;
             });
         } else {
-            values[`${shapePrefix}vertices`] = JSON.stringify(shape.vertices);
-            if (shape.shape === "staticMesh") {
-                values[`${shapePrefix}indices`] = JSON.stringify(shape.indices);
+            const geometryPrefix = `${shapePrefix}${shape.shape}.`;
+            values[`${geometryPrefix}physicsAssetId`] = shape.physicsAssetId ?? "";
+            if (shape.physicsAssetId) {
+                values[`${geometryPrefix}geometryIndex`] = shape.geometryIndex;
+            } else {
+                values[`${shapePrefix}vertices`] = JSON.stringify(shape.vertices);
+                if (shape.shape === "staticMesh") {
+                    values[`${shapePrefix}indices`] = JSON.stringify(shape.indices);
+                }
             }
         }
     }
@@ -327,9 +500,16 @@ function Sync({ component }) {
 export const ColliderSet3DInspector = {
     title: "Collider Set 3D",
     fieldPrefix: FIELD_PREFIX,
-    refreshOnChange: [`${FIELD_PREFIX}count`],
+    refreshOnChange: [
+        `${FIELD_PREFIX}count`,
+        ...Array.from({ length: MAX_INSPECTOR_SHAPES }, (_, index) => [
+            `${FIELD_PREFIX}shapes.${index}.shape`,
+            `${FIELD_PREFIX}shapes.${index}.convex.physicsAssetId`,
+            `${FIELD_PREFIX}shapes.${index}.staticMesh.physicsAssetId`,
+        ]).flat(),
+    ],
     render: Render,
-    apply: Apply,
+    prepareApply: PrepareApply,
     capture: ({ component }) => CopyShapes(component),
     restore: ({ component, value }) => component.SetShapes(value),
     sync: Sync,

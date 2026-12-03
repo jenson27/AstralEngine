@@ -114,7 +114,7 @@ test("asset transaction conflicts leave the project file and manifest unchanged"
         path.join(assetRoot, "asset-manifest.json"),
         JSON.stringify({ format: "astral-assets", version: 1, assets: [] }),
     );
-    const filePath = path.join(assetRoot, "animations", "walk.json");
+    const filePath = path.join(assetRoot, "animations", "walk.sprite-animation.json");
     const originalContent = JSON.stringify({ version: 1 });
     const originalManifest = await fs.readFile(
         path.join(assetRoot, "asset-manifest.json"),
@@ -125,7 +125,7 @@ test("asset transaction conflicts leave the project file and manifest unchanged"
     await assert.rejects(
         SaveProjectAssetTransaction(assetRoot, {
             files: [{
-                path: "animations/walk.json",
+                path: "animations/walk.sprite-animation.json",
                 content: JSON.stringify({ version: 2 }),
                 expectedHash: "0".repeat(64),
             }],
@@ -153,19 +153,19 @@ test("asset transaction rolls back created and replaced files when manifest vali
     );
     const existingContent = JSON.stringify({ version: 1 });
     const updatedContent = JSON.stringify({ version: 2 });
-    const existingPath = path.join(assetRoot, "animations", "existing.json");
-    const createdPath = path.join(assetRoot, "animations", "new.json");
+    const existingPath = path.join(assetRoot, "animations", "existing.sprite-animation.json");
+    const createdPath = path.join(assetRoot, "animations", "new.sprite-animation.json");
     await fs.writeFile(existingPath, existingContent, "utf8");
 
     await assert.rejects(
         SaveProjectAssetTransaction(assetRoot, {
             files: [
                 {
-                    path: "animations/existing.json",
+                    path: "animations/existing.sprite-animation.json",
                     content: updatedContent,
                     expectedHash: crypto.createHash("sha256").update(existingContent).digest("hex"),
                 },
-                { path: "animations/new.json", content: updatedContent, expectedHash: null },
+                { path: "animations/new.sprite-animation.json", content: updatedContent, expectedHash: null },
             ],
             manifestUpserts: [{
                 id: "sprite-animation:broken",
@@ -176,7 +176,7 @@ test("asset transaction rolls back created and replaced files when manifest vali
                     loaderId: "sprite:animation",
                     source: {
                         kind: "sprite-animation",
-                        url: "/assets/animations/broken.json",
+                        url: "/assets/animations/broken.sprite-animation.json",
                         textureAssetId: "texture:missing",
                     },
                     version: 1,

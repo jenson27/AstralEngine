@@ -205,6 +205,12 @@ export class EditorSceneAuthoringController {
         ) {
             throw new Error(`${definition.title} requires additional components.`);
         }
+        if (
+            definition.canAdd &&
+            !definition.canAdd({ entityManager, entityId })
+        ) {
+            throw new Error(`${definition.title} cannot be added to this entity.`);
+        }
     }
 
     _CaptureEntitySubtree(scene, rootEntityId) {

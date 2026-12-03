@@ -5,6 +5,7 @@ import { CreateSceneComponentRegistry } from "../components/register-scene-compo
 import { AssetScope } from "../core/assets/asset-scope.js";
 import { AngularVelocitySystem } from "../systems/angular-velocity-system.js";
 import { PhysicsSystem3D } from "../systems/physics-system-3d.js";
+import { CharacterControllerSystem3D } from "../systems/character-controller-system-3d.js";
 import { TransformSnapshotSystem } from "../systems/transform-snapshot-system.js";
 import { CameraControlSystem } from "../systems/camera-control-system.js";
 import { TransformHierarchySystem } from "../systems/transform-hierarchy-system.js";
@@ -17,6 +18,7 @@ function CreateSystemRegistrations({
     renderer,
     inputManager,
     physicsSystem,
+    characterControllerSystem,
     gameSystems,
     spriteAnimationEvents,
     spriteActionRegistry,
@@ -35,6 +37,10 @@ function CreateSystemRegistrations({
             system: new CameraControlSystem({ input: inputManager }),
         },
         ...gameSystems,
+        {
+            phase: SystemPhase.FixedUpdate,
+            system: characterControllerSystem,
+        },
         {
             phase: SystemPhase.FixedUpdate,
             system: physicsSystem,
@@ -87,6 +93,10 @@ export function CreateBrowserSceneManager({
             if (!Array.isArray(gameSystems)) {
                 throw new TypeError("Game CreateSystems() must return an array.");
             }
+            const characterControllerSystem =
+                new CharacterControllerSystem3D({
+                    physics: physicsSystem.API,
+                });
 
             return {
                 signal,
@@ -94,6 +104,7 @@ export function CreateBrowserSceneManager({
                     renderer,
                     inputManager,
                     physicsSystem,
+                    characterControllerSystem,
                     gameSystems,
                     spriteAnimationEvents,
                     spriteActionRegistry,

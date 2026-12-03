@@ -23,6 +23,10 @@ import {
     Subtract3,
 } from "./physics-math-3d.js";
 import { ProfileScope } from "../diagnostics/profiling/profiler.js";
+import {
+    CreateSweepAndPruneBroadphase,
+    PassesPhysicsCollisionFilter,
+} from "./physics-broadphase-3d.js";
 
 const AXIS_EPSILON = 1e-8;
 const CLIP_EPSILON = 1e-7;
@@ -49,7 +53,7 @@ function GetBodyOrigin(body) {
     );
 }
 
-function CreateShapeProxy(body, collider, colliderIndex) {
+export function CreatePhysicsShapeProxy(body, collider, colliderIndex) {
     ValidateColliderShape3D(collider, colliderIndex);
     const center = Add3(
         GetBodyOrigin(body),
@@ -895,7 +899,7 @@ export function FindEarliestStaticSphereImpact(
         if (collider.shape !== "sphere" || collider.isTrigger) {
             continue;
         }
-        const sphere = CreateShapeProxy(body, collider, colliderIndex);
+        const sphere = CreatePhysicsShapeProxy(body, collider, colliderIndex);
         const sweptBounds = GetSweptSphereBounds(sphere, displacement);
         for (const targetBody of bodies) {
             if (
@@ -908,7 +912,10 @@ export function FindEarliestStaticSphereImpact(
                 if (targetCollider.isTrigger) {
                     continue;
                 }
-                const target = CreateShapeProxy(
+                if (!PassesPhysicsCollisionFilter(collider, targetCollider)) {
+                    continue;
+                }
+                const target = CreatePhysicsShapeProxy(
                     targetBody,
                     targetCollider,
                     targetIndex,
@@ -936,67 +943,7 @@ export function FindEarliestStaticSphereImpact(
     return earliestImpact;
 }
 
-function FindBroadphasePairs(bodies, metrics) {
-    const proxies = bodies.flatMap((body) =>
-        body.colliders.map((collider, colliderIndex) =>
-            CreateShapeProxy(body, collider, colliderIndex),
-        ),
-    );
-    proxies.sort((left, right) => {
-        const minimumDifference = left.minimum[0] - right.minimum[0];
-        if (minimumDifference !== 0) {
-            return minimumDifference;
-        }
-        const entityDifference = CompareEntityIds(
-            left.body.entityId,
-            right.body.entityId,
-        );
-        return entityDifference !== 0
-            ? entityDifference
-            : left.colliderIndex - right.colliderIndex;
-    });
-
-    const pairs = [];
-    for (let leftIndex = 0; leftIndex < proxies.length; leftIndex += 1) {
-        const first = proxies[leftIndex];
-        for (
-            let rightIndex = leftIndex + 1;
-            rightIndex < proxies.length;
-            rightIndex += 1
-        ) {
-            const second = proxies[rightIndex];
-            if (metrics) {
-                metrics["physics.broadphase.x-tests"] += 1;
-            }
-            if (second.minimum[0] > first.maximum[0]) {
-                break;
-            }
-            if (
-                first.body.entityId === second.body.entityId ||
-                (first.body.bodyType === PhysicsBodyType.Static &&
-                    second.body.bodyType === PhysicsBodyType.Static)
-            ) {
-                continue;
-            }
-            if (metrics) {
-                metrics["physics.broadphase.aabb-tests"] += 1;
-            }
-            if (!OverlapsOnAllAxes(first, second)) {
-                continue;
-            }
-
-            const [left, right] =
-                CompareEntityIds(first.body.entityId, second.body.entityId) <= 0
-                    ? [first, second]
-                    : [second, first];
-            pairs.push([left, right]);
-        }
-    }
-    if (metrics) {
-        metrics["physics.broadphase.pairs"] += pairs.length;
-    }
-    return pairs;
-}
+const DEFAULT_BROADPHASE = CreateSweepAndPruneBroadphase();
 
 function FindNarrowPhaseContacts(pairs, metrics) {
     const contacts = [];
@@ -1048,11 +995,23 @@ function FindNarrowPhaseContacts(pairs, metrics) {
     return contacts;
 }
 
-function FindContacts(bodies, { profiler = null, metrics = null } = {}) {
+function FindContacts(
+    bodies,
+    {
+        profiler = null,
+        metrics = null,
+        broadphase = DEFAULT_BROADPHASE,
+    } = {},
+) {
+    const proxies = bodies.flatMap((body) =>
+        body.colliders.map((collider, colliderIndex) =>
+            CreatePhysicsShapeProxy(body, collider, colliderIndex),
+        ),
+    );
     const pairs = ProfileScope(
         profiler,
         "physics.broadphase",
-        () => FindBroadphasePairs(bodies, metrics),
+        () => broadphase.FindPairs(proxies, metrics),
         "physics",
     );
     return ProfileScope(

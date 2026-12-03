@@ -1,5 +1,6 @@
 import { AngularVelocity } from "../../components/angular-velocity.js";
 import { ColliderSet3D } from "../../components/collider-set-3d.js";
+import { CharacterController3D } from "../../components/character-controller-3d.js";
 import { CameraController } from "../../components/graphics/camera-controller.js";
 import { Camera } from "../../components/graphics/camera.js";
 import { DirectionalLight } from "../../components/graphics/directional-light.js";
@@ -14,6 +15,7 @@ import { GetSceneAssetReferences } from "../../core/scene/scene-asset-references
 import { InspectorComponentRegistry } from "../panels/inspector/component-registry.js";
 import { AngularVelocityInspector } from "../panels/inspector/components/angular-velocity-inspector.js";
 import { ColliderSet3DInspector } from "../panels/inspector/components/collider-set-3d-inspector.js";
+import { CharacterController3DInspector } from "../panels/inspector/components/character-controller-3d-inspector.js";
 import { CameraControllerInspector } from "../panels/inspector/components/camera-controller-inspector.js";
 import { CameraInspector } from "../panels/inspector/components/camera-inspector.js";
 import { DirectionalLightInspector } from "../panels/inspector/components/directional-light-inspector.js";
@@ -73,6 +75,7 @@ export class EditorComponentAuthoringCatalog {
         const create = options.create ?? null;
         const renderAddFields = options.renderAddFields ?? null;
         const canRemove = options.canRemove ?? true;
+        const canAdd = options.canAdd ?? null;
         const inspector = options.inspector ?? null;
         const getAssetIds = options.getAssetIds ?? null;
         if (typeof title !== "string" || title.trim() === "") {
@@ -92,6 +95,9 @@ export class EditorComponentAuthoringCatalog {
             typeof canRemove !== "function"
         ) {
             throw new TypeError("Component removal policy is invalid.");
+        }
+        if (canAdd !== null && typeof canAdd !== "function") {
+            throw new TypeError("Component addition policy is invalid.");
         }
         if (
             !Array.isArray(requiredComponentTypes) ||
@@ -124,6 +130,7 @@ export class EditorComponentAuthoringCatalog {
             create,
             renderAddFields,
             canRemove,
+            canAdd,
             requiredComponentTypes: [...requiredComponentTypes],
             getAssetIds,
         };
@@ -204,7 +211,9 @@ export class EditorComponentAuthoringCatalog {
                 !entityManager.HasComponent(entityId, definition.componentType) &&
                 definition.requiredComponentTypes.every((requiredType) =>
                     entityManager.HasComponent(entityId, requiredType),
-                ),
+                ) &&
+                (!definition.canAdd ||
+                    definition.canAdd({ entityManager, entityId })),
         );
     }
 
@@ -278,11 +287,20 @@ export function CreateEditorComponentAuthoringCatalog() {
         title: "Physics Body 3D",
         create: () => new PhysicsBody3D(),
         inspector: PhysicsBody3DInspector,
+        canAdd: ({ entityManager, entityId }) =>
+            !entityManager.HasComponent(entityId, CharacterController3D),
     });
     catalog.Register(SceneComponentMetadata.ColliderSet3D, {
         title: "Collider Set 3D",
         create: () => new ColliderSet3D(),
         inspector: ColliderSet3DInspector,
+    });
+    catalog.Register(SceneComponentMetadata.CharacterController3D, {
+        title: "Character Controller 3D",
+        create: () => new CharacterController3D(),
+        inspector: CharacterController3DInspector,
+        canAdd: ({ entityManager, entityId }) =>
+            !entityManager.HasComponent(entityId, PhysicsBody3D),
     });
     catalog.Register(SceneComponentMetadata.Camera, {
         title: "Camera",
