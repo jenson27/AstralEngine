@@ -2,6 +2,9 @@ const DEFAULT_SHAPE = Object.freeze({
     shape: "sphere",
     radius: 0.5,
     offset: Object.freeze([0, 0, 0]),
+    rotation: Object.freeze([0, 0, 0]),
+    friction: 0.5,
+    restitution: 0,
 });
 
 function ValidateVector3(value, index, fieldName, positive = false) {
@@ -33,6 +36,27 @@ export function ValidateColliderShape3D(shape, index) {
     if (shape.offset != null) {
         ValidateVector3(shape.offset, index, "offset");
     }
+    if (shape.rotation != null) {
+        ValidateVector3(shape.rotation, index, "rotation");
+    }
+    if (
+        shape.friction != null &&
+        (!Number.isFinite(shape.friction) || shape.friction < 0)
+    ) {
+        throw new RangeError(
+            `Collider shape ${index} friction must be a non-negative finite number.`,
+        );
+    }
+    if (
+        shape.restitution != null &&
+        (!Number.isFinite(shape.restitution) ||
+            shape.restitution < 0 ||
+            shape.restitution > 1)
+    ) {
+        throw new RangeError(
+            `Collider shape ${index} restitution must be from zero to one.`,
+        );
+    }
 
     if (shape.shape === "sphere") {
         if (!Number.isFinite(shape.radius) || shape.radius <= 0) {
@@ -49,22 +73,35 @@ export function ValidateColliderShape3D(shape, index) {
     }
 
     throw new TypeError(
-        `Collider shape ${index} must be a sphere or axis-aligned box.`,
+        `Collider shape ${index} must be a sphere or box.`,
     );
 }
 
 function NormalizeShape(shape, index) {
     ValidateColliderShape3D(shape, index);
     const offset = [...(shape.offset ?? [0, 0, 0])];
+    const rotation = [...(shape.rotation ?? [0, 0, 0])];
+    const friction = shape.friction ?? 0.5;
+    const restitution = shape.restitution ?? 0;
 
     if (shape.shape === "sphere") {
-        return { shape: "sphere", radius: shape.radius, offset };
+        return {
+            shape: "sphere",
+            radius: shape.radius,
+            offset,
+            rotation,
+            friction,
+            restitution,
+        };
     }
 
     return {
         shape: "box",
         halfExtents: [...shape.halfExtents],
         offset,
+        rotation,
+        friction,
+        restitution,
     };
 }
 

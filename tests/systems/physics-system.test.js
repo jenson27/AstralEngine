@@ -15,7 +15,9 @@ function CreateBody({
     bodyType = "dynamic",
     mass = 1,
     position = [0, 0, 0],
+    rotation = [0, 0, 0],
     linearVelocity = [0, 0, 0],
+    angularVelocity = [0, 0, 0],
     colliders = [{ shape: "sphere", radius: 0.5, offset: [0, 0, 0] }],
 }) {
     return {
@@ -23,7 +25,9 @@ function CreateBody({
         bodyType,
         mass,
         position,
+        rotation,
         linearVelocity,
+        angularVelocity,
         colliders,
     };
 }
@@ -250,5 +254,117 @@ test("resolves overlapping axis-aligned boxes", () => {
     );
 
     assert.ok(result[0].position[1] >= 0.999);
-    assert.equal(result[0].linearVelocity[1], 0);
+    assert.ok(Math.abs(result[0].linearVelocity[1]) < 1e-4);
+});
+
+test("keeps dynamic pose and velocity in the persistent physics world", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const body = CreateBody({
+        entityId: "persistent-body",
+        position: [0, 0, 0],
+        linearVelocity: [1, 0, 0],
+    });
+
+    world.SynchronizeBodies([body]);
+    world.Step(0.1);
+    world.SynchronizeBodies([
+        {
+            ...body,
+            position: [100, 100, 100],
+            linearVelocity: [99, 0, 0],
+        },
+    ]);
+    const result = world.Step(0.1);
+
+    assert.ok(Math.abs(result[0].position[0] - 0.2) < 1e-10);
+    assert.deepEqual(result[0].linearVelocity, [1, 0, 0]);
+});
+
+test("integrates angular velocity into the physics body rotation", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const result = world.Step(
+        [
+            CreateBody({
+                entityId: "rotating-body",
+                angularVelocity: [0, 1, 0],
+            }),
+        ],
+        0.1,
+    );
+
+    assert.ok(Math.abs(result[0].rotation[1] - 0.1) < 0.001);
+});
+
+test("uses local collider rotation when finding a sphere and box contact", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const result = world.Step(
+        [
+            CreateBody({
+                entityId: "dynamic-sphere",
+                position: [1.5, 1.5, 0],
+                colliders: [
+                    {
+                        shape: "sphere",
+                        radius: 0.25,
+                        offset: [0, 0, 0],
+                    },
+                ],
+            }),
+            CreateBody({
+                entityId: "rotated-box",
+                bodyType: "static",
+                colliders: [
+                    {
+                        shape: "box",
+                        halfExtents: [2, 0.2, 0.2],
+                        offset: [0, 0, 0],
+                        rotation: [0, 0, Math.PI / 4],
+                    },
+                ],
+            }),
+        ],
+        0.01,
+    );
+
+    assert.ok(result[0].position[0] > 1.5);
+    assert.ok(result[0].position[1] > 1.5);
+});
+
+test("applies collider friction and restitution during contact solving", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const result = world.Step(
+        [
+            CreateBody({
+                entityId: "bouncing-sphere",
+                position: [0, 0.9, 0],
+                linearVelocity: [1, -2, 0],
+                colliders: [
+                    {
+                        shape: "sphere",
+                        radius: 0.5,
+                        offset: [0, 0, 0],
+                        friction: 1,
+                        restitution: 1,
+                    },
+                ],
+            }),
+            CreateBody({
+                entityId: "friction-floor",
+                bodyType: "static",
+                colliders: [
+                    {
+                        shape: "box",
+                        halfExtents: [5, 0.5, 5],
+                        offset: [0, 0, 0],
+                        friction: 1,
+                        restitution: 1,
+                    },
+                ],
+            }),
+        ],
+        0.01,
+    );
+
+    assert.ok(result[0].linearVelocity[1] > 1.9);
+    assert.ok(result[0].linearVelocity[0] < 1);
 });

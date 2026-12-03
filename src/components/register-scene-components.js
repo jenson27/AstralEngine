@@ -105,13 +105,28 @@ export function CreateSceneComponentRegistry() {
         SceneComponentMetadata.PhysicsBody3D,
         (data) => new PhysicsBody3D(data),
         {
-            Version: 1,
+            Version: 2,
+            Migrate: (data, version) => {
+                if (version !== 1) {
+                    throw new Error(
+                        `Unsupported Physics Body 3D version ${version}.`,
+                    );
+                }
+                return {
+                    ...data,
+                    angularVelocity: data.angularVelocity ?? [0, 0, 0],
+                };
+            },
             Serialize: (physicsBody) => ({
                 bodyType: physicsBody.bodyType,
                 mass: physicsBody.mass,
                 linearVelocity: ReadVector3(
                     physicsBody.linearVelocity,
                     "Physics body linear velocity",
+                ),
+                angularVelocity: ReadVector3(
+                    physicsBody.angularVelocity,
+                    "Physics body angular velocity",
                 ),
             }),
         },
@@ -121,11 +136,33 @@ export function CreateSceneComponentRegistry() {
         SceneComponentMetadata.ColliderSet3D,
         (data) => new ColliderSet3D(data.shapes),
         {
-            Version: 1,
+            Version: 2,
+            Migrate: (data, version) => {
+                if (version !== 1) {
+                    throw new Error(
+                        `Unsupported Collider Set 3D version ${version}.`,
+                    );
+                }
+                return {
+                    ...data,
+                    shapes: data.shapes.map((shape) => ({
+                        ...shape,
+                        rotation: shape.rotation ?? [0, 0, 0],
+                        friction: shape.friction ?? 0.5,
+                        restitution: shape.restitution ?? 0,
+                    })),
+                };
+            },
             Serialize: (colliderSet) => ({
                 shapes: colliderSet.shapes.map((shape) => ({
                     shape: shape.shape,
                     offset: ReadVector3(shape.offset, "Collider offset"),
+                    rotation: ReadVector3(
+                        shape.rotation,
+                        "Collider rotation",
+                    ),
+                    friction: shape.friction,
+                    restitution: shape.restitution,
                     ...(shape.shape === "sphere"
                         ? { radius: shape.radius }
                         : {

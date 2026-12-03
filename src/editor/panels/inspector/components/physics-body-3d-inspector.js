@@ -9,6 +9,7 @@ function CopySettings(physicsBody) {
         bodyType: physicsBody.bodyType,
         mass: physicsBody.mass,
         linearVelocity: [...physicsBody.linearVelocity],
+        angularVelocity: [...physicsBody.angularVelocity],
     };
 }
 
@@ -30,6 +31,12 @@ function Render(container, { component }) {
         component.linearVelocity,
         `${FIELD_PREFIX}linearVelocity`,
     );
+    CreateVectorFields(
+        container,
+        "Angular velocity",
+        component.angularVelocity,
+        `${FIELD_PREFIX}angularVelocity`,
+    );
 }
 
 function Apply({ component, input, fieldId, readNumber }) {
@@ -45,6 +52,12 @@ function Apply({ component, input, fieldId, readNumber }) {
             throw new Error("Unknown Physics Body field.");
         }
         settings.linearVelocity[axis] = readNumber(input);
+    } else if (property.startsWith("angularVelocity.")) {
+        const axis = Number(property.slice("angularVelocity.".length));
+        if (!Number.isInteger(axis) || axis < 0 || axis >= 3) {
+            throw new Error("Unknown Physics Body field.");
+        }
+        settings.angularVelocity[axis] = readNumber(input);
     } else {
         throw new Error("Unknown Physics Body field.");
     }
@@ -56,6 +69,12 @@ function Sync({ component }) {
     return {
         [`${FIELD_PREFIX}bodyType`]: component.bodyType,
         [`${FIELD_PREFIX}mass`]: component.mass,
+        ...Object.fromEntries(
+            component.angularVelocity.map((value, axis) => [
+                `${FIELD_PREFIX}angularVelocity.${axis}`,
+                value,
+            ]),
+        ),
         ...Object.fromEntries(
             component.linearVelocity.map((value, axis) => [
                 `${FIELD_PREFIX}linearVelocity.${axis}`,

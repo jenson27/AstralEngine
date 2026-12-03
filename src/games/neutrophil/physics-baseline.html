@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Neutrophil Physics Baseline</title>
+        <style>
+            body {
+                background: #15191f;
+                color: #e8edf2;
+                font: 14px/1.5 system-ui, sans-serif;
+                margin: 2rem;
+            }
+            pre {
+                background: #202630;
+                overflow: auto;
+                padding: 1rem;
+                white-space: pre-wrap;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>Neutrophil Physics Baseline</h1>
+        <p>CPU physics timing in the fixed-step engine. No renderer is used.</p>
+        <pre id="results">Preparing benchmark…</pre>
+        <script type="module">
+            import { Engine } from "../../core/engine.js";
+            import { Profiler } from "../../diagnostics/profiling/profiler.js";
+            import {
+                CreateNeutrophilPhysicsBenchmarkScene,
+                PhysicsBaselineBodyCounts,
+                PhysicsBaselineSampleFrames,
+                PhysicsBaselineWarmupFrames,
+                SummarizePhysicsBaseline,
+            } from "./physics-baseline.js";
+
+            const resultsElement = document.querySelector("#results");
+            const frameCount =
+                PhysicsBaselineWarmupFrames + PhysicsBaselineSampleFrames;
+
+            async function RunScenario(bodyCount) {
+                const scene = CreateNeutrophilPhysicsBenchmarkScene(bodyCount);
+                const profiler = new Profiler({ maxFrames: frameCount });
+                const engine = new Engine(
+                    { Render() {} },
+                    (deltaTime, elapsedTime, diagnostics) =>
+                        scene.FixedUpdate(deltaTime, elapsedTime, diagnostics),
+                    () => {},
+                    { profiler },
+                );
+
+                engine.Start();
+                try {
+                    const frames = await new Promise((resolve, reject) => {
+                        const poll = () => {
+                            const capturedFrames = profiler.GetFrames();
+                            if (capturedFrames.length >= frameCount) {
+                                engine.Stop();
+                                resolve(capturedFrames);
+                                return;
+                            }
+                            if (!engine.IsRunning) {
+                                reject(
+                                    new Error(
+                                        "Engine stopped before capture completed.",
+                                    ),
+                                );
+                                return;
+                            }
+                            requestAnimationFrame(poll);
+                        };
+                        requestAnimationFrame(poll);
+                    });
+
+                    return {
+                        bodyCount,
+                        ...SummarizePhysicsBaseline(frames),
+                    };
+                } finally {
+                    engine.Stop();
+                    scene.Dispose();
+                }
+            }
+
+            try {
+                const report = {
+                    browser: navigator.userAgent,
+                    logicalProcessors: navigator.hardwareConcurrency ?? null,
+                    fixedStepSeconds: 1 / 60,
+                    maximumStepsPerFrame: 5,
+                    scenarios: [],
+                };
+                resultsElement.textContent = JSON.stringify(report, null, 2);
+
+                for (const bodyCount of PhysicsBaselineBodyCounts) {
+                    resultsElement.textContent =
+                        `Running ${bodyCount} bodies…\n\n` +
+                        JSON.stringify(report, null, 2);
+                    report.scenarios.push(await RunScenario(bodyCount));
+                    resultsElement.textContent = JSON.stringify(report, null, 2);
+                }
+            } catch (error) {
+                resultsElement.textContent = error.stack ?? error.message;
+            }
+        </script>
+    </body>
+</html>

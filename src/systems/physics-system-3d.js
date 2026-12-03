@@ -29,7 +29,9 @@ function CollectBodies(scene, entityManager) {
             bodyType: physicsBody.bodyType,
             mass: physicsBody.mass,
             position: transform.position,
+            rotation: transform.rotation,
             linearVelocity: physicsBody.linearVelocity,
+            angularVelocity: physicsBody.angularVelocity,
             colliders: colliderSet.shapes,
         });
     }
@@ -52,17 +54,31 @@ function ApplyResults(entityManager, results) {
             transform.position.length,
             ...result.position,
         );
+        transform.rotation.splice(
+            0,
+            transform.rotation.length,
+            ...result.rotation,
+        );
         physicsBody.linearVelocity.splice(
             0,
             physicsBody.linearVelocity.length,
             ...result.linearVelocity,
+        );
+        physicsBody.angularVelocity.splice(
+            0,
+            physicsBody.angularVelocity.length,
+            ...result.angularVelocity,
         );
     }
 }
 
 export class PhysicsSystem3D {
     constructor({ world = new PhysicsWorld3D() } = {}) {
-        if (!world || typeof world.Step !== "function") {
+        if (
+            !world ||
+            typeof world.SynchronizeBodies !== "function" ||
+            typeof world.Step !== "function"
+        ) {
             throw new TypeError("PhysicsSystem3D requires a physics world.");
         }
         this._world = world;
@@ -71,7 +87,8 @@ export class PhysicsSystem3D {
     FixedUpdate(scene, { deltaTime }) {
         const entityManager = scene.EntityManager;
         const bodies = CollectBodies(scene, entityManager);
-        const results = this._world.Step(bodies, deltaTime);
+        this._world.SynchronizeBodies(bodies);
+        const results = this._world.Step(deltaTime);
         ApplyResults(entityManager, results);
     }
 }

@@ -15,6 +15,10 @@ function ReadVector3(value, name) {
     return [...value];
 }
 
+function ReadAngularVelocity(value) {
+    return ReadVector3(value, "Physics body angular velocity");
+}
+
 export function ValidatePhysicsBody3DSettings(settings) {
     if (!Object.values(PhysicsBodyType).includes(settings.bodyType)) {
         throw new TypeError("Physics body type must be static or dynamic.");
@@ -24,6 +28,7 @@ export function ValidatePhysicsBody3DSettings(settings) {
     }
 
     ReadVector3(settings.linearVelocity, "Physics body linear velocity");
+    ReadAngularVelocity(settings.angularVelocity ?? [0, 0, 0]);
 }
 
 export class PhysicsBody3D {
@@ -33,8 +38,9 @@ export class PhysicsBody3D {
         bodyType = PhysicsBodyType.Dynamic,
         mass = 1,
         linearVelocity = [0, 0, 0],
+        angularVelocity = [0, 0, 0],
     } = {}) {
-        this.SetSettings({ bodyType, mass, linearVelocity });
+        this.SetSettings({ bodyType, mass, linearVelocity, angularVelocity });
     }
 
     SetSettings(settings) {
@@ -45,11 +51,15 @@ export class PhysicsBody3D {
                 settings?.linearVelocity,
                 "Physics body linear velocity",
             ),
+            angularVelocity: ReadAngularVelocity(
+                settings?.angularVelocity ?? [0, 0, 0],
+            ),
         };
         ValidatePhysicsBody3DSettings(nextSettings);
 
         this.bodyType = nextSettings.bodyType;
         this.mass = nextSettings.mass;
         this.linearVelocity = nextSettings.linearVelocity;
+        this.angularVelocity = nextSettings.angularVelocity;
     }
 }

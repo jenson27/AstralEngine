@@ -1,5 +1,6 @@
 import { Transform } from "../components/transform.js";
 import { AngularVelocity } from "../components/angular-velocity.js";
+import { PhysicsBody3D } from "../components/physics-body-3d.js";
 
 function WrapRadians(radians) {
     return Math.atan2(Math.sin(radians), Math.cos(radians));
@@ -10,6 +11,10 @@ export class AngularVelocitySystem {
         const entityManager = scene.EntityManager;
 
         for (const entityId of scene.QueryActive(Transform, AngularVelocity)) {
+            if (entityManager.GetComponent(entityId, PhysicsBody3D)) {
+                continue;
+            }
+
             const transform = entityManager.GetComponent(entityId, Transform);
             const angularVelocity = entityManager.GetComponent(
                 entityId,

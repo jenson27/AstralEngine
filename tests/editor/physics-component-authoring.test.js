@@ -45,8 +45,15 @@ test("Inspector edits body and multiple collider settings", () => {
         fieldId: "physicsBody3D.mass",
         readNumber: (input) => Number(input.value),
     });
+    bodyInspector.apply({
+        component: body,
+        input: { value: "2" },
+        fieldId: "physicsBody3D.angularVelocity.1",
+        readNumber: (input) => Number(input.value),
+    });
     assert.equal(body.bodyType, "static");
     assert.equal(body.mass, 3);
+    assert.equal(body.angularVelocity[1], 2);
 
     colliderInspector.apply({
         component: colliders,
@@ -66,7 +73,28 @@ test("Inspector edits body and multiple collider settings", () => {
         fieldId: "colliderSet3D.shapes.1.halfExtents.1",
         readNumber: (input) => Number(input.value),
     });
+    colliderInspector.apply({
+        component: colliders,
+        input: { value: "0.5" },
+        fieldId: "colliderSet3D.shapes.1.rotation.2",
+        readNumber: (input) => Number(input.value),
+    });
+    colliderInspector.apply({
+        component: colliders,
+        input: { value: "0.8" },
+        fieldId: "colliderSet3D.shapes.1.friction",
+        readNumber: (input) => Number(input.value),
+    });
+    colliderInspector.apply({
+        component: colliders,
+        input: { value: "0.25" },
+        fieldId: "colliderSet3D.shapes.1.restitution",
+        readNumber: (input) => Number(input.value),
+    });
     assert.equal(colliders.shapes.length, 2);
     assert.equal(colliders.shapes[1].shape, "box");
     assert.equal(colliders.shapes[1].halfExtents[1], 2);
+    assert.equal(colliders.shapes[1].rotation[2], 0.5);
+    assert.equal(colliders.shapes[1].friction, 0.8);
+    assert.equal(colliders.shapes[1].restitution, 0.25);
 });

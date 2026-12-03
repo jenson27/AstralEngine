@@ -14,6 +14,7 @@ function CopyShapes(colliderSet) {
     return colliderSet.shapes.map((shape) => ({
         ...shape,
         offset: [...shape.offset],
+        rotation: [...shape.rotation],
         ...(shape.shape === "box"
             ? { halfExtents: [...shape.halfExtents] }
             : {}),
@@ -41,7 +42,7 @@ function Render(container, { component }) {
             shape.shape,
             [
                 ["sphere", "Sphere"],
-                ["box", "Axis-aligned box"],
+                ["box", "Box"],
             ],
         );
 
@@ -51,6 +52,29 @@ function Render(container, { component }) {
             shape.offset,
             `${shapePrefix}offset`,
         );
+        CreateVectorFields(
+            container,
+            `Shape ${index + 1} local rotation`,
+            shape.rotation,
+            `${shapePrefix}rotation`,
+        );
+        const frictionInput = CreateField(
+            container,
+            `Shape ${index + 1} friction`,
+            `${shapePrefix}friction`,
+            shape.friction,
+        );
+        frictionInput.min = "0";
+        frictionInput.step = "0.1";
+        const restitutionInput = CreateField(
+            container,
+            `Shape ${index + 1} restitution`,
+            `${shapePrefix}restitution`,
+            shape.restitution,
+        );
+        restitutionInput.min = "0";
+        restitutionInput.max = "1";
+        restitutionInput.step = "0.01";
 
         const sphereFields = CreateConditionalGroup(
             container,
@@ -90,6 +114,9 @@ function ResizeShapes(shapes, input, readNumber) {
             shape: "sphere",
             radius: 0.5,
             offset: [0, 0, 0],
+            rotation: [0, 0, 0],
+            friction: 0.5,
+            restitution: 0,
         });
     }
     shapes.length = count;
@@ -136,9 +163,16 @@ function ApplyShapeEdit(shapes, property, input, readNumber) {
     } else if (shapeProperty.startsWith("offset.")) {
         const axis = ReadAxis(shapeProperty, "offset", "offset");
         shape.offset[axis] = readNumber(input);
+    } else if (shapeProperty.startsWith("rotation.")) {
+        const axis = ReadAxis(shapeProperty, "rotation", "rotation");
+        shape.rotation[axis] = readNumber(input);
     } else if (shapeProperty.startsWith("halfExtents.")) {
         const axis = ReadAxis(shapeProperty, "halfExtents", "size");
         shape.halfExtents[axis] = readNumber(input);
+    } else if (shapeProperty === "friction") {
+        shape.friction = readNumber(input);
+    } else if (shapeProperty === "restitution") {
+        shape.restitution = readNumber(input);
     } else {
         throw new Error("Unknown Collider Set field.");
     }
@@ -163,6 +197,11 @@ function Sync({ component }) {
         shape.offset.forEach((value, axis) => {
             values[`${shapePrefix}offset.${axis}`] = value;
         });
+        shape.rotation.forEach((value, axis) => {
+            values[`${shapePrefix}rotation.${axis}`] = value;
+        });
+        values[`${shapePrefix}friction`] = shape.friction;
+        values[`${shapePrefix}restitution`] = shape.restitution;
         if (shape.shape === "sphere") {
             values[`${shapePrefix}radius`] = shape.radius;
         } else {
