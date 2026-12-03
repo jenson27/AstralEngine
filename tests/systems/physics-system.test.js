@@ -4,6 +4,7 @@ import { ColliderSet3D } from "../../src/components/collider-set-3d.js";
 import { Parent } from "../../src/components/parent.js";
 import { PhysicsBody3D } from "../../src/components/physics-body-3d.js";
 import { Transform } from "../../src/components/transform.js";
+import { Profiler } from "../../src/diagnostics/profiling/profiler.js";
 import { PhysicsWorld3D } from "../../src/physics/physics-world-3d.js";
 import { Scene } from "../../src/core/scene/scene.js";
 import { SystemPhase } from "../../src/core/scene/system-scheduler.js";
@@ -58,6 +59,33 @@ function CreatePhysicsScene({ parented = false } = {}) {
     scene.Initialize();
     return { scene, transform, body };
 }
+
+test("records physics stages and accumulates counters across fixed steps", () => {
+    const { scene } = CreatePhysicsScene();
+    const profiler = new Profiler();
+    profiler.BeginFrame(1);
+
+    scene.FixedUpdate(1 / 60, 1 / 60, { profiler });
+    scene.FixedUpdate(1 / 60, 2 / 60, { profiler });
+
+    const frame = profiler.EndFrame();
+    scene.Dispose();
+
+    const scopeNames = new Set(frame.scopes.map((scope) => scope.name));
+    for (const name of [
+        "physics.body-collect",
+        "physics.integration",
+        "physics.broadphase",
+        "physics.narrowphase",
+        "physics.solver",
+        "physics.result-sync",
+    ]) {
+        assert.ok(scopeNames.has(name), `missing profiler scope: ${name}`);
+    }
+
+    assert.equal(frame.metrics["physics.bodies"], 2);
+    assert.equal(frame.metrics["physics.colliders"], 2);
+});
 
 test("applies gravity to dynamic bodies and leaves static bodies fixed", () => {
     const world = new PhysicsWorld3D({ gravity: [0, -10, 0] });

@@ -15,6 +15,33 @@ export const PhysicsBaselineWarmupFrames = 60;
 export const PhysicsBaselineSampleFrames = 240;
 
 const PHYSICS_SCOPE = "fixed-update:PhysicsSystem3D";
+const PHYSICS_STAGE_SCOPES = Object.freeze([
+    "physics.body-collect",
+    "physics.body-sync",
+    "physics.command-apply",
+    "physics.integration",
+    "physics.broadphase",
+    "physics.narrowphase",
+    "physics.solver",
+    "physics.sleep",
+    "physics.events",
+    "physics.event-drain",
+    "physics.result-sync",
+]);
+const PHYSICS_COUNTERS = Object.freeze([
+    "physics.bodies",
+    "physics.colliders",
+    "physics.broadphase.x-tests",
+    "physics.broadphase.aabb-tests",
+    "physics.broadphase.pairs",
+    "physics.narrowphase.tests",
+    "physics.contacts.manifolds",
+    "physics.contacts.points",
+    "physics.mesh.triangles-tested",
+    "physics.ccd.sweeps",
+    "physics.ccd.hits",
+    "physics.sleeping.bodies",
+]);
 const STACK_HEIGHT = 4;
 const STACK_SPACING = 1.25;
 
@@ -138,6 +165,37 @@ function GetPercentile(sortedSamples, percentile) {
     return sortedSamples[Math.max(0, index)];
 }
 
+function SummarizeDistribution(samples) {
+    const sortedSamples = [...samples].sort((left, right) => left - right);
+    return {
+        p50: RoundMilliseconds(GetPercentile(sortedSamples, 0.5)),
+        p95: RoundMilliseconds(GetPercentile(sortedSamples, 0.95)),
+        max: RoundMilliseconds(sortedSamples.at(-1) ?? 0),
+    };
+}
+
+function GetPerPhysicsStepMetricSamples(frames, metricName) {
+    return frames.flatMap((frame) => {
+        const physicsSteps = frame.scopes.filter(
+            (scope) => scope.name === PHYSICS_SCOPE,
+        ).length;
+        if (physicsSteps === 0) {
+            return [];
+        }
+        return [
+            (frame.metrics[metricName] ?? 0) / physicsSteps,
+        ];
+    });
+}
+
+function GetScopeSamples(frames, scopeName) {
+    return frames.flatMap((frame) =>
+        frame.scopes
+            .filter((scope) => scope.name === scopeName)
+            .map((scope) => scope.durationMs),
+    );
+}
+
 export function SummarizePhysicsBaseline(frames) {
     if (!Array.isArray(frames)) {
         throw new TypeError("Physics baseline frames must be an array.");
@@ -157,6 +215,25 @@ export function SummarizePhysicsBaseline(frames) {
     const droppedTimes = measuredFrames.map(
         (frame) => frame.metrics["simulation.droppedTimeMs"] ?? 0,
     );
+    const physicsStageMs = Object.fromEntries(
+        PHYSICS_STAGE_SCOPES.map((scopeName) => [
+            scopeName,
+            SummarizeDistribution(
+                GetScopeSamples(measuredFrames, scopeName),
+            ),
+        ]),
+    );
+    physicsStageMs["physics.ccd.ms"] = SummarizeDistribution(
+        GetPerPhysicsStepMetricSamples(measuredFrames, "physics.ccd.ms"),
+    );
+    const physicsCountersPerStep = Object.fromEntries(
+        PHYSICS_COUNTERS.map((metricName) => [
+            metricName,
+            SummarizeDistribution(
+                GetPerPhysicsStepMetricSamples(measuredFrames, metricName),
+            ),
+        ]),
+    );
 
     return {
         sampleFrames: measuredFrames.length,
@@ -172,5 +249,7 @@ export function SummarizePhysicsBaseline(frames) {
         droppedTimeMs: RoundMilliseconds(
             droppedTimes.reduce((total, value) => total + value, 0),
         ),
+        physicsStageMs,
+        physicsCountersPerStep,
     };
 }

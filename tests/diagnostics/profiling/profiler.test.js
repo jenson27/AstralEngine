@@ -43,6 +43,22 @@ test("records nested scopes and closes them in order", () => {
     assert.equal(frame.scopes[0].isAsync, false);
 });
 
+test("accumulates frame metrics across fixed updates", () => {
+    const profiler = new Profiler();
+    profiler.BeginFrame(2);
+
+    assert.equal(profiler.AccumulateFrameMetric("physics.bodies", 4), true);
+    assert.equal(profiler.AccumulateFrameMetric("physics.bodies", 6), true);
+    profiler.RecordFrameMetric("simulation.droppedTimeMs", 1);
+    profiler.RecordFrameMetric("simulation.droppedTimeMs", 2);
+
+    const frame = profiler.EndFrame();
+    assert.deepEqual({ ...frame.metrics }, {
+        "physics.bodies": 10,
+        "simulation.droppedTimeMs": 2,
+    });
+});
+
 test("closes ProfileScope when its callback throws", () => {
     const profiler = new Profiler();
     const expectedError = new Error("Expected callback failure.");

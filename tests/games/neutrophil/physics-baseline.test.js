@@ -99,8 +99,20 @@ test("physics baseline reports percentiles and dropped simulation time", () => {
         },
     ];
 
+    const summary = SummarizePhysicsBaseline([
+        ...warmupFrames,
+        ...measuredFrames,
+    ]);
     assert.deepEqual(
-        SummarizePhysicsBaseline([...warmupFrames, ...measuredFrames]),
+        {
+            sampleFrames: summary.sampleFrames,
+            physicsSteps: summary.physicsSteps,
+            physicsStepMsP50: summary.physicsStepMsP50,
+            physicsStepMsP95: summary.physicsStepMsP95,
+            physicsStepMsMax: summary.physicsStepMsMax,
+            droppedFrames: summary.droppedFrames,
+            droppedTimeMs: summary.droppedTimeMs,
+        },
         {
             sampleFrames: 3,
             physicsSteps: 4,
@@ -111,4 +123,65 @@ test("physics baseline reports percentiles and dropped simulation time", () => {
             droppedTimeMs: 16,
         },
     );
+    assert.deepEqual(summary.physicsStageMs["physics.broadphase"], {
+        p50: 0,
+        p95: 0,
+        max: 0,
+    });
+    assert.deepEqual(summary.physicsCountersPerStep["physics.bodies"], {
+        p50: 0,
+        p95: 0,
+        max: 0,
+    });
+});
+
+test("summarizes physics stage percentiles and per-step counters", () => {
+    const warmupFrames = Array.from(
+        { length: PhysicsBaselineWarmupFrames },
+        () => ({ scopes: [], metrics: {} }),
+    );
+    const measuredFrames = [
+        {
+            scopes: [
+                { name: "fixed-update:PhysicsSystem3D", durationMs: 1 },
+                { name: "physics.broadphase", durationMs: 0.2 },
+            ],
+            metrics: {
+                "physics.bodies": 4,
+                "physics.ccd.ms": 0.03,
+            },
+        },
+        {
+            scopes: [
+                { name: "fixed-update:PhysicsSystem3D", durationMs: 1 },
+                { name: "fixed-update:PhysicsSystem3D", durationMs: 1 },
+                { name: "physics.broadphase", durationMs: 0.4 },
+                { name: "physics.broadphase", durationMs: 0.6 },
+            ],
+            metrics: {
+                "physics.bodies": 12,
+                "physics.ccd.ms": 0.12,
+            },
+        },
+    ];
+    const summary = SummarizePhysicsBaseline([
+        ...warmupFrames,
+        ...measuredFrames,
+    ]);
+
+    assert.deepEqual(summary.physicsStageMs["physics.broadphase"], {
+        p50: 0.4,
+        p95: 0.6,
+        max: 0.6,
+    });
+    assert.deepEqual(summary.physicsStageMs["physics.ccd.ms"], {
+        p50: 0.03,
+        p95: 0.06,
+        max: 0.06,
+    });
+    assert.deepEqual(summary.physicsCountersPerStep["physics.bodies"], {
+        p50: 4,
+        p95: 6,
+        max: 6,
+    });
 });

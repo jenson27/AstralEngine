@@ -4,6 +4,7 @@ import { PhysicsBody3D } from "../components/physics-body-3d.js";
 import { Transform } from "../components/transform.js";
 import { IsEntityId } from "../core/ecs/entity-id.js";
 import { PhysicsWorld3D } from "../physics/physics-world-3d.js";
+import { ProfileScope } from "../diagnostics/profiling/profiler.js";
 
 function ReadVector3(value, name) {
     if (
@@ -126,14 +127,39 @@ export class PhysicsSystem3D {
         });
     }
 
-    FixedUpdate(scene, { deltaTime }) {
+    FixedUpdate(scene, { deltaTime, profiler }) {
         const entityManager = scene.EntityManager;
-        const bodies = CollectBodies(scene, entityManager);
-        this._world.SynchronizeBodies(bodies, deltaTime);
-        this._ApplyCommands();
-        const results = this._world.Step(deltaTime);
-        this._events = this._world.DrainEvents();
-        ApplyResults(entityManager, results);
+        const bodies = ProfileScope(
+            profiler,
+            "physics.body-collect",
+            () => CollectBodies(scene, entityManager),
+            "physics",
+        );
+        ProfileScope(
+            profiler,
+            "physics.body-sync",
+            () => this._world.SynchronizeBodies(bodies, deltaTime),
+            "physics",
+        );
+        ProfileScope(
+            profiler,
+            "physics.command-apply",
+            () => this._ApplyCommands(),
+            "physics",
+        );
+        const results = this._world.Step(deltaTime, { profiler });
+        this._events = ProfileScope(
+            profiler,
+            "physics.event-drain",
+            () => this._world.DrainEvents(),
+            "physics",
+        );
+        ProfileScope(
+            profiler,
+            "physics.result-sync",
+            () => ApplyResults(entityManager, results),
+            "physics",
+        );
     }
 
     DrainEvents() {

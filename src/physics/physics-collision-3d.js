@@ -22,6 +22,7 @@ import {
     Scale3,
     Subtract3,
 } from "./physics-math-3d.js";
+import { ProfileScope } from "../diagnostics/profiling/profiler.js";
 
 const AXIS_EPSILON = 1e-8;
 const CLIP_EPSILON = 1e-7;
@@ -599,12 +600,12 @@ function FindBoxBoxContact(left, right) {
     return { normal: minimum.normal, points };
 }
 
-function FindShapeContact(left, right) {
+function FindShapeContact(left, right, metrics = null) {
     if (left.collider.shape === "staticMesh") {
-        return FindStaticMeshContact(left, right, true);
+        return FindStaticMeshContact(left, right, true, metrics);
     }
     if (right.collider.shape === "staticMesh") {
-        return FindStaticMeshContact(right, left, false);
+        return FindStaticMeshContact(right, left, false, metrics);
     }
     if (
         left.collider.shape === "convex" &&
@@ -701,12 +702,15 @@ function GetMeshTriangleWorldVertices(meshProxy, triangleIndex) {
     });
 }
 
-function FindStaticMeshContact(meshProxy, otherProxy, meshIsLeft) {
+function FindStaticMeshContact(meshProxy, otherProxy, meshIsLeft, metrics) {
     const queryBounds = GetMeshQueryBounds(meshProxy, otherProxy);
     const triangleIndices = QueryStaticMeshTriangles(
         meshProxy.cookedGeometry,
         queryBounds,
     );
+    if (metrics) {
+        metrics["physics.mesh.triangles-tested"] += triangleIndices.length;
+    }
     let bestContact = null;
     for (const triangleIndex of triangleIndices) {
         const triangle = GetMeshTriangleWorldVertices(
@@ -817,10 +821,17 @@ function GetClosestPointOnFeature(point, feature) {
     return closestPoint;
 }
 
-function GetStaticSweepFeatures(proxy, sweptBounds) {
+function GetStaticSweepFeatures(proxy, sweptBounds, metrics) {
     if (proxy.collider.shape === "staticMesh") {
         const localBounds = GetMeshQueryBounds(proxy, sweptBounds);
-        return QueryStaticMeshTriangles(proxy.cookedGeometry, localBounds).map(
+        const triangleIndices = QueryStaticMeshTriangles(
+            proxy.cookedGeometry,
+            localBounds,
+        );
+        if (metrics) {
+            metrics["physics.mesh.triangles-tested"] += triangleIndices.length;
+        }
+        return triangleIndices.map(
             (triangleIndex) => ({
                 triangle: GetMeshTriangleWorldVertices(proxy, triangleIndex),
             }),
@@ -873,7 +884,12 @@ function SweepSphereAgainstFeatures(sphere, displacement, features) {
     return null;
 }
 
-export function FindEarliestStaticSphereImpact(body, bodies, displacement) {
+export function FindEarliestStaticSphereImpact(
+    body,
+    bodies,
+    displacement,
+    metrics = null,
+) {
     let earliestImpact = null;
     for (const [colliderIndex, collider] of body.colliders.entries()) {
         if (collider.shape !== "sphere" || collider.isTrigger) {
@@ -897,7 +913,11 @@ export function FindEarliestStaticSphereImpact(body, bodies, displacement) {
                     targetCollider,
                     targetIndex,
                 );
-                const features = GetStaticSweepFeatures(target, sweptBounds);
+                const features = GetStaticSweepFeatures(
+                    target,
+                    sweptBounds,
+                    metrics,
+                );
                 const impact = SweepSphereAgainstFeatures(
                     sphere,
                     displacement,
@@ -916,7 +936,7 @@ export function FindEarliestStaticSphereImpact(body, bodies, displacement) {
     return earliestImpact;
 }
 
-function FindContacts(bodies) {
+function FindBroadphasePairs(bodies, metrics) {
     const proxies = bodies.flatMap((body) =>
         body.colliders.map((collider, colliderIndex) =>
             CreateShapeProxy(body, collider, colliderIndex),
@@ -936,7 +956,7 @@ function FindContacts(bodies) {
             : left.colliderIndex - right.colliderIndex;
     });
 
-    const contacts = [];
+    const pairs = [];
     for (let leftIndex = 0; leftIndex < proxies.length; leftIndex += 1) {
         const first = proxies[leftIndex];
         for (
@@ -945,15 +965,23 @@ function FindContacts(bodies) {
             rightIndex += 1
         ) {
             const second = proxies[rightIndex];
+            if (metrics) {
+                metrics["physics.broadphase.x-tests"] += 1;
+            }
             if (second.minimum[0] > first.maximum[0]) {
                 break;
             }
             if (
                 first.body.entityId === second.body.entityId ||
                 (first.body.bodyType === PhysicsBodyType.Static &&
-                    second.body.bodyType === PhysicsBodyType.Static) ||
-                !OverlapsOnAllAxes(first, second)
+                    second.body.bodyType === PhysicsBodyType.Static)
             ) {
+                continue;
+            }
+            if (metrics) {
+                metrics["physics.broadphase.aabb-tests"] += 1;
+            }
+            if (!OverlapsOnAllAxes(first, second)) {
                 continue;
             }
 
@@ -961,32 +989,50 @@ function FindContacts(bodies) {
                 CompareEntityIds(first.body.entityId, second.body.entityId) <= 0
                     ? [first, second]
                     : [second, first];
-            const contact = FindShapeContact(left, right);
-            if (!contact) {
-                continue;
-            }
+            pairs.push([left, right]);
+        }
+    }
+    if (metrics) {
+        metrics["physics.broadphase.pairs"] += pairs.length;
+    }
+    return pairs;
+}
 
-            const manifoldKey = JSON.stringify([
-                left.body.entityId,
-                right.body.entityId,
-                left.colliderIndex,
-                right.colliderIndex,
-            ]);
-            for (const point of contact.points) {
-                contacts.push({
-                    key: manifoldKey,
-                    left: left.body,
-                    right: right.body,
-                    colliderA: left.colliderIndex,
-                    colliderB: right.colliderIndex,
-                    normal: contact.normal,
-                    point: point.point,
-                    penetration: point.penetration,
-                    friction: Math.sqrt(left.friction * right.friction),
-                    restitution: Math.max(left.restitution, right.restitution),
-                    isTrigger: left.isTrigger || right.isTrigger,
-                });
-            }
+function FindNarrowPhaseContacts(pairs, metrics) {
+    const contacts = [];
+    for (const [left, right] of pairs) {
+        if (metrics) {
+            metrics["physics.narrowphase.tests"] += 1;
+        }
+        const contact = FindShapeContact(left, right, metrics);
+        if (!contact) {
+            continue;
+        }
+        if (metrics) {
+            metrics["physics.contacts.manifolds"] += 1;
+            metrics["physics.contacts.points"] += contact.points.length;
+        }
+
+        const manifoldKey = JSON.stringify([
+            left.body.entityId,
+            right.body.entityId,
+            left.colliderIndex,
+            right.colliderIndex,
+        ]);
+        for (const point of contact.points) {
+            contacts.push({
+                key: manifoldKey,
+                left: left.body,
+                right: right.body,
+                colliderA: left.colliderIndex,
+                colliderB: right.colliderIndex,
+                normal: contact.normal,
+                point: point.point,
+                penetration: point.penetration,
+                friction: Math.sqrt(left.friction * right.friction),
+                restitution: Math.max(left.restitution, right.restitution),
+                isTrigger: left.isTrigger || right.isTrigger,
+            });
         }
     }
     const pointCounts = new Map();
@@ -1000,6 +1046,21 @@ function FindContacts(bodies) {
         contact.manifoldPointCount = pointCounts.get(contact.key);
     }
     return contacts;
+}
+
+function FindContacts(bodies, { profiler = null, metrics = null } = {}) {
+    const pairs = ProfileScope(
+        profiler,
+        "physics.broadphase",
+        () => FindBroadphasePairs(bodies, metrics),
+        "physics",
+    );
+    return ProfileScope(
+        profiler,
+        "physics.narrowphase",
+        () => FindNarrowPhaseContacts(pairs, metrics),
+        "physics",
+    );
 }
 
 export { FindContacts };

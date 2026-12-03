@@ -23,6 +23,7 @@ import {
     FindEarliestStaticSphereImpact,
 } from "./physics-collision-3d.js";
 import { GetCookedColliderGeometry } from "./physics-shape-cooker-3d.js";
+import { ProfileScope } from "../diagnostics/profiling/profiler.js";
 
 const SOLVER_ITERATIONS = 8;
 const POSITION_SLOP = 0.0001;
@@ -33,6 +34,46 @@ const WARM_START_DISTANCE = 0.02;
 const SLEEP_LINEAR_SPEED = 0.05;
 const SLEEP_ANGULAR_SPEED = 0.05;
 const SLEEP_DELAY = 0.5;
+const PHYSICS_FRAME_COUNTERS = [
+    "physics.bodies",
+    "physics.colliders",
+    "physics.broadphase.x-tests",
+    "physics.broadphase.aabb-tests",
+    "physics.broadphase.pairs",
+    "physics.narrowphase.tests",
+    "physics.contacts.manifolds",
+    "physics.contacts.points",
+    "physics.mesh.triangles-tested",
+    "physics.ccd.sweeps",
+    "physics.ccd.hits",
+    "physics.ccd.ms",
+    "physics.sleeping.bodies",
+];
+
+function IsProfilerCapturing(profiler) {
+    return Boolean(
+        profiler?.IsEnabled &&
+            Number.isSafeInteger(profiler.CurrentFrameNumber),
+    );
+}
+
+function CreatePhysicsMetrics(profiler) {
+    if (!IsProfilerCapturing(profiler)) {
+        return null;
+    }
+    return Object.fromEntries(
+        PHYSICS_FRAME_COUNTERS.map((name) => [name, 0]),
+    );
+}
+
+function AccumulatePhysicsMetrics(profiler, metrics) {
+    if (!metrics) {
+        return;
+    }
+    for (const [name, value] of Object.entries(metrics)) {
+        profiler.AccumulateFrameMetric(name, value);
+    }
+}
 
 function ReadVector3(value, name) {
     if (
@@ -626,7 +667,7 @@ function CorrectPenetrations(contacts) {
     }
 }
 
-function IntegrateDynamicBodies(bodies, gravity, deltaTime) {
+function IntegrateDynamicBodies(bodies, gravity, deltaTime, metrics) {
     for (const body of bodies) {
         if (
             body.bodyType !== PhysicsBodyType.Dynamic ||
@@ -644,9 +685,28 @@ function IntegrateDynamicBodies(bodies, gravity, deltaTime) {
         );
         body.force = [0, 0, 0];
         const displacement = Scale3(body.linearVelocity, deltaTime);
-        const impact = body.ccdEnabled
-            ? FindEarliestStaticSphereImpact(body, bodies, displacement)
+        const hasSphereSweep = body.ccdEnabled && body.colliders.some(
+            (collider) =>
+                collider.shape === "sphere" && !collider.isTrigger,
+        );
+        const ccdStartTime = metrics && hasSphereSweep
+            ? performance.now()
+            : 0;
+        const impact = hasSphereSweep
+            ? FindEarliestStaticSphereImpact(
+                body,
+                bodies,
+                displacement,
+                metrics,
+            )
             : null;
+        if (metrics && hasSphereSweep) {
+            metrics["physics.ccd.sweeps"] += 1;
+            metrics["physics.ccd.ms"] += performance.now() - ccdStartTime;
+            if (impact) {
+                metrics["physics.ccd.hits"] += 1;
+            }
+        }
         if (impact) {
             const distance = Length3(displacement);
             const impactFraction = Math.min(
@@ -912,35 +972,84 @@ export class PhysicsWorld3D {
         return events;
     }
 
-    Step(deltaTime, legacyDeltaTime) {
+    Step(deltaTime, options = {}) {
+        let profiler = options?.profiler ?? null;
         if (Array.isArray(deltaTime)) {
-            this.SynchronizeBodies(deltaTime, legacyDeltaTime);
-            deltaTime = legacyDeltaTime;
+            this.SynchronizeBodies(deltaTime, options);
+            deltaTime = options;
+            profiler = null;
         }
         if (!Number.isFinite(deltaTime) || deltaTime <= 0) {
             throw new RangeError("Physics step delta time must be positive.");
         }
 
         const bodies = [...this._bodies.values()];
-        IntegrateDynamicBodies(bodies, this._gravity, deltaTime);
-        const contacts = FindContacts(bodies);
+        const metrics = CreatePhysicsMetrics(profiler);
+        if (metrics) {
+            metrics["physics.bodies"] = bodies.length;
+            metrics["physics.colliders"] = bodies.reduce(
+                (count, body) => count + body.colliders.length,
+                0,
+            );
+        }
+        ProfileScope(
+            profiler,
+            "physics.integration",
+            () => IntegrateDynamicBodies(
+                bodies,
+                this._gravity,
+                deltaTime,
+                metrics,
+            ),
+            "physics",
+        );
+        const contacts = FindContacts(bodies, { profiler, metrics });
         WakeBodiesInActiveContacts(contacts);
         const solidContacts = contacts.filter((contact) => !contact.isTrigger);
-        PrepareContacts(solidContacts, this._contactCache, deltaTime);
-        for (let iteration = 0; iteration < SOLVER_ITERATIONS; iteration += 1) {
-            for (const contact of solidContacts) {
-                SolveContact(contact);
-            }
-        }
-        CorrectPenetrations(solidContacts);
-        UpdateSleepingBodies(bodies, deltaTime);
-        this._contactCache = CreateContactCache(solidContacts);
-        const currentOverlaps = CreateOverlapSnapshot(contacts);
-        this._events = CreateCollisionEvents(
-            this._overlapState,
-            currentOverlaps,
+        ProfileScope(
+            profiler,
+            "physics.solver",
+            () => {
+                PrepareContacts(solidContacts, this._contactCache, deltaTime);
+                for (
+                    let iteration = 0;
+                    iteration < SOLVER_ITERATIONS;
+                    iteration += 1
+                ) {
+                    for (const contact of solidContacts) {
+                        SolveContact(contact);
+                    }
+                }
+                CorrectPenetrations(solidContacts);
+            },
+            "physics",
         );
-        this._overlapState = currentOverlaps;
+        ProfileScope(
+            profiler,
+            "physics.sleep",
+            () => UpdateSleepingBodies(bodies, deltaTime),
+            "physics",
+        );
+        if (metrics) {
+            metrics["physics.sleeping.bodies"] = bodies.filter(
+                (body) => body.sleeping,
+            ).length;
+        }
+        ProfileScope(
+            profiler,
+            "physics.events",
+            () => {
+                this._contactCache = CreateContactCache(solidContacts);
+                const currentOverlaps = CreateOverlapSnapshot(contacts);
+                this._events = CreateCollisionEvents(
+                    this._overlapState,
+                    currentOverlaps,
+                );
+                this._overlapState = currentOverlaps;
+            },
+            "physics",
+        );
+        AccumulatePhysicsMetrics(profiler, metrics);
         return CreateStepResults(bodies);
     }
 }

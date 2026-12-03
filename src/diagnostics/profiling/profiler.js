@@ -290,6 +290,24 @@ export class Profiler {
         return true;
     }
 
+    AccumulateFrameMetric(name, value) {
+        if (!this._isEnabled || this._currentFrame === null) {
+            return false;
+        }
+
+        if (typeof name !== "string" || name.trim() === "") {
+            throw new TypeError("Profiler metric name must be non-empty.");
+        }
+
+        if (!Number.isFinite(value)) {
+            throw new TypeError("Profiler metric value must be finite.");
+        }
+
+        this._currentFrame.metrics[name] =
+            (this._currentFrame.metrics[name] ?? 0) + value;
+        return true;
+    }
+
     RecordGpuFrameTime(frameNumber, durationMs) {
         if (
             !Number.isSafeInteger(frameNumber) ||
