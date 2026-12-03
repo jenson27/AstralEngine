@@ -429,6 +429,13 @@ export class InspectorPanel {
     }
 
     async _HandleChange(event) {
+        if (this._HandleComponentCreationChange(event)) {
+            return;
+        }
+        return this._HandleInspectorFieldChange(event);
+    }
+
+    _HandleComponentCreationChange(event) {
         const componentSelect = event.target.closest(
             '[data-role="component-type"]',
         );
@@ -441,7 +448,7 @@ export class InspectorPanel {
                 fields,
             );
             this._componentView.UpdateAuthoringControls();
-            return;
+            return true;
         }
 
         const componentCreateField = event.target.closest(
@@ -452,9 +459,13 @@ export class InspectorPanel {
             this._root.contains(componentCreateField)
         ) {
             this._componentView.UpdateAuthoringControls();
-            return;
+            return true;
         }
 
+        return false;
+    }
+
+    async _HandleInspectorFieldChange(event) {
         const input = event.target.closest("[data-inspector-field]");
         if (
             !input ||
