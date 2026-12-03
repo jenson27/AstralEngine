@@ -1,0 +1,254 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ColliderSet3D } from "../../src/components/collider-set-3d.js";
+import { Parent } from "../../src/components/parent.js";
+import { PhysicsBody3D } from "../../src/components/physics-body-3d.js";
+import { Transform } from "../../src/components/transform.js";
+import { PhysicsWorld3D } from "../../src/physics/physics-world-3d.js";
+import { Scene } from "../../src/core/scene/scene.js";
+import { SystemPhase } from "../../src/core/scene/system-scheduler.js";
+import { PhysicsSystem3D } from "../../src/systems/physics-system-3d.js";
+import { TransformSnapshotSystem } from "../../src/systems/transform-snapshot-system.js";
+
+function CreateBody({
+    entityId,
+    bodyType = "dynamic",
+    mass = 1,
+    position = [0, 0, 0],
+    linearVelocity = [0, 0, 0],
+    colliders = [{ shape: "sphere", radius: 0.5, offset: [0, 0, 0] }],
+}) {
+    return {
+        entityId,
+        bodyType,
+        mass,
+        position,
+        linearVelocity,
+        colliders,
+    };
+}
+
+function CreatePhysicsScene({ parented = false } = {}) {
+    const scene = new Scene("physics-test");
+    const entityManager = scene.EntityManager;
+    const bodyEntityId = entityManager.CreateEntity();
+    const transform = new Transform();
+    const body = new PhysicsBody3D();
+    const colliders = new ColliderSet3D();
+    entityManager.AddComponent(bodyEntityId, Transform, transform);
+    entityManager.AddComponent(bodyEntityId, PhysicsBody3D, body);
+    entityManager.AddComponent(bodyEntityId, ColliderSet3D, colliders);
+
+    if (parented) {
+        const parentEntityId = entityManager.CreateEntity();
+        entityManager.AddComponent(parentEntityId, Transform, new Transform());
+        entityManager.AddComponent(
+            bodyEntityId,
+            Parent,
+            new Parent(parentEntityId),
+        );
+    }
+
+    scene.AddSystem(SystemPhase.FixedUpdate, new TransformSnapshotSystem());
+    scene.AddSystem(SystemPhase.FixedUpdate, new PhysicsSystem3D());
+    scene.Initialize();
+    return { scene, transform, body };
+}
+
+test("applies gravity to dynamic bodies and leaves static bodies fixed", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, -10, 0] });
+    const result = world.Step(
+        [
+            CreateBody({
+                entityId: "dynamic",
+                position: [0, 10, 0],
+            }),
+            CreateBody({
+                entityId: "static",
+                bodyType: "static",
+                position: [20, 10, 0],
+            }),
+        ],
+        0.5,
+    );
+
+    assert.deepEqual(result[0].linearVelocity, [0, -5, 0]);
+    assert.deepEqual(result[0].position, [0, 7.5, 0]);
+    assert.deepEqual(result[1].position, [20, 10, 0]);
+});
+
+test("resolves a sphere against a static box and removes inward velocity", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, -10, 0] });
+    const result = world.Step(
+        [
+            CreateBody({
+                entityId: "sphere",
+                position: [0, 1, 0],
+                linearVelocity: [0, -1, 0],
+            }),
+            CreateBody({
+                entityId: "floor",
+                bodyType: "static",
+                position: [0, 0, 0],
+                colliders: [
+                    {
+                        shape: "box",
+                        halfExtents: [5, 0.5, 5],
+                        offset: [0, 0, 0],
+                    },
+                ],
+            }),
+        ],
+        0.1,
+    );
+
+    assert.ok(result[0].position[1] >= 0.999);
+    assert.equal(result[0].linearVelocity[1], 0);
+    assert.deepEqual(result[1].position, [0, 0, 0]);
+});
+
+test("rejects invalid collider dimensions and offsets at the world seam", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+
+    assert.throws(
+        () =>
+            world.Step(
+                [
+                    CreateBody({
+                        entityId: "invalid-radius",
+                        colliders: [
+                            {
+                                shape: "sphere",
+                                radius: Number.NaN,
+                                offset: [0, 0, 0],
+                            },
+                        ],
+                    }),
+                ],
+                0.01,
+            ),
+        /radius must be greater than zero/,
+    );
+
+    assert.throws(
+        () =>
+            world.Step(
+                [
+                    CreateBody({
+                        entityId: "invalid-box",
+                        colliders: [
+                            {
+                                shape: "box",
+                                halfExtents: [1, 0, 1],
+                                offset: [0, 0, 0],
+                            },
+                        ],
+                    }),
+                ],
+                0.01,
+            ),
+        /half extents must contain three positive finite numbers/,
+    );
+
+    assert.throws(
+        () =>
+            world.Step(
+                [
+                    CreateBody({
+                        entityId: "invalid-offset",
+                        colliders: [
+                            {
+                                shape: "sphere",
+                                radius: 1,
+                                offset: [0, Number.POSITIVE_INFINITY, 0],
+                            },
+                        ],
+                    }),
+                ],
+                0.01,
+            ),
+        /offset must contain three finite numbers/,
+    );
+});
+
+test("resolves dynamic sphere contacts according to body mass", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const result = world.Step(
+        [
+            CreateBody({
+                entityId: "light",
+                mass: 1,
+                position: [-0.4, 0, 0],
+                linearVelocity: [1, 0, 0],
+            }),
+            CreateBody({
+                entityId: "heavy",
+                mass: 3,
+                position: [0.4, 0, 0],
+            }),
+        ],
+        0.01,
+    );
+
+    assert.ok(Math.abs(result[0].linearVelocity[0] - 0.25) < 1e-10);
+    assert.ok(Math.abs(result[1].linearVelocity[0] - 0.25) < 1e-10);
+});
+
+test("runs physics after transform snapshots in a scene fixed update", () => {
+    const { scene, transform, body } = CreatePhysicsScene();
+
+    try {
+        scene.FixedUpdate(1 / 60, 1 / 60);
+
+        assert.ok(transform.position[1] < 0);
+        assert.ok(Math.abs(body.linearVelocity[1] + 9.81 / 60) < 1e-12);
+    } finally {
+        scene.Dispose();
+    }
+});
+
+test("rejects physics bodies in a parent hierarchy", () => {
+    const { scene } = CreatePhysicsScene({ parented: true });
+
+    try {
+        assert.throws(
+            () => scene.FixedUpdate(1 / 60, 1 / 60),
+            (error) =>
+                error instanceof AggregateError &&
+                error.errors.some((cause) =>
+                    /cannot have a parent/.test(cause.message),
+                ),
+        );
+    } finally {
+        scene.Dispose();
+    }
+});
+
+test("resolves overlapping axis-aligned boxes", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const box = {
+        shape: "box",
+        halfExtents: [0.5, 0.5, 0.5],
+        offset: [0, 0, 0],
+    };
+    const result = world.Step(
+        [
+            CreateBody({
+                entityId: "dynamic-box",
+                position: [0, 0.8, 0],
+                linearVelocity: [0, -1, 0],
+                colliders: [box],
+            }),
+            CreateBody({
+                entityId: "static-box",
+                bodyType: "static",
+                position: [0, 0, 0],
+                colliders: [box],
+            }),
+        ],
+        0.1,
+    );
+
+    assert.ok(result[0].position[1] >= 0.999);
+    assert.equal(result[0].linearVelocity[1], 0);
+});

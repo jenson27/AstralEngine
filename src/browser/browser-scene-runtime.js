@@ -4,6 +4,7 @@ import { SystemPhase } from "../core/scene/system-scheduler.js";
 import { CreateSceneComponentRegistry } from "../components/register-scene-components.js";
 import { AssetScope } from "../core/assets/asset-scope.js";
 import { AngularVelocitySystem } from "../systems/angular-velocity-system.js";
+import { PhysicsSystem3D } from "../systems/physics-system-3d.js";
 import { TransformSnapshotSystem } from "../systems/transform-snapshot-system.js";
 import { CameraControlSystem } from "../systems/camera-control-system.js";
 import { TransformHierarchySystem } from "../systems/transform-hierarchy-system.js";
@@ -33,6 +34,10 @@ function CreateSystemRegistrations({
             system: new CameraControlSystem({ input: inputManager }),
         },
         ...gameSystems,
+        {
+            phase: SystemPhase.FixedUpdate,
+            system: new PhysicsSystem3D(),
+        },
         {
             phase: SystemPhase.FixedUpdate,
             system: new SpriteAnimationSystem({

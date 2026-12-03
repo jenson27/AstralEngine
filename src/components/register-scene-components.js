@@ -10,6 +10,8 @@ import { MeshRenderer } from "./graphics/mesh-renderer.js";
 import { ModelRenderer } from "./graphics/model-renderer.js";
 import { DirectionalLight } from "./graphics/directional-light.js";
 import { AngularVelocity } from "./angular-velocity.js";
+import { ColliderSet3D } from "./collider-set-3d.js";
+import { PhysicsBody3D } from "./physics-body-3d.js";
 import { SpriteRenderer } from "./graphics/sprite-renderer.js";
 import { SpriteAnimator } from "./graphics/sprite-animator.js";
 import { SceneComponentMetadata } from "./scene-component-metadata.js";
@@ -96,6 +98,44 @@ export function CreateSceneComponentRegistry() {
                     z: angularVelocity.z,
                 };
             },
+        },
+    );
+
+    registry.Register(
+        SceneComponentMetadata.PhysicsBody3D,
+        (data) => new PhysicsBody3D(data),
+        {
+            Version: 1,
+            Serialize: (physicsBody) => ({
+                bodyType: physicsBody.bodyType,
+                mass: physicsBody.mass,
+                linearVelocity: ReadVector3(
+                    physicsBody.linearVelocity,
+                    "Physics body linear velocity",
+                ),
+            }),
+        },
+    );
+
+    registry.Register(
+        SceneComponentMetadata.ColliderSet3D,
+        (data) => new ColliderSet3D(data.shapes),
+        {
+            Version: 1,
+            Serialize: (colliderSet) => ({
+                shapes: colliderSet.shapes.map((shape) => ({
+                    shape: shape.shape,
+                    offset: ReadVector3(shape.offset, "Collider offset"),
+                    ...(shape.shape === "sphere"
+                        ? { radius: shape.radius }
+                        : {
+                              halfExtents: ReadVector3(
+                                  shape.halfExtents,
+                                  "Collider half extents",
+                              ),
+                          }),
+                })),
+            }),
         },
     );
 

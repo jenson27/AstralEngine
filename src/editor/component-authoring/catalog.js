@@ -1,7 +1,9 @@
 import { AngularVelocity } from "../../components/angular-velocity.js";
+import { ColliderSet3D } from "../../components/collider-set-3d.js";
 import { CameraController } from "../../components/graphics/camera-controller.js";
 import { Camera } from "../../components/graphics/camera.js";
 import { DirectionalLight } from "../../components/graphics/directional-light.js";
+import { PhysicsBody3D } from "../../components/physics-body-3d.js";
 import { SpriteRenderer } from "../../components/graphics/sprite-renderer.js";
 import {
     CreateComponentTypeMetadata,
@@ -11,6 +13,7 @@ import { SceneComponentMetadata } from "../../components/scene-component-metadat
 import { GetSceneAssetReferences } from "../../core/scene/scene-asset-references.js";
 import { InspectorComponentRegistry } from "../panels/inspector/component-registry.js";
 import { AngularVelocityInspector } from "../panels/inspector/components/angular-velocity-inspector.js";
+import { ColliderSet3DInspector } from "../panels/inspector/components/collider-set-3d-inspector.js";
 import { CameraControllerInspector } from "../panels/inspector/components/camera-controller-inspector.js";
 import { CameraInspector } from "../panels/inspector/components/camera-inspector.js";
 import { DirectionalLightInspector } from "../panels/inspector/components/directional-light-inspector.js";
@@ -19,6 +22,7 @@ import { ModelRendererInspector } from "../panels/inspector/components/model-ren
 import { SpriteAnimatorInspector } from "../panels/inspector/components/sprite-animator-inspector.js";
 import { SpriteRendererInspector } from "../panels/inspector/components/sprite-renderer-inspector.js";
 import { ParentInspector } from "../panels/inspector/components/parent-inspector.js";
+import { PhysicsBody3DInspector } from "../panels/inspector/components/physics-body-3d-inspector.js";
 import { TransformInspector } from "../panels/inspector/components/transform-inspector.js";
 import {
     CreateMeshRenderer,
@@ -269,6 +273,16 @@ export function CreateEditorComponentAuthoringCatalog() {
         title: "Angular Velocity",
         create: () => new AngularVelocity(),
         inspector: AngularVelocityInspector,
+    });
+    catalog.Register(SceneComponentMetadata.PhysicsBody3D, {
+        title: "Physics Body 3D",
+        create: () => new PhysicsBody3D(),
+        inspector: PhysicsBody3DInspector,
+    });
+    catalog.Register(SceneComponentMetadata.ColliderSet3D, {
+        title: "Collider Set 3D",
+        create: () => new ColliderSet3D(),
+        inspector: ColliderSet3DInspector,
     });
     catalog.Register(SceneComponentMetadata.Camera, {
         title: "Camera",

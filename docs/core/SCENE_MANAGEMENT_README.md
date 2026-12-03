@@ -37,6 +37,7 @@ The Engine owns browser update cadence. `SceneManager` forwards fixed-update and
 - `meshRenderer` asset references are checked against the scene's `assets` list during document validation
 - `modelRenderer.data.modelAssetId` must also be in `assets`; the built-in codec resolves it through `ResolveModelHandle` from the scene asset scope during scene building
 - `spriteAnimator.data.animationAssetId` must be in `assets`; scene asset reference collection and validation handle this reference
+- A physics entity needs `transform`, `physicsBody3D`, and `colliderSet3D` components to be simulated; `PhysicsSystem3D` throws during fixed update if that entity has a `parent` component
 
 ## Loading and switching
 

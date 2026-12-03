@@ -51,4 +51,5 @@ See the [Engine Documentation](SRC_README.md) for the documentation index. See t
 - The engine uses ECS entities, components, systems, JSON scenes, asset loading, and camera controls.
 - The renderer supports cameras, depth testing, textured meshes, and built-in 3D primitives.
 - The current shader does not use normals, lighting, or shadows.
-- Physics and an in-engine debug inspector are not implemented yet.
+- The engine includes a basic 3D physics system for dynamic and static bodies with sphere and axis-aligned box colliders; see [Physics 3D](core/PHYSICS_3D_README.md).
+- An in-engine debug inspector is not implemented yet.

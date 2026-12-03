@@ -10,6 +10,7 @@
 
 - [Engine](core/ENGINE_README.md) - Frame timing and system scheduling
 - [Entity Manager](core/ENTITY_MANAGER_README.md) - Entities, component storage, queries, and deferred changes
+- [Physics 3D](core/PHYSICS_3D_README.md) - Gravity, rigid body settings, colliders, and collision response
 - [Scene Management](core/SCENE_MANAGEMENT_README.md) - Scene loading, switching, update, and cleanup
 - [Transform Hierarchy](core/TRANSFORM_HIERARCHY_README.md) - Parent links, world matrices, and hierarchy changes
 - [Input](core/INPUT_README.md) - Browser input events and named actions

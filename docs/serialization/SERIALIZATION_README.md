@@ -82,12 +82,16 @@ The serialization layer converts registered JavaScript objects to versioned reco
 - `modelRenderer` - Model asset ID
 - `spriteRenderer` - Billboard mode, tint, and render order
 - `spriteAnimator` - Animation asset ID and optional initial clip
+- `physicsBody3D` - Body type, mass, and linear velocity
+- `colliderSet3D` - Sphere and box collider shapes with offsets
 
 - Vectors must contain exactly three finite numbers
 - Camera and controller settings are validated on both serialization and deserialization
 - `meshRenderer` serialization requires non-empty asset IDs on its handles
 - `modelRenderer` serialization requires a non-empty model asset ID on its handle
 - `spriteAnimator` serialization stores its animation asset ID and stores `initialClip` only when it is set
+- `physicsBody3D` requires a supported body type, positive mass, and a three-value finite velocity
+- `colliderSet3D` requires at least one valid sphere or box shape
 
 ## JSON format rules
 
