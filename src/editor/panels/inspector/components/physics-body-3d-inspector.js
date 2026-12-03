@@ -21,6 +21,7 @@ function Render(container, { component }) {
         component.bodyType,
         [
             ["dynamic", "Dynamic"],
+            ["kinematic", "Kinematic"],
             ["static", "Static"],
         ],
     );

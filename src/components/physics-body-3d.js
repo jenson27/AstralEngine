@@ -1,6 +1,7 @@
 export const PhysicsBodyType = Object.freeze({
     Static: "static",
     Dynamic: "dynamic",
+    Kinematic: "kinematic",
 });
 
 function ReadVector3(value, name) {
@@ -21,7 +22,7 @@ function ReadAngularVelocity(value) {
 
 export function ValidatePhysicsBody3DSettings(settings) {
     if (!Object.values(PhysicsBodyType).includes(settings.bodyType)) {
-        throw new TypeError("Physics body type must be static or dynamic.");
+        throw new TypeError("Physics body type must be static, dynamic, or kinematic.");
     }
     if (!Number.isFinite(settings.mass) || settings.mass <= 0) {
         throw new RangeError("Physics body mass must be greater than zero.");

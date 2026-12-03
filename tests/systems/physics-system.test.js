@@ -368,3 +368,137 @@ test("applies collider friction and restitution during contact solving", () => {
     assert.ok(result[0].linearVelocity[1] > 1.9);
     assert.ok(result[0].linearVelocity[0] < 1);
 });
+
+test("moves kinematic bodies from Transform and transfers their velocity", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const dynamicBody = CreateBody({
+        entityId: "player-sphere",
+        position: [1.1, 0, 0],
+    });
+    const kinematicBody = CreateBody({
+        entityId: "moving-platform",
+        bodyType: "kinematic",
+        colliders: [
+            {
+                shape: "box",
+                halfExtents: [0.5, 0.5, 0.5],
+                offset: [0, 0, 0],
+            },
+        ],
+    });
+
+    world.SynchronizeBodies([dynamicBody, kinematicBody], 0.1);
+    world.Step(0.1);
+    world.SynchronizeBodies([
+        dynamicBody,
+        { ...kinematicBody, position: [0.2, 0, 0] },
+    ], 0.1);
+    const result = world.Step(0.1);
+
+    assert.ok(result[0].linearVelocity[0] > 0.5);
+    assert.ok(Math.abs(result[1].linearVelocity[0] - 2) < 1e-10);
+});
+
+test("publishes contact begin, stay, and end transitions", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, -10, 0] });
+    const sphere = CreateBody({
+        entityId: "contact-sphere",
+        position: [0, 1, 0],
+    });
+    const floor = CreateBody({
+        entityId: "contact-floor",
+        bodyType: "static",
+        colliders: [
+            {
+                shape: "box",
+                halfExtents: [5, 0.5, 5],
+                offset: [0, 0, 0],
+            },
+        ],
+    });
+
+    world.SynchronizeBodies([sphere, floor], 1 / 60);
+    world.Step(1 / 60);
+    assert.equal(world.DrainEvents()[0].type, "contact-begin");
+
+    world.SynchronizeBodies([sphere, floor], 1 / 60);
+    world.Step(1 / 60);
+    assert.equal(world.DrainEvents()[0].type, "contact-stay");
+
+    world.SynchronizeBodies([sphere], 1 / 60);
+    world.Step(1 / 60);
+    assert.equal(world.DrainEvents()[0].type, "contact-end");
+});
+
+test("triggers publish overlap transitions without solver response", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const sphere = CreateBody({
+        entityId: "trigger-sphere",
+        position: [0.9, 0, 0],
+    });
+    const trigger = CreateBody({
+        entityId: "trigger-volume",
+        bodyType: "static",
+        colliders: [
+            {
+                shape: "box",
+                halfExtents: [1, 1, 1],
+                offset: [0, 0, 0],
+                isTrigger: true,
+            },
+        ],
+    });
+
+    world.SynchronizeBodies([sphere, trigger], 0.1);
+    const beginResult = world.Step(0.1);
+    assert.equal(beginResult[0].position[0], 0.9);
+    assert.equal(world.DrainEvents()[0].type, "trigger-begin");
+
+    world.SynchronizeBodies([sphere, trigger], 0.1);
+    world.Step(0.1);
+    assert.equal(world.DrainEvents()[0].type, "trigger-stay");
+
+    world.SynchronizeBodies([sphere], 0.1);
+    world.Step(0.1);
+    assert.equal(world.DrainEvents()[0].type, "trigger-end");
+});
+
+test("queues physics forces, impulses, velocity, gravity, and event access", () => {
+    const scene = new Scene("physics-command-test");
+    const entityId = scene.EntityManager.CreateEntity();
+    const transform = new Transform();
+    const body = new PhysicsBody3D();
+    scene.EntityManager.AddComponent(entityId, Transform, transform);
+    scene.EntityManager.AddComponent(entityId, PhysicsBody3D, body);
+    scene.EntityManager.AddComponent(
+        entityId,
+        ColliderSet3D,
+        new ColliderSet3D(),
+    );
+    const physicsSystem = new PhysicsSystem3D({
+        world: new PhysicsWorld3D({ gravity: [0, 0, 0] }),
+    });
+    scene.AddSystem(SystemPhase.FixedUpdate, new TransformSnapshotSystem());
+    scene.AddSystem(SystemPhase.FixedUpdate, physicsSystem);
+    scene.Initialize();
+
+    try {
+        physicsSystem.API.ApplyImpulse(entityId, [2, 0, 0]);
+        scene.FixedUpdate(0.1, 0.1);
+        assert.equal(body.linearVelocity[0], 2);
+
+        physicsSystem.API.ApplyForce(entityId, [10, 0, 0]);
+        scene.FixedUpdate(0.1, 0.2);
+        assert.equal(body.linearVelocity[0], 3);
+
+        physicsSystem.API.SetLinearVelocity(entityId, [0, 0, 0]);
+        physicsSystem.API.SetAngularVelocity(entityId, [0, 1, 0]);
+        physicsSystem.API.SetGravity([0, -10, 0]);
+        scene.FixedUpdate(0.1, 0.3);
+        assert.equal(body.linearVelocity[1], -1);
+        assert.ok(transform.rotation[1] > 0);
+        assert.deepEqual(physicsSystem.API.DrainEvents(), []);
+    } finally {
+        scene.Dispose();
+    }
+});

@@ -5,6 +5,7 @@ const DEFAULT_SHAPE = Object.freeze({
     rotation: Object.freeze([0, 0, 0]),
     friction: 0.5,
     restitution: 0,
+    isTrigger: false,
 });
 
 function ValidateVector3(value, index, fieldName, positive = false) {
@@ -57,6 +58,11 @@ export function ValidateColliderShape3D(shape, index) {
             `Collider shape ${index} restitution must be from zero to one.`,
         );
     }
+    if (shape.isTrigger != null && typeof shape.isTrigger !== "boolean") {
+        throw new TypeError(
+            `Collider shape ${index} isTrigger must be a boolean.`,
+        );
+    }
 
     if (shape.shape === "sphere") {
         if (!Number.isFinite(shape.radius) || shape.radius <= 0) {
@@ -83,6 +89,7 @@ function NormalizeShape(shape, index) {
     const rotation = [...(shape.rotation ?? [0, 0, 0])];
     const friction = shape.friction ?? 0.5;
     const restitution = shape.restitution ?? 0;
+    const isTrigger = shape.isTrigger ?? false;
 
     if (shape.shape === "sphere") {
         return {
@@ -92,6 +99,7 @@ function NormalizeShape(shape, index) {
             rotation,
             friction,
             restitution,
+            isTrigger,
         };
     }
 
@@ -102,6 +110,7 @@ function NormalizeShape(shape, index) {
         rotation,
         friction,
         restitution,
+        isTrigger,
     };
 }
 

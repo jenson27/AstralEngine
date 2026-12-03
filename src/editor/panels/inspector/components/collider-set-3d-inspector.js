@@ -45,6 +45,16 @@ function Render(container, { component }) {
                 ["box", "Box"],
             ],
         );
+        CreateSelect(
+            container,
+            `Shape ${index + 1} collision mode`,
+            `${shapePrefix}collisionMode`,
+            shape.isTrigger ? "trigger" : "solid",
+            [
+                ["solid", "Solid"],
+                ["trigger", "Trigger"],
+            ],
+        );
 
         CreateVectorFields(
             container,
@@ -117,6 +127,7 @@ function ResizeShapes(shapes, input, readNumber) {
             rotation: [0, 0, 0],
             friction: 0.5,
             restitution: 0,
+            isTrigger: false,
         });
     }
     shapes.length = count;
@@ -173,6 +184,8 @@ function ApplyShapeEdit(shapes, property, input, readNumber) {
         shape.friction = readNumber(input);
     } else if (shapeProperty === "restitution") {
         shape.restitution = readNumber(input);
+    } else if (shapeProperty === "collisionMode") {
+        shape.isTrigger = input.value === "trigger";
     } else {
         throw new Error("Unknown Collider Set field.");
     }
@@ -202,6 +215,9 @@ function Sync({ component }) {
         });
         values[`${shapePrefix}friction`] = shape.friction;
         values[`${shapePrefix}restitution`] = shape.restitution;
+        values[`${shapePrefix}collisionMode`] = shape.isTrigger
+            ? "trigger"
+            : "solid";
         if (shape.shape === "sphere") {
             values[`${shapePrefix}radius`] = shape.radius;
         } else {

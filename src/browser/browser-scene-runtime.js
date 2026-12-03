@@ -16,6 +16,7 @@ import { SpriteAnimationSystem } from "../systems/sprite-animation-system.js";
 function CreateSystemRegistrations({
     renderer,
     inputManager,
+    physicsSystem,
     gameSystems,
     spriteAnimationEvents,
     spriteActionRegistry,
@@ -36,7 +37,7 @@ function CreateSystemRegistrations({
         ...gameSystems,
         {
             phase: SystemPhase.FixedUpdate,
-            system: new PhysicsSystem3D(),
+            system: physicsSystem,
         },
         {
             phase: SystemPhase.FixedUpdate,
@@ -72,8 +73,10 @@ export function CreateBrowserSceneManager({
         sceneLoader,
         (_url, assetScope) => {
             const spriteAnimationEvents = new SpriteAnimationEventQueue();
+            const physicsSystem = new PhysicsSystem3D();
             const gameSystems = game.CreateSystems({
                 input: inputManager,
+                physics: physicsSystem.API,
                 QueueSpriteAnimationEvent: (entityId, eventName, payload) =>
                     spriteAnimationEvents.Enqueue(
                         entityId,
@@ -90,6 +93,7 @@ export function CreateBrowserSceneManager({
                 systems: CreateSystemRegistrations({
                     renderer,
                     inputManager,
+                    physicsSystem,
                     gameSystems,
                     spriteAnimationEvents,
                     spriteActionRegistry,

@@ -105,18 +105,7 @@ export function CreateSceneComponentRegistry() {
         SceneComponentMetadata.PhysicsBody3D,
         (data) => new PhysicsBody3D(data),
         {
-            Version: 2,
-            Migrate: (data, version) => {
-                if (version !== 1) {
-                    throw new Error(
-                        `Unsupported Physics Body 3D version ${version}.`,
-                    );
-                }
-                return {
-                    ...data,
-                    angularVelocity: data.angularVelocity ?? [0, 0, 0],
-                };
-            },
+            Version: 1,
             Serialize: (physicsBody) => ({
                 bodyType: physicsBody.bodyType,
                 mass: physicsBody.mass,
@@ -136,23 +125,7 @@ export function CreateSceneComponentRegistry() {
         SceneComponentMetadata.ColliderSet3D,
         (data) => new ColliderSet3D(data.shapes),
         {
-            Version: 2,
-            Migrate: (data, version) => {
-                if (version !== 1) {
-                    throw new Error(
-                        `Unsupported Collider Set 3D version ${version}.`,
-                    );
-                }
-                return {
-                    ...data,
-                    shapes: data.shapes.map((shape) => ({
-                        ...shape,
-                        rotation: shape.rotation ?? [0, 0, 0],
-                        friction: shape.friction ?? 0.5,
-                        restitution: shape.restitution ?? 0,
-                    })),
-                };
-            },
+            Version: 1,
             Serialize: (colliderSet) => ({
                 shapes: colliderSet.shapes.map((shape) => ({
                     shape: shape.shape,
@@ -163,6 +136,7 @@ export function CreateSceneComponentRegistry() {
                     ),
                     friction: shape.friction,
                     restitution: shape.restitution,
+                    isTrigger: shape.isTrigger,
                     ...(shape.shape === "sphere"
                         ? { radius: shape.radius }
                         : {

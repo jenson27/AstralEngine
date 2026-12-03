@@ -48,6 +48,7 @@ function CreateShapeProxy(body, collider, colliderIndex) {
         orientation,
         friction: collider.friction ?? 0.5,
         restitution: collider.restitution ?? 0,
+        isTrigger: collider.isTrigger ?? false,
     };
 
     if (collider.shape === "sphere") {
@@ -571,11 +572,14 @@ function FindContacts(bodies) {
                     key: manifoldKey,
                     left: left.body,
                     right: right.body,
+                    colliderA: left.colliderIndex,
+                    colliderB: right.colliderIndex,
                     normal: contact.normal,
                     point: point.point,
                     penetration: point.penetration,
                     friction: Math.sqrt(left.friction * right.friction),
                     restitution: Math.max(left.restitution, right.restitution),
+                    isTrigger: left.isTrigger || right.isTrigger,
                 });
             }
         }

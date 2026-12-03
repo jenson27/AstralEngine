@@ -56,7 +56,7 @@ test("registers physics components for versioned scene save and load", () => {
 
     assert.deepEqual(registry.SerializeComponent(body.component), {
         typeId: "physicsBody3D",
-        version: 2,
+        version: 1,
         data: {
             bodyType: "dynamic",
             mass: 2,
@@ -66,7 +66,7 @@ test("registers physics components for versioned scene save and load", () => {
     });
     assert.deepEqual(registry.SerializeComponent(colliders.component), {
         typeId: "colliderSet3D",
-        version: 2,
+        version: 1,
         data: {
             shapes: [
                 {
@@ -76,6 +76,7 @@ test("registers physics components for versioned scene save and load", () => {
                     rotation: [0, 0, 0],
                     friction: 0.5,
                     restitution: 0,
+                    isTrigger: false,
                 },
                 {
                     shape: "box",
@@ -84,13 +85,14 @@ test("registers physics components for versioned scene save and load", () => {
                     rotation: [0, 0, 0],
                     friction: 0.5,
                     restitution: 0,
+                    isTrigger: false,
                 },
             ],
         },
     });
 });
 
-test("migrates version 1 physics component data with new defaults", () => {
+test("loads version 1 physics component data with new defaults", () => {
     const registry = CreateSceneComponentRegistry();
     const body = registry.DeserializeComponent({
         typeId: "physicsBody3D",
@@ -115,4 +117,5 @@ test("migrates version 1 physics component data with new defaults", () => {
     assert.deepEqual(colliders.shapes[0].rotation, [0, 0, 0]);
     assert.equal(colliders.shapes[0].friction, 0.5);
     assert.equal(colliders.shapes[0].restitution, 0);
+    assert.equal(colliders.shapes[0].isTrigger, false);
 });

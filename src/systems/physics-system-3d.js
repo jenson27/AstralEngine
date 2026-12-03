@@ -2,7 +2,19 @@ import { ColliderSet3D } from "../components/collider-set-3d.js";
 import { Parent } from "../components/parent.js";
 import { PhysicsBody3D } from "../components/physics-body-3d.js";
 import { Transform } from "../components/transform.js";
+import { IsEntityId } from "../core/ecs/entity-id.js";
 import { PhysicsWorld3D } from "../physics/physics-world-3d.js";
+
+function ReadVector3(value, name) {
+    if (
+        !Array.isArray(value) ||
+        value.length !== 3 ||
+        !value.every(Number.isFinite)
+    ) {
+        throw new TypeError(name + " must contain three finite numbers.");
+    }
+    return [...value];
+}
 
 function CollectBodies(scene, entityManager) {
     const bodies = [];
@@ -74,21 +86,106 @@ function ApplyResults(entityManager, results) {
 
 export class PhysicsSystem3D {
     constructor({ world = new PhysicsWorld3D() } = {}) {
+        const requiredMethods = [
+            "SynchronizeBodies",
+            "Step",
+            "ApplyForce",
+            "ApplyImpulse",
+            "SetLinearVelocity",
+            "SetAngularVelocity",
+            "SetGravity",
+            "DrainEvents",
+        ];
         if (
             !world ||
-            typeof world.SynchronizeBodies !== "function" ||
-            typeof world.Step !== "function"
+            requiredMethods.some((method) => typeof world[method] !== "function")
         ) {
             throw new TypeError("PhysicsSystem3D requires a physics world.");
         }
         this._world = world;
+        this._commands = [];
+        this._events = [];
+        this.API = Object.freeze({
+            ApplyForce: (entityId, force) =>
+                this._QueueBodyCommand("apply-force", entityId, force),
+            ApplyImpulse: (entityId, impulse) =>
+                this._QueueBodyCommand("apply-impulse", entityId, impulse),
+            SetLinearVelocity: (entityId, velocity) =>
+                this._QueueBodyCommand("set-linear-velocity", entityId, velocity),
+            SetAngularVelocity: (entityId, velocity) =>
+                this._QueueBodyCommand("set-angular-velocity", entityId, velocity),
+            SetGravity: (gravity) => {
+                this._commands.push({
+                    type: "set-gravity",
+                    value: ReadVector3(gravity, "Physics gravity"),
+                });
+            },
+            DrainEvents: () => this.DrainEvents(),
+        });
     }
 
     FixedUpdate(scene, { deltaTime }) {
         const entityManager = scene.EntityManager;
         const bodies = CollectBodies(scene, entityManager);
-        this._world.SynchronizeBodies(bodies);
+        this._world.SynchronizeBodies(bodies, deltaTime);
+        this._ApplyCommands();
         const results = this._world.Step(deltaTime);
+        this._events = this._world.DrainEvents();
         ApplyResults(entityManager, results);
+    }
+
+    DrainEvents() {
+        const events = this._events;
+        this._events = [];
+        return events;
+    }
+
+    Shutdown() {
+        this._commands.length = 0;
+        this._events.length = 0;
+        this._world.SynchronizeBodies([]);
+    }
+
+    _QueueBodyCommand(type, entityId, value) {
+        if (!IsEntityId(entityId)) {
+            throw new TypeError("Physics commands need a valid entity ID.");
+        }
+        this._commands.push({
+            type,
+            entityId,
+            value: ReadVector3(value, `Physics ${type} value`),
+        });
+    }
+
+    _ApplyCommands() {
+        const commands = this._commands;
+        this._commands = [];
+        for (const command of commands) {
+            switch (command.type) {
+                case "apply-force":
+                    this._world.ApplyForce(command.entityId, command.value);
+                    break;
+                case "apply-impulse":
+                    this._world.ApplyImpulse(command.entityId, command.value);
+                    break;
+                case "set-linear-velocity":
+                    this._world.SetLinearVelocity(
+                        command.entityId,
+                        command.value,
+                    );
+                    break;
+                case "set-angular-velocity":
+                    this._world.SetAngularVelocity(
+                        command.entityId,
+                        command.value,
+                    );
+                    break;
+                case "set-gravity":
+                    this._world.SetGravity(command.value);
+                    break;
+                default:
+                    throw new Error(`Unknown Physics command "${command.type}".`);
+            }
+        }
     }
 }

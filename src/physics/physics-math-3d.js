@@ -116,6 +116,31 @@ export function IntegrateQuaternion(quaternion, angularVelocity, deltaTime) {
     );
 }
 
+export function GetAngularVelocityBetweenQuaternions(
+    previous,
+    current,
+    deltaTime,
+) {
+    if (!Number.isFinite(deltaTime) || deltaTime <= 0) {
+        throw new RangeError("Angular velocity delta time must be positive.");
+    }
+
+    let delta = MultiplyQuaternions(current, ConjugateQuaternion(previous));
+    if (delta[3] < 0) {
+        delta = delta.map((value) => -value);
+    }
+
+    const scalar = Math.max(-1, Math.min(1, delta[3]));
+    const angle = 2 * Math.acos(scalar);
+    const sine = Math.sqrt(Math.max(1 - scalar * scalar, 0));
+    if (sine < 1e-8 || angle < 1e-8) {
+        return [0, 0, 0];
+    }
+
+    const scale = angle / (sine * deltaTime);
+    return [delta[0] * scale, delta[1] * scale, delta[2] * scale];
+}
+
 function MultiplyQuaternionRaw(left, right) {
     return [
         left[3] * right[0] + left[0] * right[3] +
