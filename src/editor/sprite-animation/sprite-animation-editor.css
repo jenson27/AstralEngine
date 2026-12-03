@@ -58,7 +58,7 @@
 .sprite-animation-duration-input { width:100%; box-sizing:border-box; padding:.2rem !important; font-size:.7rem !important; }
 .sprite-animation-duration-error { color:#ff9a91; font-size:.62rem; line-height:1.2; }
 .sprite-animation-frame-trigger { position:absolute; top:.2rem; left:.2rem; max-width:calc(100% - 2rem); overflow:hidden; padding:.1rem .25rem; border-radius:.2rem; color:#f2c66d; background:#171c24; font-size:.62rem; text-overflow:ellipsis; white-space:nowrap; }
-.sprite-animation-frame-remove { position:absolute; top:.2rem; right:.2rem; z-index:2; display:grid; place-items:center; width:1.5rem; height:1.5rem; padding:0 !important; color:#ffaaa2 !important; opacity:0; pointer-events:none; }
+.sprite-animation-editor .sprite-animation-frame-remove { position:absolute; top:.2rem; right:.2rem; z-index:2; display:grid; place-items:center; box-sizing:border-box; width:1.5rem; height:1.5rem; padding:0 !important; color:#ffaaa2 !important; line-height:1; text-align:center; opacity:0; pointer-events:none; }
 .sprite-animation-frame:hover .sprite-animation-frame-remove, .sprite-animation-frame:focus-within .sprite-animation-frame-remove { opacity:1; pointer-events:auto; }
 .sprite-animation-frame-remove:focus-visible { opacity:1; outline:1px solid #72b7ff; }
 .sprite-animation-field { display:flex; flex-direction:column; gap:.3rem; margin:.65rem 0; color:#aab7c8; font-size:.75rem; }
