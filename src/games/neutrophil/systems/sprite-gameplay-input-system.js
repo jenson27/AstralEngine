@@ -1,5 +1,5 @@
-import { SpriteAnimator } from "../components/graphics/sprite-animator.js";
-import { PlayerControlled } from "../components/gameplay/player-controlled.js";
+import { SpriteAnimator } from "../../../components/graphics/sprite-animator.js";
+import { PlayerControlled } from "../components/player-controlled.js";
 
 export class SpriteGameplayInputSystem {
     constructor({ input, QueueSpriteAnimationEvent }) {

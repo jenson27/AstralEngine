@@ -2,7 +2,7 @@
 
 import { StartBrowserGame } from "./browser/browser-application.js";
 import { AstralLogger } from "./diagnostics/logger.js";
-import { NeutrophilGame } from "./games/neutrophil-game.js";
+import { NeutrophilGame } from "./games/neutrophil/game.js";
 
 const canvas = document.getElementById("game-canvas");
 const status = document.getElementById("engine-status");

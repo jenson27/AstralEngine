@@ -21,7 +21,7 @@ import { CreateEditorComponentAuthoringCatalog } from "./component-authoring/cat
 import { EditorSceneAuthoringController } from "./scene/scene-authoring-controller.js";
 import { EditorShell } from "./ui/editor-shell.js";
 import { RegisterEditorPanels } from "./panels/register-editor-panels.js";
-import { NeutrophilGame } from "../games/neutrophil-game.js";
+import { NeutrophilGame } from "../games/neutrophil/game.js";
 
 const root = document.getElementById("editor-shell");
 const canvas = document.getElementById("game-canvas");

@@ -139,7 +139,7 @@ The sprite systems load sprite-sheet animation data, advance animation clips, an
 - `src/systems/sprite-animation-system.js`
 - `src/systems/sprite-animation-event-queue.js`
 - `src/systems/sprite-action-registry.js`
-- `src/systems/sprite-gameplay-input-system.js`
+- `src/games/neutrophil/systems/sprite-gameplay-input-system.js`
 - `src/systems/render-system.js`
 - `src/components/register-scene-components.js`
 - `src/core/scene/scene-asset-references.js`
@@ -147,7 +147,7 @@ The sprite systems load sprite-sheet animation data, advance animation clips, an
 - `src/editor/component-authoring/sprite-animator-authoring.js`
 - `src/editor/panels/inspector/components/sprite-renderer-inspector.js`
 - `src/editor/panels/inspector/components/sprite-animator-inspector.js`
-- `src/games/neutrophil-game.js`
+- `src/games/neutrophil/game.js`
 - `src/browser/browser-application.js`
 - `assets/animations/neutrophil.sprite-animation.json`
 - `assets/asset-manifest.json`

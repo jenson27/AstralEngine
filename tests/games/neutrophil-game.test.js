@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { CreateSceneComponentRegistry } from "../../src/components/register-scene-components.js";
 import { SceneComponentMetadata } from "../../src/components/scene-component-metadata.js";
-import { HitPoints } from "../../src/components/gameplay/hit-points.js";
-import { PlayerControlled } from "../../src/components/gameplay/player-controlled.js";
+import { HitPoints } from "../../src/games/neutrophil/components/hit-points.js";
+import { PlayerControlled } from "../../src/games/neutrophil/components/player-controlled.js";
 import { CreateEditorComponentAuthoringCatalog } from "../../src/editor/component-authoring/catalog.js";
-import { NeutrophilGame } from "../../src/games/neutrophil-game.js";
+import { NeutrophilGame } from "../../src/games/neutrophil/game.js";
 import { Scene } from "../../src/core/scene/scene.js";
 import { SpriteActionRegistry } from "../../src/systems/sprite-action-registry.js";
-import { SpriteGameplayInputSystem } from "../../src/systems/sprite-gameplay-input-system.js";
+import { SpriteGameplayInputSystem } from "../../src/games/neutrophil/systems/sprite-gameplay-input-system.js";
 
 test("registers version 1 scene and editor component metadata", () => {
     const sceneTypes = CreateSceneComponentRegistry();

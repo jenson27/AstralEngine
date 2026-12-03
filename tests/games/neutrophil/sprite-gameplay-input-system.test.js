@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PlayerControlled } from "../../src/components/gameplay/player-controlled.js";
-import { SpriteAnimator } from "../../src/components/graphics/sprite-animator.js";
-import { SpriteGameplayInputSystem } from "../../src/systems/sprite-gameplay-input-system.js";
+import { PlayerControlled } from "../../../src/games/neutrophil/components/player-controlled.js";
+import { SpriteAnimator } from "../../../src/components/graphics/sprite-animator.js";
+import { SpriteGameplayInputSystem } from "../../../src/games/neutrophil/systems/sprite-gameplay-input-system.js";
 
 test("queues attack only for active player-controlled sprite animators", () => {
     const componentsByEntity = new Map([

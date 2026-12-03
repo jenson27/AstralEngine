@@ -161,5 +161,5 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 - `src/systems/sprite-animation-system.js`
 - `src/systems/sprite-animation-event-queue.js`
 - `src/systems/sprite-action-registry.js`
-- `src/systems/sprite-gameplay-input-system.js`
+- `src/games/neutrophil/systems/sprite-gameplay-input-system.js`
 - `src/graphics/assets/sprite-animation-loader.js`
