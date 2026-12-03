@@ -36,6 +36,13 @@ export function CreateField(
     return CreateLabeledControl(container, labelText, fieldId, input);
 }
 
+export function CreateTextAreaField(container, labelText, fieldId, value) {
+    const input = document.createElement("textarea");
+    input.dataset.inspectorField = fieldId;
+    input.value = value;
+    return CreateLabeledControl(container, labelText, fieldId, input);
+}
+
 export function CreateSelect(container, labelText, fieldId, value, options) {
     const select = document.createElement("select");
     select.dataset.inspectorField = fieldId;

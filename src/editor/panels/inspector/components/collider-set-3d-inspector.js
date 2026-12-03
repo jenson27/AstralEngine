@@ -3,6 +3,7 @@ import {
     CreateConditionalGroup,
     CreateField,
     CreateSelect,
+    CreateTextAreaField,
     CreateVectorFields,
 } from "../field-controls.js";
 import { AreDataValuesEqual } from "../component-value-utils.js";
@@ -18,6 +19,10 @@ function CopyShapes(colliderSet) {
         ...(shape.shape === "box"
             ? { halfExtents: [...shape.halfExtents] }
             : {}),
+        ...(shape.vertices
+            ? { vertices: shape.vertices.map((vertex) => [...vertex]) }
+            : {}),
+        ...(shape.indices ? { indices: [...shape.indices] } : {}),
     }));
 }
 
@@ -43,6 +48,8 @@ function Render(container, { component }) {
             [
                 ["sphere", "Sphere"],
                 ["box", "Box"],
+                ["convex", "Convex"],
+                ["staticMesh", "Static Mesh"],
             ],
         );
         CreateSelect(
@@ -105,6 +112,43 @@ function Render(container, { component }) {
             shape.shape === "box" ? shape.halfExtents : [0.5, 0.5, 0.5],
             `${shapePrefix}halfExtents`,
         );
+        const convexFields = CreateConditionalGroup(
+            container,
+            shapeField,
+            "convex",
+        );
+        CreateTextAreaField(
+            convexFields,
+            "Vertices (JSON)",
+            `${shapePrefix}vertices`,
+            JSON.stringify(shape.vertices ?? [
+                [0, 0, 0],
+                [1, 0, 0],
+                [0, 1, 0],
+                [0, 0, 1],
+            ]),
+        );
+        const meshFields = CreateConditionalGroup(
+            container,
+            shapeField,
+            "staticMesh",
+        );
+        CreateTextAreaField(
+            meshFields,
+            "Vertices (JSON)",
+            `${shapePrefix}vertices`,
+            JSON.stringify(shape.vertices ?? [
+                [0, 0, 0],
+                [1, 0, 0],
+                [0, 1, 0],
+            ]),
+        );
+        CreateTextAreaField(
+            meshFields,
+            "Triangle indices (JSON)",
+            `${shapePrefix}indices`,
+            JSON.stringify(shape.indices ?? [0, 1, 2]),
+        );
     }
 }
 
@@ -146,13 +190,55 @@ function SetShapeType(shape, input) {
         shape.shape = "sphere";
         shape.radius ??= 0.5;
         delete shape.halfExtents;
+        delete shape.vertices;
+        delete shape.indices;
     } else if (input.value === "box") {
         shape.shape = "box";
         shape.halfExtents ??= [0.5, 0.5, 0.5];
         delete shape.radius;
+        delete shape.vertices;
+        delete shape.indices;
+    } else if (input.value === "convex") {
+        shape.shape = "convex";
+        if (!Array.isArray(shape.vertices) || shape.vertices.length < 4) {
+            shape.vertices = [
+                [0, 0, 0],
+                [1, 0, 0],
+                [0, 1, 0],
+                [0, 0, 1],
+            ];
+        }
+        delete shape.radius;
+        delete shape.halfExtents;
+        delete shape.indices;
+    } else if (input.value === "staticMesh") {
+        shape.shape = "staticMesh";
+        if (!Array.isArray(shape.vertices) || shape.vertices.length < 3) {
+            shape.vertices = [
+                [0, 0, 0],
+                [1, 0, 0],
+                [0, 1, 0],
+            ];
+        }
+        shape.indices ??= [0, 1, 2];
+        delete shape.radius;
+        delete shape.halfExtents;
     } else {
         throw new Error("Unknown Collider Set shape.");
     }
+}
+
+function ReadJsonArray(value, fieldName) {
+    let parsed;
+    try {
+        parsed = JSON.parse(value);
+    } catch (error) {
+        throw new TypeError(`${fieldName} must be valid JSON.`, { cause: error });
+    }
+    if (!Array.isArray(parsed)) {
+        throw new TypeError(`${fieldName} must be a JSON array.`);
+    }
+    return parsed;
 }
 
 function ApplyShapeEdit(shapes, property, input, readNumber) {
@@ -186,6 +272,10 @@ function ApplyShapeEdit(shapes, property, input, readNumber) {
         shape.restitution = readNumber(input);
     } else if (shapeProperty === "collisionMode") {
         shape.isTrigger = input.value === "trigger";
+    } else if (shapeProperty === "vertices") {
+        shape.vertices = ReadJsonArray(input.value, "Collider vertices");
+    } else if (shapeProperty === "indices") {
+        shape.indices = ReadJsonArray(input.value, "Collider indices");
     } else {
         throw new Error("Unknown Collider Set field.");
     }
@@ -220,10 +310,15 @@ function Sync({ component }) {
             : "solid";
         if (shape.shape === "sphere") {
             values[`${shapePrefix}radius`] = shape.radius;
-        } else {
+        } else if (shape.shape === "box") {
             shape.halfExtents.forEach((value, axis) => {
                 values[`${shapePrefix}halfExtents.${axis}`] = value;
             });
+        } else {
+            values[`${shapePrefix}vertices`] = JSON.stringify(shape.vertices);
+            if (shape.shape === "staticMesh") {
+                values[`${shapePrefix}indices`] = JSON.stringify(shape.indices);
+            }
         }
     }
     return values;

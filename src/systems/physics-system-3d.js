@@ -40,6 +40,8 @@ function CollectBodies(scene, entityManager) {
             entityId,
             bodyType: physicsBody.bodyType,
             mass: physicsBody.mass,
+            ccdEnabled: physicsBody.ccdEnabled,
+            allowSleep: physicsBody.allowSleep,
             position: transform.position,
             rotation: transform.rotation,
             linearVelocity: physicsBody.linearVelocity,

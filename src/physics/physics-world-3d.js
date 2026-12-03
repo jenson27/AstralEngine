@@ -18,7 +18,11 @@ import {
     Subtract3,
     IntegrateQuaternion,
 } from "./physics-math-3d.js";
-import { FindContacts } from "./physics-collision-3d.js";
+import {
+    FindContacts,
+    FindEarliestStaticSphereImpact,
+} from "./physics-collision-3d.js";
+import { GetCookedColliderGeometry } from "./physics-shape-cooker-3d.js";
 
 const SOLVER_ITERATIONS = 8;
 const POSITION_SLOP = 0.0001;
@@ -26,6 +30,9 @@ const POSITION_CORRECTION = 1;
 const POSITION_ITERATIONS = 8;
 const RESTITUTION_THRESHOLD = 1;
 const WARM_START_DISTANCE = 0.02;
+const SLEEP_LINEAR_SPEED = 0.05;
+const SLEEP_ANGULAR_SPEED = 0.05;
+const SLEEP_DELAY = 0.5;
 
 function ReadVector3(value, name) {
     if (
@@ -40,17 +47,26 @@ function ReadVector3(value, name) {
 
 function NormalizeCollider(collider, index) {
     ValidateColliderShape3D(collider, index);
-    return {
+    const normalized = {
         shape: collider.shape,
         offset: [...(collider.offset ?? [0, 0, 0])],
         rotation: [...(collider.rotation ?? [0, 0, 0])],
         friction: collider.friction ?? 0.5,
         restitution: collider.restitution ?? 0,
         isTrigger: collider.isTrigger ?? false,
-        ...(collider.shape === "sphere"
-            ? { radius: collider.radius }
-            : { halfExtents: [...collider.halfExtents] }),
     };
+    if (collider.shape === "sphere") {
+        normalized.radius = collider.radius;
+    } else if (collider.shape === "box") {
+        normalized.halfExtents = [...collider.halfExtents];
+    } else {
+        normalized.cookedGeometry = GetCookedColliderGeometry(collider);
+        normalized.vertices = collider.vertices;
+        if (collider.shape === "staticMesh") {
+            normalized.indices = collider.indices;
+        }
+    }
+    return normalized;
 }
 
 function CreateBodyDescriptor(body) {
@@ -74,11 +90,29 @@ function CreateBodyDescriptor(body) {
     if (!Array.isArray(body.colliders) || body.colliders.length === 0) {
         throw new TypeError("Physics bodies must have at least one collider.");
     }
+    const ccdEnabled = body.ccdEnabled ?? false;
+    const allowSleep = body.allowSleep ?? true;
+    if (typeof ccdEnabled !== "boolean") {
+        throw new TypeError("Physics body CCD setting must be a boolean.");
+    }
+    if (typeof allowSleep !== "boolean") {
+        throw new TypeError("Physics body sleep setting must be a boolean.");
+    }
+
+    const colliders = body.colliders.map(NormalizeCollider);
+    if (
+        body.bodyType !== PhysicsBodyType.Static &&
+        colliders.some((collider) => collider.shape === "staticMesh")
+    ) {
+        throw new TypeError("Static mesh colliders require a static body.");
+    }
 
     return {
         entityId: body.entityId,
         bodyType: body.bodyType,
         mass: body.mass,
+        ccdEnabled,
+        allowSleep,
         position: ReadVector3(body.position, "Physics body position"),
         rotation: QuaternionFromEuler(
             ReadVector3(body.rotation ?? [0, 0, 0], "Physics body rotation"),
@@ -91,13 +125,16 @@ function CreateBodyDescriptor(body) {
             body.angularVelocity ?? [0, 0, 0],
             "Physics body angular velocity",
         ),
-        colliders: body.colliders.map(NormalizeCollider),
+        colliders,
     };
 }
 
 function GetColliderVolume(collider) {
     if (collider.shape === "sphere") {
         return (4 / 3) * Math.PI * collider.radius ** 3;
+    }
+    if (collider.shape === "convex") {
+        return collider.cookedGeometry.volume;
     }
     return (
         8 *
@@ -126,9 +163,9 @@ function ComputeMassProperties(mass, colliders) {
     const localCenterOfMass = [0, 0, 0];
     for (let index = 0; index < colliders.length; index += 1) {
         const weight = volumes[index] / totalVolume;
+        const center = colliderCenter(colliders[index]);
         for (let axis = 0; axis < 3; axis += 1) {
-            localCenterOfMass[axis] +=
-                colliders[index].offset[axis] * weight;
+            localCenterOfMass[axis] += center[axis] * weight;
         }
     }
 
@@ -141,7 +178,7 @@ function ComputeMassProperties(mass, colliders) {
             const moment = (2 / 5) * shapeMass * collider.radius ** 2;
             shapeInertia = [moment, 0, 0, 0, moment, 0, 0, 0, moment];
         } else {
-            const [x, y, z] = collider.halfExtents;
+            const [x, y, z] = GetColliderHalfExtents(collider);
             shapeInertia = [
                 (shapeMass / 3) * (y * y + z * z),
                 0,
@@ -165,13 +202,41 @@ function ComputeMassProperties(mass, colliders) {
         AddParallelAxisInertia(
             inertia,
             shapeMass,
-            Subtract3(collider.offset, localCenterOfMass),
+            Subtract3(colliderCenter(collider), localCenterOfMass),
         );
     }
 
     return {
         localCenterOfMass,
         inverseInertiaLocal: InvertMatrix3(inertia),
+    };
+}
+
+function colliderCenter(collider) {
+    if (collider.shape !== "convex") {
+        return [...collider.offset];
+    }
+    return Add3(
+        collider.offset,
+        Rotate3(
+            QuaternionFromEuler(collider.rotation),
+            collider.cookedGeometry.centerOfMass,
+        ),
+    );
+}
+
+function GetColliderHalfExtents(collider) {
+    if (collider.shape === "box") {
+        return collider.halfExtents;
+    }
+    const { minimum, maximum } = collider.cookedGeometry.bounds;
+    return maximum.map((value, axis) => (value - minimum[axis]) * 0.5);
+}
+
+function CreateEmptyMassProperties() {
+    return {
+        localCenterOfMass: [0, 0, 0],
+        inverseInertiaLocal: new Array(9).fill(0),
     };
 }
 
@@ -183,14 +248,17 @@ function GetBodyOrigin(body) {
 }
 
 function CreateRuntimeBody(descriptor) {
-    const massProperties = ComputeMassProperties(
-        descriptor.mass,
-        descriptor.colliders,
-    );
+    const massProperties = descriptor.bodyType === PhysicsBodyType.Static
+        ? CreateEmptyMassProperties()
+        : ComputeMassProperties(descriptor.mass, descriptor.colliders);
     const body = {
         entityId: descriptor.entityId,
         bodyType: descriptor.bodyType,
         mass: descriptor.mass,
+        ccdEnabled: descriptor.ccdEnabled,
+        allowSleep: descriptor.allowSleep,
+        sleeping: false,
+        sleepTimer: 0,
         position: [...descriptor.position],
         rotation: [...descriptor.rotation],
         linearVelocity: [...descriptor.linearVelocity],
@@ -218,6 +286,11 @@ function UpdateInverseMassAndInertia(body) {
         body.inverseInertiaWorld = new Array(9).fill(0);
         return;
     }
+    if (body.sleeping) {
+        body.inverseMass = 0;
+        body.inverseInertiaWorld = new Array(9).fill(0);
+        return;
+    }
 
     body.inverseMass = 1 / body.mass;
     body.inverseInertiaWorld = RotateInertiaTensor(
@@ -226,14 +299,25 @@ function UpdateInverseMassAndInertia(body) {
     );
 }
 
+function WakeBody(body) {
+    if (body.bodyType !== PhysicsBodyType.Dynamic) {
+        return;
+    }
+    body.sleeping = false;
+    body.sleepTimer = 0;
+    UpdateInverseMassAndInertia(body);
+}
+
 function SynchronizeRuntimeBody(body, descriptor, deltaTime) {
     const oldOrigin = GetBodyOrigin(body);
     const oldRotation = [...body.rotation];
-    const massProperties = ComputeMassProperties(
-        descriptor.mass,
-        descriptor.colliders,
-    );
+    const massChanged = body.mass !== descriptor.mass;
+    const massProperties = body.bodyType === PhysicsBodyType.Static
+        ? CreateEmptyMassProperties()
+        : ComputeMassProperties(descriptor.mass, descriptor.colliders);
     body.mass = descriptor.mass;
+    body.ccdEnabled = descriptor.ccdEnabled;
+    body.allowSleep = descriptor.allowSleep;
     body.colliders = descriptor.colliders;
     body.localCenterOfMass = massProperties.localCenterOfMass;
     body.inverseInertiaLocal = massProperties.inverseInertiaLocal;
@@ -273,6 +357,9 @@ function SynchronizeRuntimeBody(body, descriptor, deltaTime) {
             oldOrigin,
             Rotate3(body.rotation, body.localCenterOfMass),
         );
+    }
+    if (massChanged || !body.allowSleep) {
+        WakeBody(body);
     }
     UpdateInverseMassAndInertia(body);
 }
@@ -541,7 +628,10 @@ function CorrectPenetrations(contacts) {
 
 function IntegrateDynamicBodies(bodies, gravity, deltaTime) {
     for (const body of bodies) {
-        if (body.bodyType !== PhysicsBodyType.Dynamic) {
+        if (
+            body.bodyType !== PhysicsBodyType.Dynamic ||
+            body.sleeping
+        ) {
             continue;
         }
         const acceleration = Add3(
@@ -553,10 +643,30 @@ function IntegrateDynamicBodies(bodies, gravity, deltaTime) {
             Scale3(acceleration, deltaTime),
         );
         body.force = [0, 0, 0];
-        body.position = Add3(
-            body.position,
-            Scale3(body.linearVelocity, deltaTime),
-        );
+        const displacement = Scale3(body.linearVelocity, deltaTime);
+        const impact = body.ccdEnabled
+            ? FindEarliestStaticSphereImpact(body, bodies, displacement)
+            : null;
+        if (impact) {
+            const distance = Length3(displacement);
+            const impactFraction = Math.min(
+                1,
+                impact.fraction + 1e-4 / Math.max(distance, 1e-4),
+            );
+            body.position = Add3(
+                body.position,
+                Scale3(displacement, impactFraction),
+            );
+            const inwardSpeed = Dot3(body.linearVelocity, impact.normal);
+            if (inwardSpeed > 0) {
+                body.linearVelocity = Subtract3(
+                    body.linearVelocity,
+                    Scale3(impact.normal, inwardSpeed),
+                );
+            }
+        } else {
+            body.position = Add3(body.position, displacement);
+        }
         body.rotation = IntegrateQuaternion(
             body.rotation,
             body.angularVelocity,
@@ -566,6 +676,54 @@ function IntegrateDynamicBodies(bodies, gravity, deltaTime) {
             body.inverseInertiaLocal,
             body.rotation,
         );
+    }
+}
+
+function WakeBodiesInActiveContacts(contacts) {
+    for (const contact of contacts) {
+        if (contact.isTrigger) {
+            continue;
+        }
+        if (
+            contact.left.sleeping &&
+            contact.right.bodyType === PhysicsBodyType.Dynamic &&
+            !contact.right.sleeping
+        ) {
+            WakeBody(contact.left);
+        }
+        if (
+            contact.right.sleeping &&
+            contact.left.bodyType === PhysicsBodyType.Dynamic &&
+            !contact.left.sleeping
+        ) {
+            WakeBody(contact.right);
+        }
+    }
+}
+
+function UpdateSleepingBodies(bodies, deltaTime) {
+    for (const body of bodies) {
+        if (body.bodyType !== PhysicsBodyType.Dynamic || !body.allowSleep) {
+            body.sleepTimer = 0;
+            continue;
+        }
+        if (
+            Length3(body.linearVelocity) > SLEEP_LINEAR_SPEED ||
+            Length3(body.angularVelocity) > SLEEP_ANGULAR_SPEED
+        ) {
+            body.sleepTimer = 0;
+            continue;
+        }
+
+        body.sleepTimer += deltaTime;
+        if (body.sleepTimer < SLEEP_DELAY || body.sleeping) {
+            continue;
+        }
+        body.sleeping = true;
+        body.sleepTimer = 0;
+        body.linearVelocity = [0, 0, 0];
+        body.angularVelocity = [0, 0, 0];
+        UpdateInverseMassAndInertia(body);
     }
 }
 
@@ -707,6 +865,7 @@ export class PhysicsWorld3D {
         if (!body || body.bodyType !== PhysicsBodyType.Dynamic) {
             return false;
         }
+        WakeBody(body);
         body.force = Add3(body.force, vector);
         return true;
     }
@@ -717,6 +876,7 @@ export class PhysicsWorld3D {
         if (!body || body.bodyType !== PhysicsBodyType.Dynamic) {
             return false;
         }
+        WakeBody(body);
         body.linearVelocity = Add3(
             body.linearVelocity,
             Scale3(vector, body.inverseMass),
@@ -730,6 +890,7 @@ export class PhysicsWorld3D {
         if (!body || body.bodyType !== PhysicsBodyType.Dynamic) {
             return false;
         }
+        WakeBody(body);
         body.linearVelocity = vector;
         return true;
     }
@@ -740,6 +901,7 @@ export class PhysicsWorld3D {
         if (!body || body.bodyType !== PhysicsBodyType.Dynamic) {
             return false;
         }
+        WakeBody(body);
         body.angularVelocity = vector;
         return true;
     }
@@ -762,6 +924,7 @@ export class PhysicsWorld3D {
         const bodies = [...this._bodies.values()];
         IntegrateDynamicBodies(bodies, this._gravity, deltaTime);
         const contacts = FindContacts(bodies);
+        WakeBodiesInActiveContacts(contacts);
         const solidContacts = contacts.filter((contact) => !contact.isTrigger);
         PrepareContacts(solidContacts, this._contactCache, deltaTime);
         for (let iteration = 0; iteration < SOLVER_ITERATIONS; iteration += 1) {
@@ -770,6 +933,7 @@ export class PhysicsWorld3D {
             }
         }
         CorrectPenetrations(solidContacts);
+        UpdateSleepingBodies(bodies, deltaTime);
         this._contactCache = CreateContactCache(solidContacts);
         const currentOverlaps = CreateOverlapSnapshot(contacts);
         this._events = CreateCollisionEvents(

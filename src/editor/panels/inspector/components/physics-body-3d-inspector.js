@@ -10,6 +10,8 @@ function CopySettings(physicsBody) {
         mass: physicsBody.mass,
         linearVelocity: [...physicsBody.linearVelocity],
         angularVelocity: [...physicsBody.angularVelocity],
+        ccdEnabled: physicsBody.ccdEnabled,
+        allowSleep: physicsBody.allowSleep,
     };
 }
 
@@ -38,6 +40,26 @@ function Render(container, { component }) {
         component.angularVelocity,
         `${FIELD_PREFIX}angularVelocity`,
     );
+    CreateSelect(
+        container,
+        "Continuous collision detection",
+        `${FIELD_PREFIX}ccdEnabled`,
+        component.ccdEnabled ? "enabled" : "disabled",
+        [
+            ["disabled", "Disabled"],
+            ["enabled", "Enabled"],
+        ],
+    );
+    CreateSelect(
+        container,
+        "Allow sleeping",
+        `${FIELD_PREFIX}allowSleep`,
+        component.allowSleep ? "enabled" : "disabled",
+        [
+            ["enabled", "Enabled"],
+            ["disabled", "Disabled"],
+        ],
+    );
 }
 
 function Apply({ component, input, fieldId, readNumber }) {
@@ -59,6 +81,10 @@ function Apply({ component, input, fieldId, readNumber }) {
             throw new Error("Unknown Physics Body field.");
         }
         settings.angularVelocity[axis] = readNumber(input);
+    } else if (property === "ccdEnabled") {
+        settings.ccdEnabled = input.value === "enabled";
+    } else if (property === "allowSleep") {
+        settings.allowSleep = input.value === "enabled";
     } else {
         throw new Error("Unknown Physics Body field.");
     }
@@ -70,6 +96,12 @@ function Sync({ component }) {
     return {
         [`${FIELD_PREFIX}bodyType`]: component.bodyType,
         [`${FIELD_PREFIX}mass`]: component.mass,
+        [`${FIELD_PREFIX}ccdEnabled`]: component.ccdEnabled
+            ? "enabled"
+            : "disabled",
+        [`${FIELD_PREFIX}allowSleep`]: component.allowSleep
+            ? "enabled"
+            : "disabled",
         ...Object.fromEntries(
             component.angularVelocity.map((value, axis) => [
                 `${FIELD_PREFIX}angularVelocity.${axis}`,

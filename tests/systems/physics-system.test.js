@@ -502,3 +502,59 @@ test("queues physics forces, impulses, velocity, gravity, and event access", () 
         scene.Dispose();
     }
 });
+
+test("PhysicsSystem3D forwards body CCD settings to the world", () => {
+    const scene = new Scene("physics-system-ccd");
+    const entityManager = scene.EntityManager;
+    const movingEntityId = entityManager.CreateEntity();
+    const movingTransform = new Transform();
+    movingTransform.position = [-5, 0, 0];
+    entityManager.AddComponent(movingEntityId, Transform, movingTransform);
+    entityManager.AddComponent(
+        movingEntityId,
+        PhysicsBody3D,
+        new PhysicsBody3D({
+            linearVelocity: [1000, 0, 0],
+            ccdEnabled: true,
+        }),
+    );
+    entityManager.AddComponent(
+        movingEntityId,
+        ColliderSet3D,
+        new ColliderSet3D([{ shape: "sphere", radius: 0.25 }]),
+    );
+
+    const wallEntityId = entityManager.CreateEntity();
+    entityManager.AddComponent(wallEntityId, Transform, new Transform());
+    entityManager.AddComponent(
+        wallEntityId,
+        PhysicsBody3D,
+        new PhysicsBody3D({ bodyType: "static" }),
+    );
+    entityManager.AddComponent(
+        wallEntityId,
+        ColliderSet3D,
+        new ColliderSet3D([
+            { shape: "box", halfExtents: [0.05, 2, 2] },
+        ]),
+    );
+
+    scene.AddSystem(
+        SystemPhase.FixedUpdate,
+        new PhysicsSystem3D({
+            world: new PhysicsWorld3D({ gravity: [0, 0, 0] }),
+        }),
+    );
+    scene.Initialize();
+    try {
+        scene.FixedUpdate(0.01, 0.01);
+        const movingBody = entityManager.GetComponent(
+            movingEntityId,
+            PhysicsBody3D,
+        );
+        assert.ok(movingTransform.position[0] < 0);
+        assert.ok(Math.abs(movingBody.linearVelocity[0]) < 1e-6);
+    } finally {
+        scene.Dispose();
+    }
+});

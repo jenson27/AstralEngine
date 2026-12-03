@@ -28,6 +28,33 @@ function ReadVector3(value, name) {
     return [...value];
 }
 
+function SerializeColliderShape(shape) {
+    const serialized = {
+        shape: shape.shape,
+        offset: ReadVector3(shape.offset, "Collider offset"),
+        rotation: ReadVector3(shape.rotation, "Collider rotation"),
+        friction: shape.friction,
+        restitution: shape.restitution,
+        isTrigger: shape.isTrigger,
+    };
+    if (shape.shape === "sphere") {
+        serialized.radius = shape.radius;
+    } else if (shape.shape === "box") {
+        serialized.halfExtents = ReadVector3(
+            shape.halfExtents,
+            "Collider half extents",
+        );
+    } else {
+        serialized.vertices = shape.vertices.map((vertex) =>
+            ReadVector3(vertex, "Collider vertex"),
+        );
+        if (shape.shape === "staticMesh") {
+            serialized.indices = [...shape.indices];
+        }
+    }
+    return serialized;
+}
+
 function ValidateAngularVelocity(angularVelocity) {
     if (
         ![
@@ -117,6 +144,8 @@ export function CreateSceneComponentRegistry() {
                     physicsBody.angularVelocity,
                     "Physics body angular velocity",
                 ),
+                ccdEnabled: physicsBody.ccdEnabled,
+                allowSleep: physicsBody.allowSleep,
             }),
         },
     );
@@ -127,25 +156,7 @@ export function CreateSceneComponentRegistry() {
         {
             Version: 1,
             Serialize: (colliderSet) => ({
-                shapes: colliderSet.shapes.map((shape) => ({
-                    shape: shape.shape,
-                    offset: ReadVector3(shape.offset, "Collider offset"),
-                    rotation: ReadVector3(
-                        shape.rotation,
-                        "Collider rotation",
-                    ),
-                    friction: shape.friction,
-                    restitution: shape.restitution,
-                    isTrigger: shape.isTrigger,
-                    ...(shape.shape === "sphere"
-                        ? { radius: shape.radius }
-                        : {
-                              halfExtents: ReadVector3(
-                                  shape.halfExtents,
-                                  "Collider half extents",
-                              ),
-                          }),
-                })),
+                shapes: colliderSet.shapes.map(SerializeColliderShape),
             }),
         },
     );

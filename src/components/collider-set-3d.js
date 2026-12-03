@@ -8,6 +8,26 @@ const DEFAULT_SHAPE = Object.freeze({
     isTrigger: false,
 });
 
+function ValidateVertices(vertices, index, shapeName, minimumCount) {
+    if (!Array.isArray(vertices) || vertices.length < minimumCount) {
+        throw new TypeError(
+            `Collider shape ${index} ${shapeName} needs at least ${minimumCount} vertices.`,
+        );
+    }
+    for (let vertexIndex = 0; vertexIndex < vertices.length; vertexIndex += 1) {
+        const vertex = vertices[vertexIndex];
+        if (
+            !Array.isArray(vertex) ||
+            vertex.length !== 3 ||
+            !vertex.every(Number.isFinite)
+        ) {
+            throw new TypeError(
+                `Collider shape ${index} vertex ${vertexIndex} must contain three finite numbers.`,
+            );
+        }
+    }
+}
+
 function ValidateVector3(value, index, fieldName, positive = false) {
     if (!Array.isArray(value) || value.length !== 3) {
         throw new TypeError(
@@ -78,6 +98,31 @@ export function ValidateColliderShape3D(shape, index) {
         return;
     }
 
+    if (shape.shape === "convex") {
+        ValidateVertices(shape.vertices, index, "convex", 4);
+        return;
+    }
+
+    if (shape.shape === "staticMesh") {
+        ValidateVertices(shape.vertices, index, "static mesh", 3);
+        if (
+            !Array.isArray(shape.indices) ||
+            shape.indices.length < 3 ||
+            shape.indices.length % 3 !== 0 ||
+            !shape.indices.every(
+                (vertexIndex) =>
+                    Number.isSafeInteger(vertexIndex) &&
+                    vertexIndex >= 0 &&
+                    vertexIndex < shape.vertices.length,
+            )
+        ) {
+            throw new TypeError(
+                `Collider shape ${index} static mesh indices must be valid triangles.`,
+            );
+        }
+        return;
+    }
+
     throw new TypeError(
         `Collider shape ${index} must be a sphere or box.`,
     );
@@ -103,9 +148,34 @@ function NormalizeShape(shape, index) {
         };
     }
 
+    if (shape.shape === "box") {
+        return {
+            shape: "box",
+            halfExtents: [...shape.halfExtents],
+            offset,
+            rotation,
+            friction,
+            restitution,
+            isTrigger,
+        };
+    }
+
+    if (shape.shape === "convex") {
+        return {
+            shape: "convex",
+            vertices: shape.vertices.map((vertex) => [...vertex]),
+            offset,
+            rotation,
+            friction,
+            restitution,
+            isTrigger,
+        };
+    }
+
     return {
-        shape: "box",
-        halfExtents: [...shape.halfExtents],
+        shape: "staticMesh",
+        vertices: shape.vertices.map((vertex) => [...vertex]),
+        indices: [...shape.indices],
         offset,
         rotation,
         friction,

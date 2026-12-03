@@ -46,11 +46,27 @@ test("registers physics components for versioned scene save and load", () => {
         bodyType: "dynamic",
         mass: 2,
         linearVelocity: [1, 2, 3],
+        ccdEnabled: true,
+        allowSleep: false,
     });
     const colliders = registry.CreateComponent("colliderSet3D", {
         shapes: [
             { shape: "sphere", radius: 0.75, offset: [0, 0, 0] },
             { shape: "box", halfExtents: [1, 2, 3], offset: [1, 0, 0] },
+            {
+                shape: "convex",
+                vertices: [
+                    [0, 0, 0],
+                    [1, 0, 0],
+                    [0, 1, 0],
+                    [0, 0, 1],
+                ],
+            },
+            {
+                shape: "staticMesh",
+                vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+                indices: [0, 1, 2],
+            },
         ],
     });
 
@@ -62,6 +78,8 @@ test("registers physics components for versioned scene save and load", () => {
             mass: 2,
             linearVelocity: [1, 2, 3],
             angularVelocity: [0, 0, 0],
+            ccdEnabled: true,
+            allowSleep: false,
         },
     });
     assert.deepEqual(registry.SerializeComponent(colliders.component), {
@@ -86,6 +104,30 @@ test("registers physics components for versioned scene save and load", () => {
                     friction: 0.5,
                     restitution: 0,
                     isTrigger: false,
+                },
+                {
+                    shape: "convex",
+                    offset: [0, 0, 0],
+                    rotation: [0, 0, 0],
+                    friction: 0.5,
+                    restitution: 0,
+                    isTrigger: false,
+                    vertices: [
+                        [0, 0, 0],
+                        [1, 0, 0],
+                        [0, 1, 0],
+                        [0, 0, 1],
+                    ],
+                },
+                {
+                    shape: "staticMesh",
+                    offset: [0, 0, 0],
+                    rotation: [0, 0, 0],
+                    friction: 0.5,
+                    restitution: 0,
+                    isTrigger: false,
+                    vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+                    indices: [0, 1, 2],
                 },
             ],
         },
@@ -114,6 +156,8 @@ test("loads version 1 physics component data with new defaults", () => {
     }).component;
 
     assert.deepEqual(body.angularVelocity, [0, 0, 0]);
+    assert.equal(body.ccdEnabled, false);
+    assert.equal(body.allowSleep, true);
     assert.deepEqual(colliders.shapes[0].rotation, [0, 0, 0]);
     assert.equal(colliders.shapes[0].friction, 0.5);
     assert.equal(colliders.shapes[0].restitution, 0);

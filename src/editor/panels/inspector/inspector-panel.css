@@ -197,6 +197,7 @@
 .inspector-component-add select,
 .inspector-field input,
 .inspector-field select,
+.inspector-field textarea,
 .editor-asset-select-field select {
     width: 100%;
     min-width: 0;
@@ -208,8 +209,15 @@
     font: inherit;
 }
 
+.inspector-field textarea {
+    min-height: 5rem;
+    resize: vertical;
+    font-family: var(--font-mono, monospace);
+}
+
 .inspector-field input[aria-invalid="true"],
 .inspector-field select[aria-invalid="true"],
+.inspector-field textarea[aria-invalid="true"],
 .editor-asset-select-field select[aria-invalid="true"] {
     border-color: #f08a86;
 }

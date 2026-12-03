@@ -51,9 +51,23 @@ test("Inspector edits body and multiple collider settings", () => {
         fieldId: "physicsBody3D.angularVelocity.1",
         readNumber: (input) => Number(input.value),
     });
+    bodyInspector.apply({
+        component: body,
+        input: { value: "enabled" },
+        fieldId: "physicsBody3D.ccdEnabled",
+        readNumber: (input) => Number(input.value),
+    });
+    bodyInspector.apply({
+        component: body,
+        input: { value: "disabled" },
+        fieldId: "physicsBody3D.allowSleep",
+        readNumber: (input) => Number(input.value),
+    });
     assert.equal(body.bodyType, "static");
     assert.equal(body.mass, 3);
     assert.equal(body.angularVelocity[1], 2);
+    assert.equal(body.ccdEnabled, true);
+    assert.equal(body.allowSleep, false);
 
     colliderInspector.apply({
         component: colliders,
@@ -104,4 +118,26 @@ test("Inspector edits body and multiple collider settings", () => {
     assert.equal(colliders.shapes[1].friction, 0.8);
     assert.equal(colliders.shapes[1].restitution, 0.25);
     assert.equal(colliders.shapes[1].isTrigger, true);
+
+    colliderInspector.apply({
+        component: colliders,
+        input: { value: "convex" },
+        fieldId: "colliderSet3D.shapes.1.shape",
+        readNumber: (input) => Number(input.value),
+    });
+    colliderInspector.apply({
+        component: colliders,
+        input: {
+            value: JSON.stringify([
+                [0, 0, 0],
+                [1, 0, 0],
+                [0, 1, 0],
+                [0, 0, 1],
+            ]),
+        },
+        fieldId: "colliderSet3D.shapes.1.vertices",
+        readNumber: (input) => Number(input.value),
+    });
+    assert.equal(colliders.shapes[1].shape, "convex");
+    assert.equal(colliders.shapes[1].vertices.length, 4);
 });

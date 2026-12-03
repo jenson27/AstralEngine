@@ -30,6 +30,15 @@ export function ValidatePhysicsBody3DSettings(settings) {
 
     ReadVector3(settings.linearVelocity, "Physics body linear velocity");
     ReadAngularVelocity(settings.angularVelocity ?? [0, 0, 0]);
+    if (
+        settings.ccdEnabled != null &&
+        typeof settings.ccdEnabled !== "boolean"
+    ) {
+        throw new TypeError("Physics body CCD setting must be a boolean.");
+    }
+    if (settings.allowSleep != null && typeof settings.allowSleep !== "boolean") {
+        throw new TypeError("Physics body sleep setting must be a boolean.");
+    }
 }
 
 export class PhysicsBody3D {
@@ -40,8 +49,17 @@ export class PhysicsBody3D {
         mass = 1,
         linearVelocity = [0, 0, 0],
         angularVelocity = [0, 0, 0],
+        ccdEnabled = false,
+        allowSleep = true,
     } = {}) {
-        this.SetSettings({ bodyType, mass, linearVelocity, angularVelocity });
+        this.SetSettings({
+            bodyType,
+            mass,
+            linearVelocity,
+            angularVelocity,
+            ccdEnabled,
+            allowSleep,
+        });
     }
 
     SetSettings(settings) {
@@ -55,6 +73,8 @@ export class PhysicsBody3D {
             angularVelocity: ReadAngularVelocity(
                 settings?.angularVelocity ?? [0, 0, 0],
             ),
+            ccdEnabled: settings?.ccdEnabled ?? false,
+            allowSleep: settings?.allowSleep ?? true,
         };
         ValidatePhysicsBody3DSettings(nextSettings);
 
@@ -62,5 +82,7 @@ export class PhysicsBody3D {
         this.mass = nextSettings.mass;
         this.linearVelocity = nextSettings.linearVelocity;
         this.angularVelocity = nextSettings.angularVelocity;
+        this.ccdEnabled = nextSettings.ccdEnabled;
+        this.allowSleep = nextSettings.allowSleep;
     }
 }
