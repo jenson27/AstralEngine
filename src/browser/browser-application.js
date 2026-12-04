@@ -3,7 +3,7 @@
 import { BrowserPlatform } from "../platform/browser-platform.js";
 import { BrowserInputSource } from "../platform/browser-input-source.js";
 import { InputManager } from "../core/input/input-manager.js";
-import { WebGPURenderer } from "../graphics/webgpu-renderer.js";
+import { WebGPURenderer } from "../graphics/webgpu/webgpu-renderer.js";
 import { AstralLogger } from "../diagnostics/logger.js";
 import { HotReloadClient } from "../core/hot-reload-client.js";
 import { SpriteActionRegistry } from "../systems/sprite-action-registry.js";

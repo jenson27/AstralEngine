@@ -1,5 +1,5 @@
-import { Material } from "./material.js";
-import { Mesh } from "./mesh.js";
+import { Material } from "../material.js";
+import { Mesh } from "../mesh.js";
 
 function GetMipLevelCount(width, height) {
     return Math.floor(Math.log2(Math.max(width, height))) + 1;

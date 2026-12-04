@@ -1,4 +1,4 @@
-import { AstralLogger } from "../diagnostics/logger.js";
+import { AstralLogger } from "../../diagnostics/logger.js";
 
 const GPU_TIMING_SLOT_COUNT = 3;
 const GPU_TIMESTAMP_PAIR_BYTES = 16;

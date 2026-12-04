@@ -133,8 +133,8 @@ The sprite systems load sprite-sheet animation data, advance animation clips, an
 - `src/components/graphics/sprite-animator.js`
 - `src/graphics/sprite-animation-asset.js`
 - `src/graphics/assets/sprite-animation-loader.js`
-- `src/graphics/webgpu-sprite-renderer.js`
-- `src/graphics/webgpu-sprite-pipeline-builder.js`
+- `src/graphics/webgpu/webgpu-sprite-renderer.js`
+- `src/graphics/webgpu/webgpu-sprite-pipeline-builder.js`
 - `src/graphics/shaders/sprite.wgsl`
 - `src/systems/sprite-animation-system.js`
 - `src/systems/sprite-animation-event-queue.js`

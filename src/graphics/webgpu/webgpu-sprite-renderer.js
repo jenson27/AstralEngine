@@ -1,6 +1,6 @@
 import { CreateWebGpuSpritePipeline } from "./webgpu-sprite-pipeline-builder.js";
 
-const spriteShaderUrl = new URL("./shaders/sprite.wgsl", import.meta.url);
+const spriteShaderUrl = new URL("../shaders/sprite.wgsl", import.meta.url);
 const QUAD_VERTICES = new Float32Array([
     0, 0, 0, 1,
     1, 0, 1, 1,

@@ -9,8 +9,8 @@ import { MaterialLoader } from "../src/graphics/assets/material-loader.js";
 import { Material } from "../src/graphics/material.js";
 import { Mesh } from "../src/graphics/mesh.js";
 import { CreateCubeMesh } from "../src/graphics/primitives/cube.js";
-import { WebGPURenderer } from "../src/graphics/webgpu-renderer.js";
-import { WebGpuResourceCache } from "../src/graphics/webgpu-resource-cache.js";
+import { WebGPURenderer } from "../src/graphics/webgpu/webgpu-renderer.js";
+import { WebGpuResourceCache } from "../src/graphics/webgpu/webgpu-resource-cache.js";
 
 function CreateLoadedHandle(assetId, asset) {
     const handle = new AssetHandle(assetId);

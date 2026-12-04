@@ -113,12 +113,12 @@
 - `src/graphics/model-asset.js`
 - `src/graphics/mesh.js`
 - `src/graphics/material.js`
-- `src/graphics/webgpu-resource-cache.js`
-- `src/graphics/webgpu-pipeline-builder.js`
+- `src/graphics/webgpu/webgpu-resource-cache.js`
+- `src/graphics/webgpu/webgpu-pipeline-builder.js`
 - `src/graphics/shaders/triangle.wgsl`
 - `src/components/register-scene-components.js`
 - `src/systems/render-system.js`
-- `src/graphics/webgpu-renderer.js`
+- `src/graphics/webgpu/webgpu-renderer.js`
 - `src/editor/component-authoring/catalog.js`
 - `src/editor/panels/asset-browser/asset-browser-model.js`
 - `src/editor/panels/asset-browser/asset-browser-view.js`

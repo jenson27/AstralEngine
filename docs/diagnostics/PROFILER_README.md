@@ -83,6 +83,6 @@
 - `src/diagnostics/profiling/profiler.js`
 - `src/core/engine.js`
 - `src/core/scene/system-scheduler.js`
-- `src/graphics/webgpu-renderer.js`
+- `src/graphics/webgpu/webgpu-renderer.js`
 - `src/graphics/assets/glb-model-loader.js`
 - `src/systems/render-system.js`

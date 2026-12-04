@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WebGPURenderer } from "../../src/graphics/webgpu-renderer.js";
-import { WebGpuSpriteRenderer } from "../../src/graphics/webgpu-sprite-renderer.js";
+import { WebGPURenderer } from "../../src/graphics/webgpu/webgpu-renderer.js";
+import { WebGpuSpriteRenderer } from "../../src/graphics/webgpu/webgpu-sprite-renderer.js";
 
 function InstallWebGpuEnvironment(context) {
     const previous = new Map(

@@ -1,16 +1,16 @@
 // WebGPURenderer is a class that encapsulates the functionality of rendering graphics using the WebGPU API.
 // It initializes GPU resources, including a vertex buffer, and draws a mesh to the canvas.
 
-import { AstralLogger } from "../diagnostics/logger.js";
-import { Material } from "./material.js";
+import { AstralLogger } from "../../diagnostics/logger.js";
+import { Material } from "../material.js";
 import { GpuTimingTracker } from "./gpu-timing-tracker.js";
 import { WebGpuResourceCache } from "./webgpu-resource-cache.js";
 import { WebGpuSpriteRenderer } from "./webgpu-sprite-renderer.js";
 import { CreateWebGpuPipeline } from "./webgpu-pipeline-builder.js";
-import { SetNormalMatrix4 } from "../math/matrix4.js";
+import { SetNormalMatrix4 } from "../../math/matrix4.js";
 
-const shaderUrl = new URL("./shaders/triangle.wgsl", import.meta.url);
-const mipmapShaderUrl = new URL("./shaders/mipmap.wgsl", import.meta.url);
+const shaderUrl = new URL("../shaders/triangle.wgsl", import.meta.url);
+const mipmapShaderUrl = new URL("../shaders/mipmap.wgsl", import.meta.url);
 const EMPTY_RESOURCE_SET = new Set();
 
 function ThrowIfAborted(signal) {

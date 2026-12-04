@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GpuTimingTracker } from "../../src/graphics/gpu-timing-tracker.js";
+import { GpuTimingTracker } from "../../src/graphics/webgpu/gpu-timing-tracker.js";
 
 function InstallGpuConstants(context) {
     const previous = new Map(

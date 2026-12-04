@@ -62,5 +62,5 @@
 - `src/editor/component-authoring/catalog.js`
 - `src/editor/panels/inspector/components/directional-light-inspector.js`
 - `src/systems/render-system.js`
-- `src/graphics/webgpu-renderer.js`
+- `src/graphics/webgpu/webgpu-renderer.js`
 - `src/graphics/shaders/triangle.wgsl`
