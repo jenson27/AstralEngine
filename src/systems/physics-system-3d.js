@@ -3,7 +3,7 @@ import { Parent } from "../components/parent.js";
 import { PhysicsBody3D } from "../components/physics-body-3d.js";
 import { Transform } from "../components/transform.js";
 import { IsEntityId } from "../core/ecs/entity-id.js";
-import { PhysicsWorld3D } from "../physics/physics-world-3d.js";
+import { PhysicsWorld3D } from "../physics/3d/physics-world-3d.js";
 import { ProfileScope } from "../diagnostics/profiling/profiler.js";
 
 function ReadVector3(value, name) {

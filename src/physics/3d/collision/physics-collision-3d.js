@@ -1,206 +1,31 @@
-import { PhysicsBodyType } from "../components/physics-body-3d.js";
-import { ValidateColliderShape3D } from "../components/collider-set-3d.js";
 import {
-    GetCookedColliderGeometry,
-    QueryStaticMeshTriangles,
-} from "./physics-shape-cooker-3d.js";
-import {
-    ClosestPointOnTriangle,
     FindPolyhedronContact,
     FindSphereTriangleContact,
 } from "./physics-poly-collision-3d.js";
+import { CreatePhysicsShapeProxy } from "../shapes/physics-shape-proxy-3d.js";
+import { FindStaticMeshContact } from "./physics-static-mesh-collision-3d.js";
 import {
     Add3,
     Cross3,
     Dot3,
     InverseRotate3,
     Length3,
-    MultiplyQuaternions,
     Normalize3,
-    QuaternionFromEuler,
     Rotate3,
     Scale3,
     Subtract3,
-} from "./physics-math-3d.js";
-import { ProfileScope } from "../diagnostics/profiling/profiler.js";
+} from "../physics-math-3d.js";
+import { ProfileScope } from "../../../diagnostics/profiling/profiler.js";
 import {
     CreateSweepAndPruneBroadphase,
-    PassesPhysicsCollisionFilter,
 } from "./physics-broadphase-3d.js";
+
+export { CreatePhysicsShapeProxy };
+export { FindEarliestStaticSphereImpact } from "./physics-collision-ccd-3d.js";
 
 const AXIS_EPSILON = 1e-8;
 const CLIP_EPSILON = 1e-7;
 const CONTACT_DEDUPLICATION = 1e-6;
-const BOX_FACE_INDICES = [
-    [0, 2, 3, 1],
-    [4, 5, 7, 6],
-    [0, 1, 5, 4],
-    [2, 6, 7, 3],
-    [0, 4, 6, 2],
-    [1, 3, 7, 5],
-];
-
-function CompareEntityIds(left, right) {
-    const leftKey = String(left);
-    const rightKey = String(right);
-    return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0;
-}
-
-function GetBodyOrigin(body) {
-    return Subtract3(
-        body.position,
-        Rotate3(body.rotation, body.localCenterOfMass),
-    );
-}
-
-export function CreatePhysicsShapeProxy(body, collider, colliderIndex) {
-    ValidateColliderShape3D(collider, colliderIndex);
-    const center = Add3(
-        GetBodyOrigin(body),
-        Rotate3(body.rotation, collider.offset ?? [0, 0, 0]),
-    );
-    const orientation = MultiplyQuaternions(
-        body.rotation,
-        QuaternionFromEuler(collider.rotation ?? [0, 0, 0]),
-    );
-    const proxy = {
-        body,
-        collider,
-        colliderIndex,
-        center,
-        orientation,
-        friction: collider.friction ?? 0.5,
-        restitution: collider.restitution ?? 0,
-        isTrigger: collider.isTrigger ?? false,
-    };
-
-    if (collider.shape === "sphere") {
-        const radius = collider.radius;
-        proxy.minimum = center.map((value) => value - radius);
-        proxy.maximum = center.map((value) => value + radius);
-        return proxy;
-    }
-
-    if (collider.shape === "convex") {
-        const cookedGeometry =
-            collider.cookedGeometry ?? GetCookedColliderGeometry(collider);
-        proxy.cookedGeometry = cookedGeometry;
-        proxy.polyFaces = cookedGeometry.faces;
-        proxy.polyVertices = cookedGeometry.vertices.map((vertex) =>
-            Add3(center, Rotate3(orientation, vertex)),
-        );
-        proxy.center = GetVerticesCenter(proxy.polyVertices);
-        Object.assign(proxy, GetWorldBounds(proxy.polyVertices));
-        return proxy;
-    }
-
-    if (collider.shape === "staticMesh") {
-        const cookedGeometry =
-            collider.cookedGeometry ?? GetCookedColliderGeometry(collider);
-        proxy.cookedGeometry = cookedGeometry;
-        Object.assign(
-            proxy,
-            TransformBounds(cookedGeometry.bounds, center, orientation),
-        );
-        return proxy;
-    }
-
-    proxy.halfExtents = collider.halfExtents;
-    proxy.axes = [
-        Rotate3(orientation, [1, 0, 0]),
-        Rotate3(orientation, [0, 1, 0]),
-        Rotate3(orientation, [0, 0, 1]),
-    ];
-    const worldExtents = [0, 0, 0];
-    for (let axis = 0; axis < 3; axis += 1) {
-        for (let localAxis = 0; localAxis < 3; localAxis += 1) {
-            worldExtents[axis] +=
-                Math.abs(proxy.axes[localAxis][axis]) *
-                proxy.halfExtents[localAxis];
-        }
-    }
-    proxy.minimum = center.map((value, axis) => value - worldExtents[axis]);
-    proxy.maximum = center.map((value, axis) => value + worldExtents[axis]);
-    proxy.polyVertices = CreateBoxVertices(
-        center,
-        orientation,
-        proxy.halfExtents,
-    );
-    proxy.polyFaces = BOX_FACE_INDICES;
-    return proxy;
-}
-
-function GetVerticesCenter(vertices) {
-    return Scale3(
-        vertices.reduce((sum, vertex) => Add3(sum, vertex), [0, 0, 0]),
-        1 / vertices.length,
-    );
-}
-
-function GetWorldBounds(vertices) {
-    const minimum = [Infinity, Infinity, Infinity];
-    const maximum = [-Infinity, -Infinity, -Infinity];
-    for (const vertex of vertices) {
-        for (let axis = 0; axis < 3; axis += 1) {
-            minimum[axis] = Math.min(minimum[axis], vertex[axis]);
-            maximum[axis] = Math.max(maximum[axis], vertex[axis]);
-        }
-    }
-    return { minimum, maximum };
-}
-
-function CreateBoxVertices(center, orientation, halfExtents) {
-    const vertices = [];
-    for (const z of [-1, 1]) {
-        for (const y of [-1, 1]) {
-            for (const x of [-1, 1]) {
-                vertices.push(
-                    Add3(
-                        center,
-                        Rotate3(orientation, [
-                            x * halfExtents[0],
-                            y * halfExtents[1],
-                            z * halfExtents[2],
-                        ]),
-                    ),
-                );
-            }
-        }
-    }
-    return vertices;
-}
-
-function GetBoundsCorners(bounds) {
-    const corners = [];
-    for (const x of [bounds.minimum[0], bounds.maximum[0]]) {
-        for (const y of [bounds.minimum[1], bounds.maximum[1]]) {
-            for (const z of [bounds.minimum[2], bounds.maximum[2]]) {
-                corners.push([x, y, z]);
-            }
-        }
-    }
-    return corners;
-}
-
-function TransformBounds(bounds, center, orientation) {
-    return GetWorldBounds(
-        GetBoundsCorners(bounds).map((corner) =>
-            Add3(center, Rotate3(orientation, corner)),
-        ),
-    );
-}
-
-function OverlapsOnAllAxes(left, right) {
-    for (let axis = 0; axis < 3; axis += 1) {
-        if (
-            left.maximum[axis] < right.minimum[axis] ||
-            right.maximum[axis] < left.minimum[axis]
-        ) {
-            return false;
-        }
-    }
-    return true;
-}
 
 function CreatePoint(point, penetration) {
     return { point, penetration };
@@ -684,265 +509,6 @@ function FindSphereConvexContact(sphere, convex, sphereIsLeft) {
     };
 }
 
-function BoundsOverlap(left, right) {
-    return OverlapsOnAllAxes(left, right);
-}
-
-function GetMeshQueryBounds(meshProxy, otherProxy) {
-    const localCorners = GetBoundsCorners(otherProxy).map((corner) =>
-        InverseRotate3(
-            meshProxy.orientation,
-            Subtract3(corner, meshProxy.center),
-        ),
-    );
-    return GetWorldBounds(localCorners);
-}
-
-function GetMeshTriangleWorldVertices(meshProxy, triangleIndex) {
-    const { indices, vertices } = meshProxy.cookedGeometry;
-    return [0, 1, 2].map((corner) => {
-        const vertex = vertices[indices[triangleIndex * 3 + corner]];
-        return Add3(meshProxy.center, Rotate3(meshProxy.orientation, vertex));
-    });
-}
-
-function FindStaticMeshContact(meshProxy, otherProxy, meshIsLeft, metrics) {
-    const queryBounds = GetMeshQueryBounds(meshProxy, otherProxy);
-    const triangleIndices = QueryStaticMeshTriangles(
-        meshProxy.cookedGeometry,
-        queryBounds,
-    );
-    if (metrics) {
-        metrics["physics.mesh.triangles-tested"] += triangleIndices.length;
-    }
-    let bestContact = null;
-    for (const triangleIndex of triangleIndices) {
-        const triangle = GetMeshTriangleWorldVertices(
-            meshProxy,
-            triangleIndex,
-        );
-        let contact;
-        if (otherProxy.collider.shape === "sphere") {
-            contact = FindSphereTriangleContact(
-                otherProxy.center,
-                otherProxy.collider.radius,
-                triangle,
-            );
-            if (meshIsLeft && contact) {
-                contact = {
-                    ...contact,
-                    normal: Scale3(contact.normal, -1),
-                };
-            }
-        } else if (meshIsLeft) {
-            contact = FindPolyhedronContact(
-                triangle,
-                [[0, 1, 2]],
-                otherProxy.polyVertices,
-                otherProxy.polyFaces,
-            );
-        } else {
-            contact = FindPolyhedronContact(
-                otherProxy.polyVertices,
-                otherProxy.polyFaces,
-                triangle,
-                [[0, 1, 2]],
-            );
-        }
-        if (
-            contact &&
-            (!bestContact ||
-                contact.points[0].penetration >
-                    bestContact.points[0].penetration)
-        ) {
-            bestContact = contact;
-        }
-    }
-    return bestContact;
-}
-
-function GetSweptSphereBounds(sphere, displacement) {
-    const end = Add3(sphere.center, displacement);
-    return {
-        minimum: sphere.center.map((value, axis) =>
-            Math.min(value, end[axis]) - sphere.collider.radius,
-        ),
-        maximum: sphere.center.map((value, axis) =>
-            Math.max(value, end[axis]) + sphere.collider.radius,
-        ),
-    };
-}
-
-function GetClosestPointOnFeature(point, feature) {
-    if (feature.triangle) {
-        return ClosestPointOnTriangle(
-            point,
-            feature.triangle[0],
-            feature.triangle[1],
-            feature.triangle[2],
-        );
-    }
-    if (feature.collider.shape === "sphere") {
-        return Add3(
-            feature.center,
-            Scale3(
-                Normalize3(Subtract3(point, feature.center), [1, 0, 0]),
-                feature.collider.radius,
-            ),
-        );
-    }
-    if (feature.collider.shape === "box") {
-        const localPoint = InverseRotate3(
-            feature.orientation,
-            Subtract3(point, feature.center),
-        );
-        const closest = localPoint.map((value, axis) =>
-            Math.max(
-                -feature.halfExtents[axis],
-                Math.min(value, feature.halfExtents[axis]),
-            ),
-        );
-        return Add3(feature.center, Rotate3(feature.orientation, closest));
-    }
-
-    let closestPoint = null;
-    let closestDistance = Infinity;
-    for (const face of feature.polyFaces) {
-        for (let index = 1; index < face.length - 1; index += 1) {
-            const candidate = ClosestPointOnTriangle(
-                point,
-                feature.polyVertices[face[0]],
-                feature.polyVertices[face[index]],
-                feature.polyVertices[face[index + 1]],
-            );
-            const distance = Length3(Subtract3(candidate, point));
-            if (distance < closestDistance) {
-                closestPoint = candidate;
-                closestDistance = distance;
-            }
-        }
-    }
-    return closestPoint;
-}
-
-function GetStaticSweepFeatures(proxy, sweptBounds, metrics) {
-    if (proxy.collider.shape === "staticMesh") {
-        const localBounds = GetMeshQueryBounds(proxy, sweptBounds);
-        const triangleIndices = QueryStaticMeshTriangles(
-            proxy.cookedGeometry,
-            localBounds,
-        );
-        if (metrics) {
-            metrics["physics.mesh.triangles-tested"] += triangleIndices.length;
-        }
-        return triangleIndices.map(
-            (triangleIndex) => ({
-                triangle: GetMeshTriangleWorldVertices(proxy, triangleIndex),
-            }),
-        );
-    }
-    return OverlapsOnAllAxes(proxy, sweptBounds) ? [proxy] : [];
-}
-
-function SweepSphereAgainstFeatures(sphere, displacement, features) {
-    let fraction = 0;
-    for (let iteration = 0; iteration < 24; iteration += 1) {
-        const center = Add3(sphere.center, Scale3(displacement, fraction));
-        let closestPoint = null;
-        let closestDistance = Infinity;
-        for (const feature of features) {
-            const candidate = GetClosestPointOnFeature(center, feature);
-            if (!candidate) {
-                continue;
-            }
-            const distance = Length3(Subtract3(candidate, center));
-            if (distance < closestDistance) {
-                closestPoint = candidate;
-                closestDistance = distance;
-            }
-        }
-        if (!closestPoint || fraction > 1) {
-            return null;
-        }
-        if (closestDistance <= sphere.collider.radius + 1e-6) {
-            if (fraction <= 1e-6) {
-                return null;
-            }
-            return {
-                fraction,
-                normal: Normalize3(Subtract3(closestPoint, center), [0, 1, 0]),
-            };
-        }
-
-        const direction = Scale3(
-            Subtract3(closestPoint, center),
-            1 / closestDistance,
-        );
-        const closingDistance = Dot3(displacement, direction);
-        if (closingDistance <= 1e-8) {
-            return null;
-        }
-        fraction +=
-            (closestDistance - sphere.collider.radius) / closingDistance;
-    }
-    return null;
-}
-
-export function FindEarliestStaticSphereImpact(
-    body,
-    bodies,
-    displacement,
-    metrics = null,
-) {
-    let earliestImpact = null;
-    for (const [colliderIndex, collider] of body.colliders.entries()) {
-        if (collider.shape !== "sphere" || collider.isTrigger) {
-            continue;
-        }
-        const sphere = CreatePhysicsShapeProxy(body, collider, colliderIndex);
-        const sweptBounds = GetSweptSphereBounds(sphere, displacement);
-        for (const targetBody of bodies) {
-            if (
-                targetBody === body ||
-                targetBody.bodyType !== PhysicsBodyType.Static
-            ) {
-                continue;
-            }
-            for (const [targetIndex, targetCollider] of targetBody.colliders.entries()) {
-                if (targetCollider.isTrigger) {
-                    continue;
-                }
-                if (!PassesPhysicsCollisionFilter(collider, targetCollider)) {
-                    continue;
-                }
-                const target = CreatePhysicsShapeProxy(
-                    targetBody,
-                    targetCollider,
-                    targetIndex,
-                );
-                const features = GetStaticSweepFeatures(
-                    target,
-                    sweptBounds,
-                    metrics,
-                );
-                const impact = SweepSphereAgainstFeatures(
-                    sphere,
-                    displacement,
-                    features,
-                );
-                if (
-                    impact &&
-                    (!earliestImpact ||
-                        impact.fraction < earliestImpact.fraction)
-                ) {
-                    earliestImpact = impact;
-                }
-            }
-        }
-    }
-    return earliestImpact;
-}
-
 const DEFAULT_BROADPHASE = CreateSweepAndPruneBroadphase();
 
 function FindNarrowPhaseContacts(pairs, metrics) {
@@ -1001,11 +567,17 @@ function FindContacts(
         profiler = null,
         metrics = null,
         broadphase = DEFAULT_BROADPHASE,
+        collidersValidated = false,
     } = {},
 ) {
     const proxies = bodies.flatMap((body) =>
         body.colliders.map((collider, colliderIndex) =>
-            CreatePhysicsShapeProxy(body, collider, colliderIndex),
+            CreatePhysicsShapeProxy(
+                body,
+                collider,
+                colliderIndex,
+                !collidersValidated,
+            ),
         ),
     );
     const pairs = ProfileScope(

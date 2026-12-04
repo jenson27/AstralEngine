@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PhysicsWorld3D } from "../../src/physics/physics-world-3d.js";
+import { ColliderSet3D } from "../../src/components/collider-set-3d.js";
+import { Profiler } from "../../src/diagnostics/profiling/profiler.js";
+import { PhysicsWorld3D } from "../../src/physics/3d/physics-world-3d.js";
 
 function CreateBody({
     entityId,
@@ -166,4 +168,223 @@ test("sleeping bodies wake on impulse and preserve their inertia", () => {
     assert.equal(runtimeBody.sleeping, false);
     assert.ok(runtimeBody.linearVelocity[0] > 0);
     assert.ok(runtimeBody.inverseInertiaWorld.some((value) => value !== 0));
+});
+
+test("moving kinematic bodies wake and push sleeping dynamic bodies", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, -9.81, 0] });
+    const sphere = CreateBody({
+        entityId: "sleeping-sphere",
+        position: [0, 0.5, 0],
+        colliders: [{ shape: "sphere", radius: 0.5 }],
+    });
+    const floor = CreateBody({
+        entityId: "floor",
+        bodyType: "static",
+        position: [0, -0.5, 0],
+        colliders: [{ shape: "box", halfExtents: [5, 0.5, 5] }],
+    });
+    const pusher = CreateBody({
+        entityId: "kinematic-pusher",
+        bodyType: "kinematic",
+        position: [-3, 0.5, 0],
+        colliders: [{ shape: "box", halfExtents: [0.5, 0.5, 0.5] }],
+    });
+
+    world.SynchronizeBodies([sphere, floor, pusher]);
+    for (let step = 0; step < 90; step += 1) {
+        world.Step(1 / 60);
+    }
+
+    world.SynchronizeBodies(
+        [sphere, floor, { ...pusher, position: [-0.6, 0.5, 0] }],
+        0.1,
+    );
+    const result = world.Step(0.1).find(
+        (body) => body.entityId === "sleeping-sphere",
+    );
+
+    assert.ok(result.position[0] > 0.05);
+    assert.ok(result.linearVelocity[0] > 0.05);
+});
+
+test("reuses unchanged convex geometry and mass data during synchronization", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const CreateTrackedColliderSet = () => {
+        let vertexReads = 0;
+        let volumeReads = 0;
+        const vertices = new Proxy(
+            [
+                [0, 0, 0],
+                [1, 0, 0],
+                [0, 1, 0],
+                [0, 0, 1],
+            ],
+            {
+                get(target, property, receiver) {
+                    if (
+                        typeof property === "string" &&
+                        /^\d+$/.test(property)
+                    ) {
+                        vertexReads += 1;
+                    }
+                    return Reflect.get(target, property, receiver);
+                },
+            },
+        );
+        const assetId = "physics:tracked-convex";
+        const geometry = {
+            vertices,
+            get volume() {
+                volumeReads += 1;
+                return 1;
+            },
+            centerOfMass: [0.25, 0.25, 0.25],
+            bounds: {
+                minimum: [0, 0, 0],
+                maximum: [1, 1, 1],
+            },
+        };
+        const colliderSet = new ColliderSet3D([
+            {
+                shape: "convex",
+                physicsAssetId: assetId,
+                geometryIndex: 0,
+                physicsAssetHandle: {
+                    AssetId: assetId,
+                    Current: {
+                        type: "astral-physics-collider",
+                        version: 1,
+                        convexHulls: [geometry],
+                        staticMeshes: [],
+                    },
+                },
+            },
+        ]);
+        return {
+            colliders: colliderSet.shapes,
+            GetReads: () => ({ vertexReads, volumeReads }),
+        };
+    };
+    const first = CreateTrackedColliderSet();
+    const body = CreateBody({
+        entityId: "convex-body",
+        colliders: first.colliders,
+    });
+
+    world.SynchronizeBodies([body]);
+    const firstReads = first.GetReads();
+    world.SynchronizeBodies([body]);
+    assert.deepEqual(first.GetReads(), firstReads);
+
+    const replacement = CreateTrackedColliderSet();
+    world.SynchronizeBodies([
+        { ...body, mass: 2, colliders: replacement.colliders },
+    ]);
+    assert.ok(replacement.GetReads().vertexReads > 0);
+    assert.equal(replacement.GetReads().volumeReads, 1);
+});
+
+test("does not revalidate convex geometry while stepping a synchronized world", () => {
+    let vertexReads = 0;
+    const vertices = new Proxy(
+        [
+            [0, 0, 0],
+            [1, 0, 0],
+            [0, 1, 0],
+            [0, 0, 1],
+        ],
+        {
+            get(target, property, receiver) {
+                if (
+                    typeof property === "string" &&
+                    /^\d+$/.test(property)
+                ) {
+                    vertexReads += 1;
+                }
+                return Reflect.get(target, property, receiver);
+            },
+        },
+    );
+    const cookedGeometry = {
+        vertices,
+        volume: 1,
+        faces: [
+            [0, 2, 1],
+            [0, 1, 3],
+            [0, 3, 2],
+            [1, 2, 3],
+        ],
+        centerOfMass: [0.25, 0.25, 0.25],
+        bounds: {
+            minimum: [0, 0, 0],
+            maximum: [1, 1, 1],
+        },
+    };
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const body = CreateBody({
+        entityId: "validated-convex-body",
+        colliders: [{ shape: "convex", vertices, cookedGeometry }],
+    });
+
+    world.SynchronizeBodies([body]);
+    const readsBeforeStep = vertexReads;
+    world.Step(1 / 60);
+
+    assert.equal(vertexReads - readsBeforeStep, vertices.length * 3);
+});
+
+test("sphere CCD sweeps only overlapping broadphase candidates", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const wall = CreateBody({
+        entityId: "wall",
+        bodyType: "static",
+        colliders: [{ shape: "box", halfExtents: [0.05, 2, 2] }],
+    });
+    const distantBodies = Array.from({ length: 20 }, (_, index) =>
+        CreateBody({
+            entityId: "distant-" + index,
+            bodyType: "static",
+            position: [100 + index * 10, 0, 0],
+            colliders: [{ shape: "box", halfExtents: [1, 1, 1] }],
+        }),
+    );
+    const sphere = CreateBody({
+        entityId: "ccd-sphere",
+        position: [-5, 0, 0],
+        linearVelocity: [1000, 0, 0],
+        ccdEnabled: true,
+        colliders: [{ shape: "sphere", radius: 0.25 }],
+    });
+    const profiler = new Profiler();
+    world.SynchronizeBodies([wall, ...distantBodies, sphere]);
+    profiler.BeginFrame(1);
+    const results = world.Step(0.01, { profiler });
+    const frame = profiler.EndFrame();
+
+    assert.ok(
+        results.find((body) => body.entityId === "ccd-sphere").position[0] < 0,
+    );
+    assert.equal(frame.metrics["physics.ccd.candidates"], 1);
+});
+
+test("revalidates mutable convex collider input when synchronizing a world", () => {
+    const vertices = [
+        [0, 0, 0],
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+    ];
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const body = CreateBody({
+        entityId: "mutable-convex-body",
+        colliders: [{ shape: "convex", vertices }],
+    });
+
+    world.SynchronizeBodies([body]);
+    vertices[0][0] = Number.NaN;
+
+    assert.throws(
+        () => world.SynchronizeBodies([body]),
+        /vertex 0 must contain three finite numbers/,
+    );
 });

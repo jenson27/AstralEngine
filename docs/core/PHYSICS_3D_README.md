@@ -2,46 +2,53 @@
 
 ## Purpose
 
-`PhysicsWorld3D` applies gravity and resolves collisions between supported 3D collider shapes. `PhysicsSystem3D` connects the world to ECS entities with physics components. The current system does not simulate rotation or forces. See [Scene Management](SCENE_MANAGEMENT_README.md), [Transform](../components/TRANSFORM_README.md), and [Serialization](../serialization/SERIALIZATION_README.md) for related systems.
+`PhysicsSystem3D` connects physics components to `PhysicsWorld3D`. The world simulates static, dynamic, and kinematic bodies. It handles collision queries, contact solving, sleeping, and contact events. See [Transform](../components/TRANSFORM_README.md), [Scene Management](SCENE_MANAGEMENT_README.md), and [Serialization](../serialization/SERIALIZATION_README.md) for related systems.
 
 ## Main parts and responsibilities
 
 | Part | Responsibility |
 | --- | --- |
-| `PhysicsBodyType` | Names the `static` and `dynamic` body types |
-| `PhysicsBody3D(settings)` / `SetSettings(settings)` | Validates and stores body type, positive mass, and linear velocity |
-| `ValidatePhysicsBody3DSettings()` | Checks physics body settings |
-| `ColliderSet3D(shapes)` / `SetShapes(shapes)` | Validates and stores one or more sphere or box colliders |
-| `ValidateColliderShape3D(shape, index)` | Checks one collider shape without copying it |
-| `PhysicsWorld3D({ gravity })` | Stores validated gravity for simulation steps |
-| `PhysicsWorld3D.Step()` | Integrates dynamic bodies, finds contacts, resolves them, and returns updated states |
-| `ResolveCollisions(bodies)` | Validates collider shapes, finds contacts, and updates body states |
-| `PhysicsSystem3D({ world })` | Uses the supplied world or creates a default `PhysicsWorld3D` |
-| `PhysicsSystem3D.FixedUpdate(scene, { deltaTime })` | Builds body inputs, steps the world, and writes positions and velocities back to components |
-| `CreateSceneComponentRegistry()` | Registers version 1 physics component records |
-| `PhysicsBody3DInspector` | Edits body type, mass, and linear velocity |
-| `ColliderSet3DInspector` | Edits collider count, shape, offset, and dimensions |
+| `PhysicsBody3D` | Stores body type, mass, linear and angular velocity, CCD, and sleep settings |
+| `ColliderSet3D` | Stores one or more validated sphere, box, convex, or static mesh colliders |
+| `PhysicsWorld3D` | Owns runtime body state, integrates motion, detects and solves contacts, answers queries, and creates events |
+| `PhysicsSystem3D` | Synchronizes ECS bodies with the world and exposes the game-facing physics API |
+| `PhysicsSystem3D.CreateQuerySyncSystem()` | Refreshes body and query state before controller systems run |
+| `CharacterControllerSystem3D` | Uses physics queries to move character bodies |
+| `PhysicsColliderLoader` | Loads and validates cooked collider assets |
+| `PhysicsColliderCookerController` | Creates cooked collider assets from GLB model assets |
+| `PhysicsLayerSettingsController` | Loads and saves the project's named physics layers |
+| `PhysicsBody3DInspector` / `ColliderSet3DInspector` | Edits body and collider component data |
 
-## Ownership
+## Ownership and body roles
 
-- `PhysicsSystem3D` uses the supplied world object or creates a `PhysicsWorld3D` when no world is supplied
-- `PhysicsWorld3D` stores a copy of its gravity vector
-- `PhysicsWorld3D.Step()` copies body positions and velocities into temporary states and returns new result arrays
-- `PhysicsSystem3D` writes results into the existing component arrays so references to those arrays remain valid
-- `PhysicsBody3D` and `ColliderSet3D` do not acquire external resources
+- `PhysicsSystem3D` uses the supplied world or creates a `PhysicsWorld3D`.
+- `PhysicsWorld3D` keeps runtime body state, contact caches, overlap state, query snapshots, and pending events.
+- `PhysicsSystem3D` queues game commands and stores events from the latest completed step.
+- Dynamic body position and rotation are owned by the physics world after synchronization. The world writes the results to the entity's `Transform`.
+- Static and kinematic body position and rotation come from `Transform`.
+- The world derives a kinematic body's velocity from its transform changes during synchronization.
+- A physics entity needs `Transform`, `PhysicsBody3D`, and `ColliderSet3D`.
+- Physics bodies cannot have a `Parent` component.
+- `Transform.scale` does not change physics collider geometry.
+- Body mass must be a positive finite number for all body types.
 
 ## Body and collider data
 
-- `PhysicsBody3D` defaults to a dynamic body with mass `1` and zero linear velocity
-- Body type must be `static` or `dynamic`; mass must be positive for both types
-- Linear velocity must contain three finite numbers
-- `ColliderSet3D` defaults to one sphere with radius `0.5` and zero offset
-- Collider sets must contain at least one shape
-- A sphere needs a positive radius; a box needs three positive half extents
-- Collider offsets must contain three finite numbers and default to `[0, 0, 0]`
-- Each physics component requires a `Transform`
-- `PhysicsSystem3D` simulates an entity only when it has `Transform`, `PhysicsBody3D`, and `ColliderSet3D`
-- A physics entity with a `Parent` component causes `PhysicsSystem3D.FixedUpdate()` to throw
+- `PhysicsBodyType` values are `static`, `dynamic`, and `kinematic`.
+- `PhysicsBody3D` defaults to a dynamic body with mass `1`, zero linear and angular velocity, CCD disabled, and sleeping allowed.
+- Dynamic bodies receive gravity and queued forces. Forces are cleared after each simulation step.
+- Static and kinematic bodies are not integrated by gravity.
+- `ColliderSet3D` defaults to one sphere with radius `0.5`.
+- Collider offset and rotation are local to the body.
+- Collider friction defaults to `0.5`; restitution defaults to `0`.
+- `isTrigger` defaults to `false`.
+- `layer` defaults to slot `0`; `collisionMask` defaults to all 32 layer bits.
+- Sphere radius and box half extents must be positive.
+- Convex colliders use vertices or a cooked collider asset.
+- Static mesh colliders use vertices and triangle indices or a cooked collider asset. They require a static body.
+- Both colliders must pass their layer and mask filters for a pair to interact.
+
+Physics body component data uses version `1`:
 
 ```json
 {
@@ -50,10 +57,15 @@
   "data": {
     "bodyType": "dynamic",
     "mass": 1,
-    "linearVelocity": [0, 0, 0]
+    "linearVelocity": [0, 0, 0],
+    "angularVelocity": [0, 0, 0],
+    "ccdEnabled": false,
+    "allowSleep": true
   }
 }
 ```
+
+Collider component data uses version `1`:
 
 ```json
 {
@@ -62,53 +74,96 @@
   "data": {
     "shapes": [
       {
-        "shape": "sphere",
-        "radius": 0.5,
-        "offset": [0, 0, 0]
+        "shape": "box",
+        "halfExtents": [0.5, 0.5, 0.5],
+        "offset": [0, 0, 0],
+        "rotation": [0, 0, 0],
+        "friction": 0.5,
+        "restitution": 0,
+        "isTrigger": false,
+        "layer": 0,
+        "collisionMask": 4294967295
       }
     ]
   }
 }
 ```
 
-## Simulation step
+## Fixed update and game API
 
-- `PhysicsWorld3D` defaults to gravity `[0, -9.81, 0]`; pass another three-value vector to its constructor to change gravity
-- `Step(bodies, deltaTime)` requires a body array and a positive finite time step
-- Dynamic bodies receive gravity, then their velocity updates their position
-- Static bodies do not integrate gravity or velocity
-- The world detects contacts after integration and resolves each detected contact once
-- Invalid body types, non-positive masses, missing collider arrays, invalid vectors, or unsupported collider shapes cause an error
-- `PhysicsSystem3D` runs during the fixed-update phase after game systems and before `SpriteAnimationSystem`
+- The scene schedule runs game systems, physics query synchronization, `CharacterControllerSystem3D`, `PhysicsSystem3D`, then `SpriteAnimationSystem`.
+- Query synchronization makes current static and kinematic transform changes available to controller queries.
+- `PhysicsSystem3D.FixedUpdate()` applies queued commands, steps the world, drains world events, and writes body results back to components.
+- Dynamic bodies integrate linear and angular velocity. Contact impulses can change both velocities.
+- `physics.ApplyForce(entityId, force)` and `physics.ApplyImpulse(entityId, impulse)` affect dynamic bodies.
+- `physics.SetLinearVelocity(entityId, velocity)` and `physics.SetAngularVelocity(entityId, velocity)` set dynamic body velocity.
+- `physics.SetGravity(gravity)` queues a gravity change. `physics.GetGravity()` returns the current or queued value.
+- `physics.Raycast(options)`, `physics.Overlap(options)`, and `physics.ShapeCast(options)` read the synchronized query snapshot.
+- Queries see the initialized scene, refresh after game systems before the character controller, and refresh again after the physics step.
+- `physics.DrainEvents()` returns and clears events from the latest completed step.
 
-## Collision behavior
+## Collision behavior and events
 
-- Supported colliders are spheres and axis-aligned boxes
-- Sphere-sphere, box-box, and sphere-box contacts are supported
-- Collider offsets are added to the body position; collider geometry does not use transform rotation or scale
-- The world sorts collider bounds on the X axis, checks overlapping bounds, then tests supported shape pairs
-- Colliders on the same entity and pairs of static bodies do not produce contacts
-- Contact resolution corrects penetration and removes velocity into the contact normal
-- Mass controls how correction and velocity changes are shared between dynamic bodies
+- The default broadphase uses sweep and prune before narrowphase shape tests.
+- Solid contacts are solved. Friction and restitution affect contact response.
+- Trigger overlaps produce events but do not enter the contact solver.
+- Event types are `contact-begin`, `contact-stay`, `contact-end`, `trigger-begin`, `trigger-stay`, and `trigger-end`.
+- Each event identifies both entity IDs and collider indices. It also includes the contact normal and contact points.
+- Dynamic bodies can sleep when `allowSleep` is `true`. Contacts with active dynamic or moving kinematic bodies can wake sleeping bodies.
+- CCD is selective. It sweeps non-trigger sphere colliders on dynamic bodies against static geometry.
+- Collider offsets and rotations affect collision geometry. Entity transform scale does not.
+
+## Cooked collider assets and layers
+
+- A cooked collider asset uses type `astral-physics-collider`, version `1`.
+- The editor cooker reads a GLB model asset and creates convex hull or static mesh geometry with source model and hash metadata.
+- Collider shapes can reference cooked geometry with `physicsAssetId` and `geometryIndex`.
+- The browser registers `PhysicsColliderLoader` as `physics:collider`. It validates cooked asset data when it loads.
+- `assets/settings/physics-layers.json` contains 32 fixed layer slots. Slot `0` is named `Default`; other layer names must be unique.
+- A collider's `layer` selects one slot. Its `collisionMask` selects the layer slots it can interact with.
+- The editor provides collider cooking, layer settings, and component inspector panels.
 
 ## Current scope
 
-- Gravity and linear velocity are the only motion inputs
-- The system has no angular velocity, rotation, forces, torque, friction, restitution, joints, or collision events
-- Collision detection is discrete and can miss fast-moving bodies that pass through a collider within one step
-- Boxes remain axis-aligned; entity rotation and scale do not change collider dimensions
-- The Inspector limits collider editing to 32 shapes; `ColliderSet3D` itself has no 32-shape limit
+- Parent-child physics bodies are unsupported.
+- Entity transform scale is not applied to colliders.
+- Static mesh colliders can only be used by static bodies.
+- CCD handles selected sphere sweeps against static geometry; it is not full continuous collision detection for every shape pair.
+- The game-facing physics API has no torque or joint commands.
 
 ## Source
 
 - `src/components/physics-body-3d.js`
 - `src/components/collider-set-3d.js`
-- `src/physics/physics-collision-3d.js`
-- `src/physics/physics-world-3d.js`
-- `src/systems/physics-system-3d.js`
-- `src/components/scene-component-metadata.js`
 - `src/components/register-scene-components.js`
+- `src/physics/3d/physics-world-3d.js`
+- `src/physics/3d/physics-body-state-3d.js`
+- `src/physics/3d/physics-math-3d.js`
+- `src/physics/3d/physics-layer-registry-3d.js`
+- `src/physics/3d/collision/physics-broadphase-3d.js`
+- `src/physics/3d/collision/physics-collision-3d.js`
+- `src/physics/3d/collision/physics-collision-ccd-3d.js`
+- `src/physics/3d/collision/physics-convex-distance-3d.js`
+- `src/physics/3d/collision/physics-contact-events-3d.js`
+- `src/physics/3d/collision/physics-contact-solver-3d.js`
+- `src/physics/3d/collision/physics-poly-collision-3d.js`
+- `src/physics/3d/collision/physics-query-3d.js`
+- `src/physics/3d/collision/physics-static-mesh-collision-3d.js`
+- `src/physics/3d/shapes/physics-collider-asset-3d.js`
+- `src/physics/3d/shapes/physics-shape-data-3d.js`
+- `src/physics/3d/shapes/physics-shape-proxy-3d.js`
+- `src/physics/3d/shapes/physics-shape-cooker-3d.js`
+- `src/physics/3d/shapes/physics-convex-hull-cooker-3d.js`
+- `src/physics/3d/shapes/physics-static-mesh-cooker-3d.js`
+- `src/systems/physics-system-3d.js`
+- `src/systems/character-controller-system-3d.js`
+- `src/graphics/assets/physics-collider-loader.js`
+- `src/browser/browser-asset-runtime.js`
 - `src/browser/browser-scene-runtime.js`
+- `src/editor/physics-collider/physics-collider-cooker-controller.js`
+- `src/editor/documents/physics-layer-settings-controller.js`
+- `src/editor/panels/physics-collider-cooker-panel.js`
+- `src/editor/panels/physics-layer-settings-panel.js`
 - `src/editor/panels/inspector/components/physics-body-3d-inspector.js`
 - `src/editor/panels/inspector/components/collider-set-3d-inspector.js`
-- `src/editor/component-authoring/catalog.js`
+- `assets/settings/physics-layers.json`

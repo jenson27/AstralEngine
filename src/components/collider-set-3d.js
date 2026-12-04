@@ -1,4 +1,4 @@
-import { GetPhysicsColliderGeometry3D } from "../physics/physics-collider-asset-3d.js";
+import { GetPhysicsColliderGeometry3D } from "../physics/3d/shapes/physics-collider-asset-3d.js";
 
 const DEFAULT_SHAPE = Object.freeze({
     shape: "sphere",
@@ -11,6 +11,12 @@ const DEFAULT_SHAPE = Object.freeze({
     layer: 0,
     collisionMask: 0xffffffff,
 });
+
+const colliderSetSnapshots = new WeakSet();
+
+export function IsColliderSetSnapshot(shapes) {
+    return colliderSetSnapshots.has(shapes);
+}
 
 function ValidateVertices(vertices, index, shapeName, minimumCount) {
     if (!Array.isArray(vertices) || vertices.length < minimumCount) {
@@ -301,6 +307,24 @@ function NormalizeShape(shape, index) {
     };
 }
 
+function FreezeColliderShape(shape) {
+    Object.freeze(shape.offset);
+    Object.freeze(shape.rotation);
+    if (shape.halfExtents) {
+        Object.freeze(shape.halfExtents);
+    }
+    if (shape.indices) {
+        Object.freeze(shape.indices);
+    }
+    if (shape.vertices) {
+        for (const vertex of shape.vertices) {
+            Object.freeze(vertex);
+        }
+        Object.freeze(shape.vertices);
+    }
+    return Object.freeze(shape);
+}
+
 export class ColliderSet3D {
     static CanBeDisabled = false;
 
@@ -308,11 +332,21 @@ export class ColliderSet3D {
         this.SetShapes(shapes);
     }
 
+    get shapes() {
+        return this._shapes;
+    }
+
     SetShapes(shapes) {
         if (!Array.isArray(shapes) || shapes.length === 0) {
             throw new TypeError("Collider set must contain at least one shape.");
         }
 
-        this.shapes = shapes.map(NormalizeShape);
+        const snapshot = Object.freeze(
+            shapes.map((shape, index) =>
+                FreezeColliderShape(NormalizeShape(shape, index)),
+            ),
+        );
+        colliderSetSnapshots.add(snapshot);
+        this._shapes = snapshot;
     }
 }

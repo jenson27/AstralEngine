@@ -4,7 +4,7 @@ import {
     PhysicsLayerCount3D,
     PhysicsLayerRegistryPath,
     SetPhysicsLayerName3D,
-} from "../../physics/physics-layer-registry-3d.js";
+} from "../../physics/3d/physics-layer-registry-3d.js";
 
 export class PhysicsLayerSettingsController {
     constructor(fileStore) {

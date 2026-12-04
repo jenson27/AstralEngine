@@ -4,7 +4,7 @@ import {
     CookConvexCollider3D,
     CookStaticMeshCollider3D,
     QueryStaticMeshTriangles,
-} from "../../src/physics/physics-shape-cooker-3d.js";
+} from "../../src/physics/3d/shapes/physics-shape-cooker-3d.js";
 
 test("cooks a convex hull and removes duplicate and interior points", () => {
     const cooked = CookConvexCollider3D([

@@ -40,6 +40,40 @@ test("validates and copies sphere and box collider shapes", () => {
     );
 });
 
+test("keeps collider shape snapshots immutable until SetShapes replaces them", () => {
+    const colliderSet = new ColliderSet3D([
+        {
+            shape: "convex",
+            vertices: [
+                [0, 0, 0],
+                [1, 0, 0],
+                [0, 1, 0],
+                [0, 0, 1],
+            ],
+        },
+    ]);
+    const firstShapes = colliderSet.shapes;
+
+    assert.ok(Object.isFrozen(firstShapes));
+    assert.ok(Object.isFrozen(firstShapes[0]));
+    assert.ok(Object.isFrozen(firstShapes[0].vertices));
+    assert.ok(Object.isFrozen(firstShapes[0].vertices[0]));
+    assert.throws(() => {
+        firstShapes[0].vertices[0][0] = 9;
+    }, TypeError);
+    assert.throws(() => {
+        colliderSet.shapes = [];
+    }, TypeError);
+
+    colliderSet.SetShapes([
+        { shape: "sphere", radius: 0.75 },
+    ]);
+
+    assert.notEqual(colliderSet.shapes, firstShapes);
+    assert.equal(colliderSet.shapes[0].radius, 0.75);
+    assert.ok(Object.isFrozen(colliderSet.shapes[0]));
+});
+
 test("registers physics components for versioned scene save and load", () => {
     const registry = CreateSceneComponentRegistry();
     const body = registry.CreateComponent("physicsBody3D", {

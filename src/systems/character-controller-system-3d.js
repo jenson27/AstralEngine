@@ -9,7 +9,7 @@ import {
     Normalize3,
     Scale3,
     Subtract3,
-} from "../physics/physics-math-3d.js";
+} from "../physics/3d/physics-math-3d.js";
 import { ProfileScope } from "../diagnostics/profiling/profiler.js";
 
 const UP = [0, 1, 0];

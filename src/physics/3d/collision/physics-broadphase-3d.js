@@ -1,4 +1,4 @@
-import { PhysicsBodyType } from "../components/physics-body-3d.js";
+import { PhysicsBodyType } from "../../../components/physics-body-3d.js";
 
 const FAT_AABB_MARGIN = 0.1;
 

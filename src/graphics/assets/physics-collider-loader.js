@@ -1,5 +1,5 @@
 import { AstralLogger } from "../../diagnostics/logger.js";
-import { ValidatePhysicsColliderAsset3D } from "../../physics/physics-collider-asset-3d.js";
+import { ValidatePhysicsColliderAsset3D } from "../../physics/3d/shapes/physics-collider-asset-3d.js";
 
 export class PhysicsColliderLoader {
     constructor(fetcher = globalThis.fetch?.bind(globalThis)) {

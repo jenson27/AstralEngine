@@ -5,7 +5,7 @@ import { Parent } from "../../src/components/parent.js";
 import { PhysicsBody3D } from "../../src/components/physics-body-3d.js";
 import { Transform } from "../../src/components/transform.js";
 import { Profiler } from "../../src/diagnostics/profiling/profiler.js";
-import { PhysicsWorld3D } from "../../src/physics/physics-world-3d.js";
+import { PhysicsWorld3D } from "../../src/physics/3d/physics-world-3d.js";
 import { Scene } from "../../src/core/scene/scene.js";
 import { SystemPhase } from "../../src/core/scene/system-scheduler.js";
 import { PhysicsSystem3D } from "../../src/systems/physics-system-3d.js";

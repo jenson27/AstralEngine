@@ -3,7 +3,7 @@ import test from "node:test";
 import {
     FindPolyhedronContact,
     FindSphereTriangleContact,
-} from "../../src/physics/physics-poly-collision-3d.js";
+} from "../../src/physics/3d/collision/physics-poly-collision-3d.js";
 
 const BOX_FACES = [
     [0, 2, 3, 1],

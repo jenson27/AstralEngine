@@ -6,7 +6,7 @@ import {
     Normalize3,
     Scale3,
     Subtract3,
-} from "./physics-math-3d.js";
+} from "../physics-math-3d.js";
 
 const AXIS_EPSILON = 1e-8;
 

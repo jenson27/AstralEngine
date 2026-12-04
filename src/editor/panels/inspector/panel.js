@@ -1,7 +1,7 @@
 import { EditorCommandHistory } from "../../state/editor-command-history.js";
 import { InspectorEditController } from "./edit-controller.js";
 import { InspectorComponentView } from "./component-view.js";
-import { CreateDefaultPhysicsLayerRegistry3D } from "../../../physics/physics-layer-registry-3d.js";
+import { CreateDefaultPhysicsLayerRegistry3D } from "../../../physics/3d/physics-layer-registry-3d.js";
 
 const REFRESH_INTERVAL_MS = 250;
 

@@ -8,8 +8,8 @@ import { Scene } from "../../core/scene/scene.js";
 import { SystemPhase } from "../../core/scene/system-scheduler.js";
 import {
     CreatePhysicsWorldForBenchmark,
-} from "../../physics/physics-world-3d.js";
-import { PhysicsBroadphaseStrategy } from "../../physics/physics-broadphase-3d.js";
+} from "../../physics/3d/physics-world-3d.js";
+import { PhysicsBroadphaseStrategy } from "../../physics/3d/collision/physics-broadphase-3d.js";
 import { HitPoints } from "./components/hit-points.js";
 import { PlayerControlled } from "./components/player-controlled.js";
 import { PhysicsSystem3D } from "../../systems/physics-system-3d.js";
