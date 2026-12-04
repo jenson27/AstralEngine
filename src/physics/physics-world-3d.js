@@ -911,6 +911,7 @@ export class PhysicsWorld3D {
         this._queryAabb = (bounds) => this._queryBroadphase.QueryAabb(bounds);
         this._bodies = new Map();
         this._completedQueryProxies = [];
+        this._querySnapshotDirty = false;
         this._contactCache = new Map();
         this._overlapState = new Map();
         this._events = [];
@@ -951,6 +952,15 @@ export class PhysicsWorld3D {
                 return activeIds.has(leftId) && activeIds.has(rightId);
             }),
         );
+        this._querySnapshotDirty = true;
+    }
+
+    SynchronizeQuerySnapshot({ profiler = null } = {}) {
+        if (!this._querySnapshotDirty) {
+            return;
+        }
+        this._RebuildQuerySnapshot([...this._bodies.values()], profiler);
+        this._querySnapshotDirty = false;
     }
 
     SetGravity(gravity) {
@@ -1015,6 +1025,7 @@ export class PhysicsWorld3D {
     }
 
     Raycast(options) {
+        this.SynchronizeQuerySnapshot();
         return RaycastPhysicsWorld(
             this._completedQueryProxies,
             options,
@@ -1023,6 +1034,7 @@ export class PhysicsWorld3D {
     }
 
     Overlap(options) {
+        this.SynchronizeQuerySnapshot();
         return OverlapPhysicsWorld(
             this._completedQueryProxies,
             options,
@@ -1031,6 +1043,7 @@ export class PhysicsWorld3D {
     }
 
     ShapeCast(options) {
+        this.SynchronizeQuerySnapshot();
         return ShapeCastPhysicsWorld(
             this._completedQueryProxies,
             options,
@@ -1135,6 +1148,13 @@ export class PhysicsWorld3D {
             },
             "physics",
         );
+        this._RebuildQuerySnapshot(bodies, profiler);
+        this._querySnapshotDirty = false;
+        AccumulatePhysicsMetrics(profiler, metrics);
+        return CreateStepResults(bodies);
+    }
+
+    _RebuildQuerySnapshot(bodies, profiler = null) {
         ProfileScope(
             profiler,
             "physics.query-snapshot",
@@ -1159,8 +1179,6 @@ export class PhysicsWorld3D {
             ),
             "physics",
         );
-        AccumulatePhysicsMetrics(profiler, metrics);
-        return CreateStepResults(bodies);
     }
 }
 

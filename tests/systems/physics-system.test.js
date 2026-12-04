@@ -586,3 +586,147 @@ test("PhysicsSystem3D forwards body CCD settings to the world", () => {
         scene.Dispose();
     }
 });
+
+test("PhysicsWorld3D updates queries immediately after SynchronizeBodies before Step", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const wall = CreateBody({
+        entityId: "wall",
+        bodyType: "static",
+        position: [0, 0, 0],
+        colliders: [{ shape: "box", halfExtents: [0.5, 1, 1], offset: [0, 0, 0] }],
+    });
+
+    world.SynchronizeBodies([wall]);
+
+    const rayHit = world.Raycast({
+        origin: [-2, 0, 0],
+        direction: [1, 0, 0],
+        maxDistance: 5,
+    });
+    assert.equal(rayHit?.entityId, "wall");
+    assert.ok(rayHit.normal[0] < -0.99);
+    assert.equal(
+        world.Overlap({
+            shape: { shape: "sphere", radius: 0.25 },
+            position: [0.6, 0, 0],
+        }).length,
+        1,
+    );
+    const shapeCastHit = world.ShapeCast({
+        shape: { shape: "sphere", radius: 0.25 },
+        position: [-2, 0, 0],
+        displacement: [4, 0, 0],
+    });
+    assert.equal(shapeCastHit?.entityId, "wall");
+    assert.ok(shapeCastHit.normal[0] < -0.99);
+
+    world.SynchronizeBodies([{ ...wall, position: [10, 0, 0] }]);
+    assert.equal(
+        world.Raycast({
+            origin: [-2, 0, 0],
+            direction: [1, 0, 0],
+            maxDistance: 5,
+        }),
+        null,
+    );
+    assert.equal(
+        world.Raycast({
+            origin: [8, 0, 0],
+            direction: [1, 0, 0],
+            maxDistance: 5,
+        })?.entityId,
+        "wall",
+    );
+
+    world.SynchronizeBodies([]);
+    assert.equal(
+        world.Raycast({
+            origin: [8, 0, 0],
+            direction: [1, 0, 0],
+            maxDistance: 5,
+        }),
+        null,
+    );
+});
+
+test("PhysicsSystem3D initializes step-1 queries and CreateQuerySyncSystem preserves kinematic velocity", () => {
+    const scene = new Scene("physics-query-sync-test");
+    const entityManager = scene.EntityManager;
+
+    const moverId = entityManager.CreateEntity();
+    const moverTransform = new Transform();
+    moverTransform.position = [0, 0, 0];
+    entityManager.AddComponent(moverId, Transform, moverTransform);
+    entityManager.AddComponent(
+        moverId,
+        PhysicsBody3D,
+        new PhysicsBody3D({ bodyType: "kinematic" }),
+    );
+    entityManager.AddComponent(
+        moverId,
+        ColliderSet3D,
+        new ColliderSet3D([{ shape: "box", halfExtents: [0.5, 0.5, 0.5] }]),
+    );
+
+    const dynamicId = entityManager.CreateEntity();
+    const dynamicTransform = new Transform();
+    dynamicTransform.position = [1.1, 0, 0];
+    const dynamicBody = new PhysicsBody3D();
+    entityManager.AddComponent(dynamicId, Transform, dynamicTransform);
+    entityManager.AddComponent(dynamicId, PhysicsBody3D, dynamicBody);
+    entityManager.AddComponent(dynamicId, ColliderSet3D, new ColliderSet3D());
+
+    const physicsSystem = new PhysicsSystem3D({
+        world: new PhysicsWorld3D({ gravity: [0, 0, 0] }),
+    });
+    const observedHits = [];
+    scene.AddSystem(SystemPhase.FixedUpdate, {
+        FixedUpdate() {
+            moverTransform.position = [0.2, 0, 0];
+        },
+    });
+    scene.AddSystem(
+        SystemPhase.FixedUpdate,
+        physicsSystem.CreateQuerySyncSystem(),
+    );
+    scene.AddSystem(SystemPhase.FixedUpdate, {
+        FixedUpdate() {
+            const hit = physicsSystem.API.Raycast({
+                origin: [0.2, 2, 0],
+                direction: [0, -1, 0],
+                maxDistance: 5,
+            });
+            observedHits.push(hit?.entityId ?? null);
+        },
+    });
+    scene.AddSystem(SystemPhase.FixedUpdate, physicsSystem);
+    scene.Initialize();
+
+    try {
+        const initialHit = physicsSystem.API.Raycast({
+            origin: [0, 2, 0],
+            direction: [0, -1, 0],
+            maxDistance: 5,
+        });
+        assert.equal(initialHit?.entityId, moverId);
+
+        const profiler = new Profiler();
+        profiler.BeginFrame(1);
+        scene.FixedUpdate(0.1, 0.1, { profiler });
+        const frame = profiler.EndFrame();
+
+        assert.deepEqual(observedHits, [moverId]);
+        assert.ok(dynamicBody.linearVelocity[0] > 0.5);
+
+        const collectScopes = frame.scopes.filter(
+            (scope) => scope.name === "physics.body-collect",
+        );
+        const querySnapshotScopes = frame.scopes.filter(
+            (scope) => scope.name === "physics.query-snapshot",
+        );
+        assert.equal(collectScopes.length, 1);
+        assert.equal(querySnapshotScopes.length, 2);
+    } finally {
+        scene.Dispose();
+    }
+});

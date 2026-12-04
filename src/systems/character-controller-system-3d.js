@@ -335,6 +335,11 @@ function MoveController(
     );
 }
 
+/**
+ * Moves active `CharacterController3D` entities using physics queries and queues
+ * push impulses on dynamic contacts. Expects the physics query snapshot to be
+ * synchronized before this system runs (via `physicsSystem.CreateQuerySyncSystem()`).
+ */
 export class CharacterControllerSystem3D {
     constructor({ physics }) {
         if (

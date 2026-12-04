@@ -39,6 +39,10 @@ function CreateSystemRegistrations({
         ...gameSystems,
         {
             phase: SystemPhase.FixedUpdate,
+            system: physicsSystem.CreateQuerySyncSystem(),
+        },
+        {
+            phase: SystemPhase.FixedUpdate,
             system: characterControllerSystem,
         },
         {
@@ -63,6 +67,15 @@ function CreateSystemRegistrations({
     ];
 }
 
+/**
+ * Creates the browser SceneManager and wires the per-scene fixed-update schedule.
+ *
+ * `game.CreateSystems({ physics })` receives `PhysicsSystem3D.API`. Queries on
+ * `physics` (`Raycast`, `Overlap`, `ShapeCast`) reflect the initialized scene before
+ * step 1, refresh after `gameSystems` via `PhysicsQuerySyncSystem3D` so
+ * `CharacterControllerSystem3D` sees same-step static and kinematic transform changes,
+ * and refresh again after `PhysicsSystem3D` solves the step.
+ */
 export function CreateBrowserSceneManager({
     renderer,
     inputManager,

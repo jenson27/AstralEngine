@@ -17,7 +17,7 @@ function ReadVector3(value, name) {
     return [...value];
 }
 
-function CollectBodies(scene, entityManager) {
+function CollectBodies(scene, entityManager, { skipParented = false } = {}) {
     const bodies = [];
 
     for (const entityId of scene.QueryActive(
@@ -26,6 +26,9 @@ function CollectBodies(scene, entityManager) {
         ColliderSet3D,
     )) {
         if (entityManager.GetComponent(entityId, Parent)) {
+            if (skipParented) {
+                continue;
+            }
             throw new Error(
                 `Physics entity "${entityId}" cannot have a parent.`,
             );
@@ -87,10 +90,24 @@ function ApplyResults(entityManager, results) {
     }
 }
 
+/**
+ * Synchronizes ECS physics entities with PhysicsWorld3D and steps simulation.
+ *
+ * Query freshness contract on `physicsSystem.API` (`Raycast`, `Overlap`, `ShapeCast`):
+ * - Queries read the world's synchronized query snapshot.
+ * - The snapshot refreshes during `Initialize(scene)` (valid non-parented bodies),
+ *   during the pre-controller sync system returned by `CreateQuerySyncSystem()`, and
+ *   at the end of `FixedUpdate()` after `PhysicsWorld3D.Step()`.
+ * - Synchronization applies `Transform` changes for static, kinematic, and newly added
+ *   bodies; existing dynamic bodies stay physics-owned.
+ * - Systems running before the pre-controller sync observe the initial or prior-step
+ *   snapshot rather than un-synced edits made earlier in the same fixed update.
+ */
 export class PhysicsSystem3D {
     constructor({ world = new PhysicsWorld3D() } = {}) {
         const requiredMethods = [
             "SynchronizeBodies",
+            "SynchronizeQuerySnapshot",
             "Step",
             "ApplyForce",
             "ApplyImpulse",
@@ -112,6 +129,16 @@ export class PhysicsSystem3D {
         this._world = world;
         this._commands = [];
         this._events = [];
+        this._stepSynchronized = false;
+        this._querySyncSystem = Object.freeze({
+            ProfileName: "PhysicsQuerySyncSystem3D",
+            FixedUpdate: (scene, context = {}) =>
+                this._PrepareStepQueries(scene, context),
+        });
+        /**
+         * Game-facing physics interface for queued body commands and snapshot queries.
+         * See `PhysicsSystem3D` for query snapshot freshness guarantees.
+         */
         this.API = Object.freeze({
             ApplyForce: (entityId, force) =>
                 this._QueueBodyCommand("apply-force", entityId, force),
@@ -135,39 +162,47 @@ export class PhysicsSystem3D {
         });
     }
 
-    FixedUpdate(scene, { deltaTime, profiler }) {
-        const entityManager = scene.EntityManager;
-        const bodies = ProfileScope(
-            profiler,
-            "physics.body-collect",
-            () => CollectBodies(scene, entityManager),
-            "physics",
-        );
-        ProfileScope(
-            profiler,
-            "physics.body-sync",
-            () => this._world.SynchronizeBodies(bodies, deltaTime),
-            "physics",
-        );
-        ProfileScope(
-            profiler,
-            "physics.command-apply",
-            () => this._ApplyCommands(),
-            "physics",
-        );
-        const results = this._world.Step(deltaTime, { profiler });
-        this._events = ProfileScope(
-            profiler,
-            "physics.event-drain",
-            () => this._world.DrainEvents(),
-            "physics",
-        );
-        ProfileScope(
-            profiler,
-            "physics.result-sync",
-            () => ApplyResults(entityManager, results),
-            "physics",
-        );
+    Initialize(scene) {
+        this._stepSynchronized = false;
+        this._SynchronizeSceneBodies(scene, null, null, { skipParented: true });
+        this._world.SynchronizeQuerySnapshot();
+    }
+
+    /**
+     * Returns the scheduler adapter that prepares body and query state before
+     * pre-step query systems (such as `CharacterControllerSystem3D`) run.
+     */
+    CreateQuerySyncSystem() {
+        return this._querySyncSystem;
+    }
+
+    FixedUpdate(scene, { deltaTime, profiler = null } = {}) {
+        try {
+            if (!this._stepSynchronized) {
+                this._SynchronizeSceneBodies(scene, deltaTime, profiler);
+            }
+            ProfileScope(
+                profiler,
+                "physics.command-apply",
+                () => this._ApplyCommands(),
+                "physics",
+            );
+            const results = this._world.Step(deltaTime, { profiler });
+            this._events = ProfileScope(
+                profiler,
+                "physics.event-drain",
+                () => this._world.DrainEvents(),
+                "physics",
+            );
+            ProfileScope(
+                profiler,
+                "physics.result-sync",
+                () => ApplyResults(scene.EntityManager, results),
+                "physics",
+            );
+        } finally {
+            this._stepSynchronized = false;
+        }
     }
 
     DrainEvents() {
@@ -179,7 +214,33 @@ export class PhysicsSystem3D {
     Shutdown() {
         this._commands.length = 0;
         this._events.length = 0;
+        this._stepSynchronized = false;
         this._world.SynchronizeBodies([]);
+    }
+
+    _PrepareStepQueries(scene, { deltaTime, profiler = null } = {}) {
+        if (!Number.isFinite(deltaTime) || deltaTime <= 0) {
+            throw new RangeError("Physics step delta time must be positive.");
+        }
+        this._SynchronizeSceneBodies(scene, deltaTime, profiler);
+        this._world.SynchronizeQuerySnapshot({ profiler });
+        this._stepSynchronized = true;
+    }
+
+    _SynchronizeSceneBodies(scene, deltaTime, profiler, options) {
+        const entityManager = scene.EntityManager;
+        const bodies = ProfileScope(
+            profiler,
+            "physics.body-collect",
+            () => CollectBodies(scene, entityManager, options),
+            "physics",
+        );
+        ProfileScope(
+            profiler,
+            "physics.body-sync",
+            () => this._world.SynchronizeBodies(bodies, deltaTime),
+            "physics",
+        );
     }
 
     _QueueBodyCommand(type, entityId, value) {

@@ -455,6 +455,7 @@ function TranslateQueryProxy(shape, position, rotation, displacement, fraction) 
 function CastPair(shape, target, position, rotation, displacement) {
     let fraction = 0;
     let lastDistance = null;
+    let lastNormal = null;
     for (let iteration = 0; iteration < MAX_CAST_ITERATIONS; iteration += 1) {
         const queryProxy = TranslateQueryProxy(
             shape,
@@ -465,8 +466,13 @@ function CastPair(shape, target, position, rotation, displacement) {
         );
         const distance = GetConvexDistance(queryProxy, target);
         if (distance.intersects || distance.distance <= OVERLAP_EPSILON) {
-            return { fraction, ...distance };
+            return {
+                fraction,
+                ...distance,
+                normal: lastNormal ?? distance.normal,
+            };
         }
+        lastNormal = distance.normal;
         const closingDistance = -Dot3(displacement, distance.normal);
         if (closingDistance <= DISTANCE_EPSILON) {
             return null;
