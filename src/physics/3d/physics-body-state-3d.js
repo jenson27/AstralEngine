@@ -1,27 +1,14 @@
-import { IsColliderSetSnapshot, ValidateColliderShape3D } from "../../components/collider-set-3d.js";
-import { PhysicsBodyType } from "../../components/physics-body-3d.js";
 import {
-    Add3,
-    GetAngularVelocityBetweenQuaternions,
-    InvertMatrix3,
-    QuaternionFromEuler,
-    Rotate3,
-    RotateInertiaTensor,
-    Scale3,
-    Subtract3,
-} from "./physics-math-3d.js";
-import { GetCookedColliderGeometry } from "./shapes/physics-shape-cooker-3d.js";
+    IsColliderSetSnapshot,
+    ValidateColliderShape3D,
+} from "../../components/collider-set-3d.js";
+import { PhysicsBodyType } from "../../components/physics-body-3d.js";
+import { Matrix3 } from "../../math/matrix3.js";
+import { Quaternion } from "../../math/quaternion.js";
+import { Vector3 } from "../../math/vector3.js";
+import { ReadVector3 } from "../../math/vector-input.js";
 
-export function ReadVector3(value, name) {
-    if (
-        !Array.isArray(value) ||
-        value.length !== 3 ||
-        !value.every(Number.isFinite)
-    ) {
-        throw new TypeError(name + " must contain three finite numbers.");
-    }
-    return [...value];
-}
+import { GetCookedColliderGeometry } from "./shapes/physics-shape-cooker-3d.js";
 
 function NormalizeCollider(collider, index) {
     ValidateColliderShape3D(collider, index);
@@ -119,7 +106,7 @@ export function CreateBodyDescriptor(body, currentBody = null) {
         ccdEnabled,
         allowSleep,
         position: ReadVector3(body.position, "Physics body position"),
-        rotation: QuaternionFromEuler(
+        rotation: Quaternion.FromEuler(
             ReadVector3(body.rotation ?? [0, 0, 0], "Physics body rotation"),
         ),
         linearVelocity: ReadVector3(
@@ -197,9 +184,9 @@ function ComputeMassProperties(mass, colliders) {
                 0,
                 (shapeMass / 3) * (x * x + y * y),
             ];
-            shapeInertia = RotateInertiaTensor(
+            shapeInertia = Matrix3.RotateInertiaTensor(
                 shapeInertia,
-                QuaternionFromEuler(collider.rotation),
+                Quaternion.FromEuler(collider.rotation),
             );
         }
 
@@ -209,13 +196,13 @@ function ComputeMassProperties(mass, colliders) {
         AddParallelAxisInertia(
             inertia,
             shapeMass,
-            Subtract3(colliderCenter(collider), localCenterOfMass),
+            Vector3.Subtract(colliderCenter(collider), localCenterOfMass),
         );
     }
 
     return {
         localCenterOfMass,
-        inverseInertiaLocal: InvertMatrix3(inertia),
+        inverseInertiaLocal: Matrix3.Invert(inertia),
     };
 }
 
@@ -223,10 +210,10 @@ function colliderCenter(collider) {
     if (collider.shape !== "convex") {
         return [...collider.offset];
     }
-    return Add3(
+    return Vector3.Add(
         collider.offset,
-        Rotate3(
-            QuaternionFromEuler(collider.rotation),
+        Quaternion.Rotate(
+            Quaternion.FromEuler(collider.rotation),
             collider.cookedGeometry.centerOfMass,
         ),
     );
@@ -248,9 +235,9 @@ function CreateEmptyMassProperties() {
 }
 
 export function GetBodyOrigin(body) {
-    return Subtract3(
+    return Vector3.Subtract(
         body.position,
-        Rotate3(body.rotation, body.localCenterOfMass),
+        Quaternion.Rotate(body.rotation, body.localCenterOfMass),
     );
 }
 
@@ -275,9 +262,9 @@ export function CreateRuntimeBody(descriptor) {
         colliderDefinitions: descriptor.colliderDefinitions,
         ...massProperties,
     };
-    body.position = Add3(
+    body.position = Vector3.Add(
         body.position,
-        Rotate3(body.rotation, body.localCenterOfMass),
+        Quaternion.Rotate(body.rotation, body.localCenterOfMass),
     );
     if (body.bodyType === PhysicsBodyType.Static) {
         body.linearVelocity = [0, 0, 0];
@@ -301,7 +288,7 @@ export function UpdateInverseMassAndInertia(body) {
     }
 
     body.inverseMass = 1 / body.mass;
-    body.inverseInertiaWorld = RotateInertiaTensor(
+    body.inverseInertiaWorld = Matrix3.RotateInertiaTensor(
         body.inverseInertiaLocal,
         body.rotation,
     );
@@ -341,18 +328,18 @@ export function SynchronizeRuntimeBody(body, descriptor, deltaTime) {
     ) {
         body.position = [...descriptor.position];
         body.rotation = [...descriptor.rotation];
-        body.position = Add3(
+        body.position = Vector3.Add(
             body.position,
-            Rotate3(body.rotation, body.localCenterOfMass),
+            Quaternion.Rotate(body.rotation, body.localCenterOfMass),
         );
         if (body.bodyType === PhysicsBodyType.Kinematic) {
             if (Number.isFinite(deltaTime) && deltaTime > 0) {
                 const newOrigin = [...descriptor.position];
-                body.linearVelocity = Scale3(
-                    Subtract3(newOrigin, oldOrigin),
+                body.linearVelocity = Vector3.Scale(
+                    Vector3.Subtract(newOrigin, oldOrigin),
                     1 / deltaTime,
                 );
-                body.angularVelocity = GetAngularVelocityBetweenQuaternions(
+                body.angularVelocity = Quaternion.AngularVelocity(
                     oldRotation,
                     body.rotation,
                     deltaTime,
@@ -366,9 +353,9 @@ export function SynchronizeRuntimeBody(body, descriptor, deltaTime) {
             body.angularVelocity = [0, 0, 0];
         }
     } else {
-        body.position = Add3(
+        body.position = Vector3.Add(
             oldOrigin,
-            Rotate3(body.rotation, body.localCenterOfMass),
+            Quaternion.Rotate(body.rotation, body.localCenterOfMass),
         );
     }
     if (massChanged || descriptor.colliderDataChanged || !body.allowSleep) {

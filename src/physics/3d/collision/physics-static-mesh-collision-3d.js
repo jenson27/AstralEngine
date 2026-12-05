@@ -1,10 +1,6 @@
-import {
-    Add3,
-    InverseRotate3,
-    Rotate3,
-    Scale3,
-    Subtract3,
-} from "../physics-math-3d.js";
+import { Quaternion } from "../../../math/quaternion.js";
+import { Vector3 } from "../../../math/vector3.js";
+
 import {
     GetBoundsCorners,
     GetWorldBounds,
@@ -15,9 +11,9 @@ import { FindPolyhedronContact, FindSphereTriangleContact } from "./physics-poly
 
 export function GetMeshQueryBounds(meshProxy, otherProxy) {
     const localCorners = GetBoundsCorners(otherProxy).map((corner) =>
-        InverseRotate3(
+        Quaternion.InverseRotate(
             meshProxy.orientation,
-            Subtract3(corner, meshProxy.center),
+            Vector3.Subtract(corner, meshProxy.center),
         ),
     );
     return GetWorldBounds(localCorners);
@@ -27,7 +23,7 @@ export function GetMeshTriangleWorldVertices(meshProxy, triangleIndex) {
     const { indices, vertices } = meshProxy.cookedGeometry;
     return [0, 1, 2].map((corner) => {
         const vertex = vertices[indices[triangleIndex * 3 + corner]];
-        return Add3(meshProxy.center, Rotate3(meshProxy.orientation, vertex));
+        return Vector3.Add(meshProxy.center, Quaternion.Rotate(meshProxy.orientation, vertex));
     });
 }
 
@@ -56,7 +52,7 @@ export function FindStaticMeshContact(meshProxy, otherProxy, meshIsLeft, metrics
             if (meshIsLeft && contact) {
                 contact = {
                     ...contact,
-                    normal: Scale3(contact.normal, -1),
+                    normal: Vector3.Scale(contact.normal, -1),
                 };
             }
         } else if (meshIsLeft) {

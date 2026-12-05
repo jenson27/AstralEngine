@@ -1,14 +1,9 @@
 import { ValidateColliderShape3D } from "../../../components/collider-set-3d.js";
 import { GetBodyOrigin } from "../physics-body-state-3d.js";
 import { GetCookedColliderGeometry } from "./physics-shape-cooker-3d.js";
-import {
-    Add3,
-    MultiplyQuaternions,
-    QuaternionFromEuler,
-    Rotate3,
-    Scale3,
-    Subtract3,
-} from "../physics-math-3d.js";
+import { Quaternion } from "../../../math/quaternion.js";
+import { Vector3 } from "../../../math/vector3.js";
+
 
 const BOX_FACE_INDICES = [
     [0, 2, 3, 1],
@@ -28,13 +23,13 @@ export function CreatePhysicsShapeProxy(
     if (validateCollider) {
         ValidateColliderShape3D(collider, colliderIndex);
     }
-    const center = Add3(
+    const center = Vector3.Add(
         GetBodyOrigin(body),
-        Rotate3(body.rotation, collider.offset ?? [0, 0, 0]),
+        Quaternion.Rotate(body.rotation, collider.offset ?? [0, 0, 0]),
     );
-    const orientation = MultiplyQuaternions(
+    const orientation = Quaternion.Multiply(
         body.rotation,
-        QuaternionFromEuler(collider.rotation ?? [0, 0, 0]),
+        Quaternion.FromEuler(collider.rotation ?? [0, 0, 0]),
     );
     const proxy = {
         body,
@@ -60,7 +55,7 @@ export function CreatePhysicsShapeProxy(
         proxy.cookedGeometry = cookedGeometry;
         proxy.polyFaces = cookedGeometry.faces;
         proxy.polyVertices = cookedGeometry.vertices.map((vertex) =>
-            Add3(center, Rotate3(orientation, vertex)),
+            Vector3.Add(center, Quaternion.Rotate(orientation, vertex)),
         );
         proxy.center = GetVerticesCenter(proxy.polyVertices);
         Object.assign(proxy, GetWorldBounds(proxy.polyVertices));
@@ -80,9 +75,9 @@ export function CreatePhysicsShapeProxy(
 
     proxy.halfExtents = collider.halfExtents;
     proxy.axes = [
-        Rotate3(orientation, [1, 0, 0]),
-        Rotate3(orientation, [0, 1, 0]),
-        Rotate3(orientation, [0, 0, 1]),
+        Quaternion.Rotate(orientation, [1, 0, 0]),
+        Quaternion.Rotate(orientation, [0, 1, 0]),
+        Quaternion.Rotate(orientation, [0, 0, 1]),
     ];
     const worldExtents = [0, 0, 0];
     for (let axis = 0; axis < 3; axis += 1) {
@@ -104,8 +99,8 @@ export function CreatePhysicsShapeProxy(
 }
 
 function GetVerticesCenter(vertices) {
-    return Scale3(
-        vertices.reduce((sum, vertex) => Add3(sum, vertex), [0, 0, 0]),
+    return Vector3.Scale(
+        vertices.reduce((sum, vertex) => Vector3.Add(sum, vertex), [0, 0, 0]),
         1 / vertices.length,
     );
 }
@@ -128,9 +123,9 @@ function CreateBoxVertices(center, orientation, halfExtents) {
         for (const y of [-1, 1]) {
             for (const x of [-1, 1]) {
                 vertices.push(
-                    Add3(
+                    Vector3.Add(
                         center,
-                        Rotate3(orientation, [
+                        Quaternion.Rotate(orientation, [
                             x * halfExtents[0],
                             y * halfExtents[1],
                             z * halfExtents[2],
@@ -158,7 +153,7 @@ export function GetBoundsCorners(bounds) {
 function TransformBounds(bounds, center, orientation) {
     return GetWorldBounds(
         GetBoundsCorners(bounds).map((corner) =>
-            Add3(center, Rotate3(orientation, corner)),
+            Vector3.Add(center, Quaternion.Rotate(orientation, corner)),
         ),
     );
 }

@@ -7,7 +7,7 @@ import { Transform } from "../../src/components/transform.js";
 import { InputManager } from "../../src/core/input/input-manager.js";
 import { Scene } from "../../src/core/scene/scene.js";
 import { SystemPhase } from "../../src/core/scene/system-scheduler.js";
-import { MultiplyMatrix4 } from "../../src/math/matrix4.js";
+import { Matrix4 } from "../../src/math/matrix4.js";
 import { CameraControlSystem } from "../../src/systems/camera-control-system.js";
 
 const controllerSettings = {
@@ -121,8 +121,7 @@ test("keeps camera movement horizontal under a tilted parent", () => {
     try {
         scene.FixedUpdate(0.5, 0.5);
 
-        const cameraWorldMatrix = MultiplyMatrix4(
-            new Float32Array(16),
+        const cameraWorldMatrix = Matrix4.Multiply(
             parentTransform.GetModelMatrix(),
             transform.GetModelMatrix(),
         );

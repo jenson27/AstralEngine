@@ -1,10 +1,7 @@
 import { Transform } from "../components/transform.js";
 import { Parent } from "../components/parent.js";
 import { CameraController } from "../components/graphics/camera-controller.js";
-import {
-    MultiplyMatrix4,
-    SetViewMatrixFromWorldMatrix,
-} from "../math/matrix4.js";
+import { Matrix4 } from "../math/matrix4.js";
 
 const requiredActionNames = [
     "moveForward",
@@ -210,9 +207,9 @@ export class CameraControlSystem {
             this._parentWorldMatrix,
         );
 
-        SetViewMatrixFromWorldMatrix(
-            this._inverseParentWorldMatrix,
+        Matrix4.ViewFromWorld(
             parentWorldMatrix,
+            this._inverseParentWorldMatrix,
         );
 
         const inverseParent = this._inverseParentWorldMatrix;
@@ -266,10 +263,10 @@ export class CameraControlSystem {
                 continue;
             }
 
-            MultiplyMatrix4(
-                this._matrixScratch,
+            Matrix4.Multiply(
                 outputMatrix,
                 localMatrix,
+                this._matrixScratch,
             );
             outputMatrix.set(this._matrixScratch);
         }

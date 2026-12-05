@@ -17,18 +17,7 @@ import { SpriteRenderer } from "./graphics/sprite-renderer.js";
 import { SpriteAnimator } from "./graphics/sprite-animator.js";
 import { SceneComponentMetadata } from "./scene-component-metadata.js";
 import { GetPhysicsColliderGeometry3D } from "../physics/3d/shapes/physics-collider-asset-3d.js";
-
-function ReadVector3(value, name) {
-    if (
-        !Array.isArray(value) ||
-        value.length !== 3 ||
-        !value.every(Number.isFinite)
-    ) {
-        throw new TypeError(name + " must contain three finite numbers.");
-    }
-
-    return [...value];
-}
+import { ReadVector3, ReadVector4 } from "../math/vector-input.js";
 
 function SerializeColliderShape(shape) {
     const serialized = {
@@ -404,15 +393,4 @@ export function CreateSceneComponentRegistry() {
     );
 
     return registry;
-}
-
-function ReadVector4(value, name) {
-    if (
-        !Array.isArray(value) ||
-        value.length !== 4 ||
-        !value.every(Number.isFinite)
-    ) {
-        throw new TypeError(name + " must contain four finite numbers.");
-    }
-    return [...value];
 }

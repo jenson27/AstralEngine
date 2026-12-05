@@ -1,32 +1,5 @@
+import { Vector3 } from "../../../math/vector3.js";
 import { ReadVertices, GetBounds } from "./physics-shape-data-3d.js";
-
-function Subtract3(left, right) {
-    return left.map((value, axis) => value - right[axis]);
-}
-
-function Add3(left, right) {
-    return left.map((value, axis) => value + right[axis]);
-}
-
-function Scale3(vector, scale) {
-    return vector.map((value) => value * scale);
-}
-
-function Dot3(left, right) {
-    return left.reduce((sum, value, axis) => sum + value * right[axis], 0);
-}
-
-function Cross3(left, right) {
-    return [
-        left[1] * right[2] - left[2] * right[1],
-        left[2] * right[0] - left[0] * right[2],
-        left[0] * right[1] - left[1] * right[0],
-    ];
-}
-
-function LengthSquared3(vector) {
-    return Dot3(vector, vector);
-}
 
 function GetScale(bounds) {
     return Math.max(
@@ -46,8 +19,8 @@ function GetInitialTetrahedron(vertices, epsilon) {
             second = index;
         }
     }
-    const line = Subtract3(vertices[second], vertices[first]);
-    const lineLengthSquared = LengthSquared3(line);
+    const line = Vector3.Subtract(vertices[second], vertices[first]);
+    const lineLengthSquared = Vector3.LengthSquared(line);
     if (lineLengthSquared <= epsilon * epsilon) {
         throw new RangeError("Convex collider vertices must not be collinear.");
     }
@@ -58,9 +31,9 @@ function GetInitialTetrahedron(vertices, epsilon) {
         if (index === first || index === second) {
             continue;
         }
-        const offset = Subtract3(vertices[index], vertices[first]);
+        const offset = Vector3.Subtract(vertices[index], vertices[first]);
         const distanceSquared =
-            LengthSquared3(Cross3(line, offset)) / lineLengthSquared;
+            Vector3.LengthSquared(Vector3.Cross(line, offset)) / lineLengthSquared;
         if (distanceSquared > greatestLineDistance) {
             third = index;
             greatestLineDistance = distanceSquared;
@@ -70,11 +43,11 @@ function GetInitialTetrahedron(vertices, epsilon) {
         throw new RangeError("Convex collider vertices must not be collinear.");
     }
 
-    const planeNormal = Cross3(
+    const planeNormal = Vector3.Cross(
         line,
-        Subtract3(vertices[third], vertices[first]),
+        Vector3.Subtract(vertices[third], vertices[first]),
     );
-    const normalLength = Math.sqrt(LengthSquared3(planeNormal));
+    const normalLength = Math.sqrt(Vector3.LengthSquared(planeNormal));
     let fourth = -1;
     let greatestPlaneDistance = 0;
     for (let index = 0; index < vertices.length; index += 1) {
@@ -82,7 +55,7 @@ function GetInitialTetrahedron(vertices, epsilon) {
             continue;
         }
         const distance = Math.abs(
-            Dot3(planeNormal, Subtract3(vertices[index], vertices[first])) /
+            Vector3.Dot(planeNormal, Vector3.Subtract(vertices[index], vertices[first])) /
                 normalLength,
         );
         if (distance > greatestPlaneDistance) {
@@ -99,18 +72,18 @@ function GetInitialTetrahedron(vertices, epsilon) {
 
 function CreateFace(vertices, first, second, third, interior) {
     let indices = [first, second, third];
-    let normal = Cross3(
-        Subtract3(vertices[second], vertices[first]),
-        Subtract3(vertices[third], vertices[first]),
+    let normal = Vector3.Cross(
+        Vector3.Subtract(vertices[second], vertices[first]),
+        Vector3.Subtract(vertices[third], vertices[first]),
     );
-    const length = Math.sqrt(LengthSquared3(normal));
+    const length = Math.sqrt(Vector3.LengthSquared(normal));
     if (length <= 0) {
         return null;
     }
-    normal = Scale3(normal, 1 / length);
-    if (Dot3(normal, Subtract3(interior, vertices[first])) > 0) {
+    normal = Vector3.Scale(normal, 1 / length);
+    if (Vector3.Dot(normal, Vector3.Subtract(interior, vertices[first])) > 0) {
         indices = [first, third, second];
-        normal = Scale3(normal, -1);
+        normal = Vector3.Scale(normal, -1);
     }
     return { indices, normal };
 }
@@ -133,7 +106,7 @@ function GetUniqueVertices(vertices, epsilon) {
         if (
             uniqueVertices.some(
                 (existing) =>
-                    LengthSquared3(Subtract3(existing, vertex)) <=
+                    Vector3.LengthSquared(Vector3.Subtract(existing, vertex)) <=
                     epsilon * epsilon,
             )
         ) {
@@ -151,9 +124,9 @@ function GetUniqueVertices(vertices, epsilon) {
 
 function CreateInitialHull(vertices, epsilon) {
     const tetrahedron = GetInitialTetrahedron(vertices, epsilon);
-    const interior = Scale3(
+    const interior = Vector3.Scale(
         tetrahedron.reduce(
-            (sum, index) => Add3(sum, vertices[index]),
+            (sum, index) => Vector3.Add(sum, vertices[index]),
             [0, 0, 0],
         ),
         1 / tetrahedron.length,
@@ -199,9 +172,9 @@ function AddPointToHull(vertices, faces, pointIndex, interior, epsilon) {
     const point = vertices[pointIndex];
     const visible = faces.filter(
         (face) =>
-            Dot3(
+            Vector3.Dot(
                 face.normal,
-                Subtract3(point, vertices[face.indices[0]]),
+                Vector3.Subtract(point, vertices[face.indices[0]]),
             ) > epsilon,
     );
     if (visible.length === 0) {
@@ -247,14 +220,14 @@ function CreateCookedHullGeometry(vertices, faces, epsilon) {
     const centroidNumerator = [0, 0, 0];
     for (const [first, second, third] of hullFaces) {
         const tetrahedronVolume =
-            Dot3(
+            Vector3.Dot(
                 hullVertices[first],
-                Cross3(hullVertices[second], hullVertices[third]),
+                Vector3.Cross(hullVertices[second], hullVertices[third]),
             ) / 6;
         signedVolume += tetrahedronVolume;
-        const tetrahedronCentroid = Scale3(
-            Add3(
-                Add3(hullVertices[first], hullVertices[second]),
+        const tetrahedronCentroid = Vector3.Scale(
+            Vector3.Add(
+                Vector3.Add(hullVertices[first], hullVertices[second]),
                 hullVertices[third],
             ),
             0.25,
@@ -274,7 +247,7 @@ function CreateCookedHullGeometry(vertices, faces, epsilon) {
         faces: hullFaces,
         bounds: GetBounds(hullVertices),
         volume,
-        centerOfMass: Scale3(centroidNumerator, 1 / signedVolume),
+        centerOfMass: Vector3.Scale(centroidNumerator, 1 / signedVolume),
     };
 }
 

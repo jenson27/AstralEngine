@@ -1,20 +1,10 @@
+import { ReadVector3 } from "../math/vector-input.js";
+
 export const PhysicsBodyType = Object.freeze({
     Static: "static",
     Dynamic: "dynamic",
     Kinematic: "kinematic",
 });
-
-function ReadVector3(value, name) {
-    if (
-        !Array.isArray(value) ||
-        value.length !== 3 ||
-        !value.every(Number.isFinite)
-    ) {
-        throw new TypeError(name + " must contain three finite numbers.");
-    }
-
-    return [...value];
-}
 
 function ReadAngularVelocity(value) {
     return ReadVector3(value, "Physics body angular velocity");

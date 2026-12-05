@@ -1,8 +1,7 @@
-import {
-    Add3,
-    EulerFromQuaternion,
-    Scale3,
-} from "./physics-math-3d.js";
+import { Quaternion } from "../../math/quaternion.js";
+import { Vector3 } from "../../math/vector3.js";
+import { ReadVector3 } from "../../math/vector-input.js";
+
 import { PhysicsBodyType } from "../../components/physics-body-3d.js";
 import {
     CreatePhysicsShapeProxy,
@@ -12,7 +11,6 @@ import {
     CreateBodyDescriptor,
     CreateRuntimeBody,
     GetBodyOrigin,
-    ReadVector3,
     SynchronizeRuntimeBody,
     WakeBody,
 } from "./physics-body-state-3d.js";
@@ -86,7 +84,7 @@ function CreateStepResults(bodies) {
     return bodies.map((body) => ({
         entityId: body.entityId,
         position: GetBodyOrigin(body),
-        rotation: EulerFromQuaternion(body.rotation),
+        rotation: Quaternion.ToEuler(body.rotation),
         linearVelocity: [...body.linearVelocity],
         angularVelocity: [...body.angularVelocity],
     }));
@@ -179,7 +177,7 @@ export class PhysicsWorld3D {
             return false;
         }
         WakeBody(body);
-        body.force = Add3(body.force, vector);
+        body.force = Vector3.Add(body.force, vector);
         return true;
     }
 
@@ -190,9 +188,9 @@ export class PhysicsWorld3D {
             return false;
         }
         WakeBody(body);
-        body.linearVelocity = Add3(
+        body.linearVelocity = Vector3.Add(
             body.linearVelocity,
-            Scale3(vector, body.inverseMass),
+            Vector3.Scale(vector, body.inverseMass),
         );
         return true;
     }

@@ -7,7 +7,7 @@ import { MeshRenderer } from "../components/graphics/mesh-renderer.js";
 import { ModelRenderer } from "../components/graphics/model-renderer.js";
 import { SpriteRenderer } from "../components/graphics/sprite-renderer.js";
 import { SpriteAnimator } from "../components/graphics/sprite-animator.js";
-import { MultiplyMatrix4 } from "../math/matrix4.js";
+import { Matrix4 } from "../math/matrix4.js";
 
 const DEFAULT_LIGHTING = Object.freeze({
     direction: Object.freeze([0.4, 0.8, 0.45]),
@@ -84,10 +84,10 @@ export class RenderSystem {
             try {
                 for (const primitive of modelRenderer.Model.Primitives) {
                     const modelMatrix = new Float32Array(16);
-                    MultiplyMatrix4(
-                        modelMatrix,
+                    Matrix4.Multiply(
                         transform.WorldMatrix,
                         primitive.transform,
+                        modelMatrix,
                     );
                     renderItems.push({
                         mesh: primitive.mesh,

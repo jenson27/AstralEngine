@@ -7,18 +7,7 @@ import { SystemPhase, SystemScheduler } from "./system-scheduler.js";
 import { Camera } from "../../components/graphics/camera.js";
 import { Parent } from "../../components/parent.js";
 import { Transform } from "../../components/transform.js";
-
-function ReadVector3(value, name) {
-    if (
-        !Array.isArray(value) ||
-        value.length !== 3 ||
-        !value.every(Number.isFinite)
-    ) {
-        throw new TypeError(name + " must contain three finite numbers.");
-    }
-
-    return [...value];
-}
+import { ReadVector3 } from "../../math/vector-input.js";
 
 export class Scene {
     constructor(name, componentRegistry = null) {

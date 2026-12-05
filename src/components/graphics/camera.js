@@ -1,9 +1,4 @@
-import {
-    SetOrthographicMatrix,
-    SetPerspectiveMatrix,
-    SetViewMatrixFromTransform,
-    SetViewMatrixFromWorldMatrix,
-} from "../../math/matrix4.js";
+import { Matrix4 } from "../../math/matrix4.js";
 
 export function ValidateCameraSettings(camera) {
     if (
@@ -53,17 +48,17 @@ export class Camera {
     }
 
     UpdateMatrices(transform, aspectRatio) {
-        SetViewMatrixFromTransform(
-            this._viewMatrix,
+        Matrix4.ViewFromTransform(
             transform.position,
             transform.rotation,
+            this._viewMatrix,
         );
 
         return this._UpdateProjectionMatrix(aspectRatio);
     }
 
     UpdateMatricesFromWorldMatrix(worldMatrix, aspectRatio) {
-        SetViewMatrixFromWorldMatrix(this._viewMatrix, worldMatrix);
+        Matrix4.ViewFromWorld(worldMatrix, this._viewMatrix);
 
         return this._UpdateProjectionMatrix(aspectRatio);
     }
@@ -82,20 +77,20 @@ export class Camera {
 
         if (projectionChanged) {
             if (this.projectionType === "perspective") {
-                SetPerspectiveMatrix(
-                    this._projectionMatrix,
+                Matrix4.Perspective(
                     this.fieldOfView,
                     aspectRatio,
                     this.nearPlane,
                     this.farPlane,
+                    this._projectionMatrix,
                 );
             } else {
-                SetOrthographicMatrix(
-                    this._projectionMatrix,
+                Matrix4.Orthographic(
                     this.orthographicSize,
                     aspectRatio,
                     this.nearPlane,
                     this.farPlane,
+                    this._projectionMatrix,
                 );
             }
 

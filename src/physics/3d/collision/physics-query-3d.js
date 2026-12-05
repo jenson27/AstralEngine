@@ -1,21 +1,14 @@
+import { ValidateColliderShape3D } from "../../../components/collider-set-3d.js";
 import {
     DISTANCE_EPSILON,
     GetConvexDistance,
     MAX_CAST_ITERATIONS,
     OVERLAP_EPSILON,
 } from "./physics-convex-distance-3d.js";
-import { ValidateColliderShape3D } from "../../../components/collider-set-3d.js";
-import {
-    Add3,
-    Dot3,
-    InverseRotate3,
-    Length3,
-    MultiplyQuaternions,
-    QuaternionFromEuler,
-    Rotate3,
-    Scale3,
-    Subtract3,
-} from "../physics-math-3d.js";
+import { Quaternion } from "../../../math/quaternion.js";
+import { Vector3 } from "../../../math/vector3.js";
+import { ReadVector3 } from "../../../math/vector-input.js";
+
 import { CreatePhysicsShapeProxy } from "./physics-collision-3d.js";
 import {
     GetCookedColliderGeometry,
@@ -23,17 +16,6 @@ import {
 } from "../shapes/physics-shape-cooker-3d.js";
 
 const ALL_COLLISION_LAYERS = 0xffffffff;
-
-function ReadVector3(value, name) {
-    if (
-        !Array.isArray(value) ||
-        value.length !== 3 ||
-        !value.every(Number.isFinite)
-    ) {
-        throw new TypeError(name + " must contain three finite numbers.");
-    }
-    return [...value];
-}
 
 function CompareEntityIds(left, right) {
     const leftKey = String(left);
@@ -99,20 +81,20 @@ function CreateCapsuleProxy(shape, position, rotation) {
             "Capsule query height must be at least twice its positive radius.",
         );
     }
-    const bodyRotation = QuaternionFromEuler(rotation);
-    const orientation = MultiplyQuaternions(
+    const bodyRotation = Quaternion.FromEuler(rotation);
+    const orientation = Quaternion.Multiply(
         bodyRotation,
-        QuaternionFromEuler(shape.rotation ?? [0, 0, 0]),
+        Quaternion.FromEuler(shape.rotation ?? [0, 0, 0]),
     );
-    const center = Add3(
+    const center = Vector3.Add(
         position,
-        Rotate3(bodyRotation, shape.offset ?? [0, 0, 0]),
+        Quaternion.Rotate(bodyRotation, shape.offset ?? [0, 0, 0]),
     );
     const segmentHalfLength = Math.max(0, shape.height * 0.5 - shape.radius);
-    const segmentAxis = Rotate3(orientation, [0, 1, 0]);
-    const segmentOffset = Scale3(segmentAxis, segmentHalfLength);
-    const firstEnd = Subtract3(center, segmentOffset);
-    const secondEnd = Add3(center, segmentOffset);
+    const segmentAxis = Quaternion.Rotate(orientation, [0, 1, 0]);
+    const segmentOffset = Vector3.Scale(segmentAxis, segmentHalfLength);
+    const firstEnd = Vector3.Subtract(center, segmentOffset);
+    const secondEnd = Vector3.Add(center, segmentOffset);
     const extent = segmentAxis.map(
         (value) => Math.abs(value) * segmentHalfLength + shape.radius,
     );
@@ -174,7 +156,7 @@ function CreateQueryProxy(shape, position, rotation) {
         entityId: "__physics-query__",
         bodyType: "kinematic",
         position: copiedPosition,
-        rotation: QuaternionFromEuler(copiedRotation),
+        rotation: Quaternion.FromEuler(copiedRotation),
         localCenterOfMass: [0, 0, 0],
     };
     const proxy = CreatePhysicsShapeProxy(body, collider, 0);
@@ -185,9 +167,9 @@ function CreateQueryProxy(shape, position, rotation) {
 function CreateMeshTriangleProxy(meshProxy, triangleIndex) {
     const { indices, vertices } = meshProxy.cookedGeometry;
     const triangleVertices = [0, 1, 2].map((corner) =>
-        Add3(
+        Vector3.Add(
             meshProxy.center,
-            Rotate3(
+            Quaternion.Rotate(
                 meshProxy.orientation,
                 vertices[indices[triangleIndex * 3 + corner]],
             ),
@@ -207,9 +189,9 @@ function CreateMeshTriangleProxy(meshProxy, triangleIndex) {
 function GetMeshLocalQueryBounds(meshProxy, queryBounds) {
     return GetVerticesBounds(
         GetBoundsCorners(queryBounds).map((corner) =>
-            InverseRotate3(
+            Quaternion.InverseRotate(
                 meshProxy.orientation,
-                Subtract3(corner, meshProxy.center),
+                Vector3.Subtract(corner, meshProxy.center),
             ),
         ),
     );
@@ -249,7 +231,7 @@ function GetTargetProxies(proxies, bounds, options, queryAabb = null) {
 function TranslateQueryProxy(shape, position, rotation, displacement, fraction) {
     return CreateQueryProxy(
         shape,
-        Add3(position, Scale3(displacement, fraction)),
+        Vector3.Add(position, Vector3.Scale(displacement, fraction)),
         rotation,
     );
 }
@@ -275,7 +257,7 @@ function CastPair(shape, target, position, rotation, displacement) {
             };
         }
         lastNormal = distance.normal;
-        const closingDistance = -Dot3(displacement, distance.normal);
+        const closingDistance = -Vector3.Dot(displacement, distance.normal);
         if (closingDistance <= DISTANCE_EPSILON) {
             return null;
         }
@@ -360,7 +342,7 @@ function GetShapeCastHit(
         1,
     );
     const sweptBounds = UnionBounds(startProxy, endProxy);
-    const displacementLength = Length3(displacement);
+    const displacementLength = Vector3.Length(displacement);
     let nearest = null;
 
     for (const target of GetTargetProxies(
@@ -406,7 +388,7 @@ export function RaycastPhysicsWorld(proxies, {
 } = {}, queryAabb = null) {
     const copiedOrigin = ReadVector3(origin, "Physics ray origin");
     const copiedDirection = ReadVector3(direction, "Physics ray direction");
-    const directionLength = Length3(copiedDirection);
+    const directionLength = Vector3.Length(copiedDirection);
     if (directionLength <= DISTANCE_EPSILON) {
         throw new RangeError("Physics ray direction must be non-zero.");
     }
@@ -418,7 +400,7 @@ export function RaycastPhysicsWorld(proxies, {
         { shape: "point" },
         copiedOrigin,
         [0, 0, 0],
-        Scale3(copiedDirection, maxDistance / directionLength),
+        Vector3.Scale(copiedDirection, maxDistance / directionLength),
         proxies,
         options,
         queryAabb,

@@ -3,19 +3,12 @@ import { CreatePhysicsShapeProxy } from "../shapes/physics-shape-proxy-3d.js";
 import { GetStaticSweepFeatures } from "./physics-static-mesh-collision-3d.js";
 import { ClosestPointOnTriangle } from "./physics-poly-collision-3d.js";
 import { PassesPhysicsCollisionFilter } from "./physics-broadphase-3d.js";
-import {
-    Add3,
-    Dot3,
-    InverseRotate3,
-    Length3,
-    Normalize3,
-    Rotate3,
-    Scale3,
-    Subtract3,
-} from "../physics-math-3d.js";
+import { Quaternion } from "../../../math/quaternion.js";
+import { Vector3 } from "../../../math/vector3.js";
+
 
 function GetSweptSphereBounds(sphere, displacement) {
-    const end = Add3(sphere.center, displacement);
+    const end = Vector3.Add(sphere.center, displacement);
     return {
         minimum: sphere.center.map((value, axis) =>
             Math.min(value, end[axis]) - sphere.collider.radius,
@@ -36,18 +29,18 @@ function GetClosestPointOnFeature(point, feature) {
         );
     }
     if (feature.collider.shape === "sphere") {
-        return Add3(
+        return Vector3.Add(
             feature.center,
-            Scale3(
-                Normalize3(Subtract3(point, feature.center), [1, 0, 0]),
+            Vector3.Scale(
+                Vector3.Normalize(Vector3.Subtract(point, feature.center), [1, 0, 0]),
                 feature.collider.radius,
             ),
         );
     }
     if (feature.collider.shape === "box") {
-        const localPoint = InverseRotate3(
+        const localPoint = Quaternion.InverseRotate(
             feature.orientation,
-            Subtract3(point, feature.center),
+            Vector3.Subtract(point, feature.center),
         );
         const closest = localPoint.map((value, axis) =>
             Math.max(
@@ -55,7 +48,7 @@ function GetClosestPointOnFeature(point, feature) {
                 Math.min(value, feature.halfExtents[axis]),
             ),
         );
-        return Add3(feature.center, Rotate3(feature.orientation, closest));
+        return Vector3.Add(feature.center, Quaternion.Rotate(feature.orientation, closest));
     }
 
     let closestPoint = null;
@@ -68,7 +61,7 @@ function GetClosestPointOnFeature(point, feature) {
                 feature.polyVertices[face[index]],
                 feature.polyVertices[face[index + 1]],
             );
-            const distance = Length3(Subtract3(candidate, point));
+            const distance = Vector3.Length(Vector3.Subtract(candidate, point));
             if (distance < closestDistance) {
                 closestPoint = candidate;
                 closestDistance = distance;
@@ -81,7 +74,7 @@ function GetClosestPointOnFeature(point, feature) {
 function SweepSphereAgainstFeatures(sphere, displacement, features) {
     let fraction = 0;
     for (let iteration = 0; iteration < 24; iteration += 1) {
-        const center = Add3(sphere.center, Scale3(displacement, fraction));
+        const center = Vector3.Add(sphere.center, Vector3.Scale(displacement, fraction));
         let closestPoint = null;
         let closestDistance = Infinity;
         for (const feature of features) {
@@ -89,7 +82,7 @@ function SweepSphereAgainstFeatures(sphere, displacement, features) {
             if (!candidate) {
                 continue;
             }
-            const distance = Length3(Subtract3(candidate, center));
+            const distance = Vector3.Length(Vector3.Subtract(candidate, center));
             if (distance < closestDistance) {
                 closestPoint = candidate;
                 closestDistance = distance;
@@ -104,15 +97,15 @@ function SweepSphereAgainstFeatures(sphere, displacement, features) {
             }
             return {
                 fraction,
-                normal: Normalize3(Subtract3(closestPoint, center), [0, 1, 0]),
+                normal: Vector3.Normalize(Vector3.Subtract(closestPoint, center), [0, 1, 0]),
             };
         }
 
-        const direction = Scale3(
-            Subtract3(closestPoint, center),
+        const direction = Vector3.Scale(
+            Vector3.Subtract(closestPoint, center),
             1 / closestDistance,
         );
-        const closingDistance = Dot3(displacement, direction);
+        const closingDistance = Vector3.Dot(displacement, direction);
         if (closingDistance <= 1e-8) {
             return null;
         }

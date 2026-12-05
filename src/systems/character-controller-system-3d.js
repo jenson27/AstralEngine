@@ -2,31 +2,15 @@ import { Parent } from "../components/parent.js";
 import { CharacterController3D } from "../components/character-controller-3d.js";
 import { PhysicsBody3D } from "../components/physics-body-3d.js";
 import { Transform } from "../components/transform.js";
-import {
-    Add3,
-    Dot3,
-    Length3,
-    Normalize3,
-    Scale3,
-    Subtract3,
-} from "../physics/3d/physics-math-3d.js";
+import { Vector3 } from "../math/vector3.js";
+import { ReadVector3 } from "../math/vector-input.js";
+
 import { ProfileScope } from "../diagnostics/profiling/profiler.js";
 
 const UP = [0, 1, 0];
 const DISTANCE_EPSILON = 1e-6;
 const GROUND_PROBE_DISTANCE = 0.05;
 const MAX_MOVE_ITERATIONS = 4;
-
-function ReadVector3(value, name) {
-    if (
-        !Array.isArray(value) ||
-        value.length !== 3 ||
-        !value.every(Number.isFinite)
-    ) {
-        throw new TypeError(name + " must contain three finite numbers.");
-    }
-    return [...value];
-}
 
 function GetCapsuleShape(controller) {
     return {
@@ -38,7 +22,7 @@ function GetCapsuleShape(controller) {
 }
 
 function GetQueryPosition(position, controller) {
-    return Add3(position, [0, controller.skin, 0]);
+    return Vector3.Add(position, [0, controller.skin, 0]);
 }
 
 function CreateQueryOptions(entityId) {
@@ -78,26 +62,26 @@ function GetSlideNormal(normal, isWalkable) {
     if (isWalkable || normal[1] < 0) {
         return normal;
     }
-    return Normalize3([normal[0], 0, normal[2]], normal);
+    return Vector3.Normalize([normal[0], 0, normal[2]], normal);
 }
 
 function AdvanceToSkin(position, displacement, hit, skin) {
-    const distance = Length3(displacement);
+    const distance = Vector3.Length(displacement);
     if (distance <= DISTANCE_EPSILON) {
         return { position, remaining: [0, 0, 0] };
     }
     const safeDistance = Math.max(0, Math.min(distance, hit.distance - skin));
     const fraction = safeDistance / distance;
-    let nextPosition = Add3(position, Scale3(displacement, fraction));
+    let nextPosition = Vector3.Add(position, Vector3.Scale(displacement, fraction));
     if (hit.distance < skin) {
-        nextPosition = Add3(
+        nextPosition = Vector3.Add(
             nextPosition,
-            Scale3(Normalize3(hit.normal, UP), skin - hit.distance),
+            Vector3.Scale(Vector3.Normalize(hit.normal, UP), skin - hit.distance),
         );
     }
     return {
         position: nextPosition,
-        remaining: Scale3(displacement, 1 - fraction),
+        remaining: Vector3.Scale(displacement, 1 - fraction),
     };
 }
 
@@ -108,16 +92,16 @@ function QueuePush(physics, controller, hit, desiredVelocity, pushState) {
     ) {
         return;
     }
-    const direction = Normalize3(
+    const direction = Vector3.Normalize(
         [desiredVelocity[0], 0, desiredVelocity[2]],
         [0, 0, 0],
     );
-    if (Length3(direction) <= DISTANCE_EPSILON) {
+    if (Vector3.Length(direction) <= DISTANCE_EPSILON) {
         return;
     }
     physics.ApplyImpulse(
         hit.entityId,
-        Scale3(direction, controller.maxPushImpulse),
+        Vector3.Scale(direction, controller.maxPushImpulse),
     );
     pushState.entities.add(hit.entityId);
 }
@@ -134,12 +118,12 @@ function TryStepUp(
         return null;
     }
     const horizontal = [remaining[0], 0, remaining[2]];
-    const horizontalLength = Length3(horizontal);
+    const horizontalLength = Vector3.Length(horizontal);
     if (horizontalLength <= DISTANCE_EPSILON) {
         return null;
     }
 
-    let raisedPosition = Add3(position, [0, controller.stepHeight, 0]);
+    let raisedPosition = Vector3.Add(position, [0, controller.stepHeight, 0]);
     if (Overlap(physics, controller, entityId, raisedPosition, rotation).length > 0) {
         return null;
     }
@@ -167,7 +151,7 @@ function TryStepUp(
         );
         raisedPosition = advanced.position;
     } else {
-        raisedPosition = Add3(raisedPosition, horizontal);
+        raisedPosition = Vector3.Add(raisedPosition, horizontal);
     }
 
     const downDistance = controller.stepHeight +
@@ -215,7 +199,7 @@ function ProbeGround(physics, controller, entityId, position, rotation) {
             controller.skin,
         ).position,
         isGrounded: true,
-        groundNormal: Normalize3(hit.normal, UP),
+        groundNormal: Vector3.Normalize(hit.normal, UP),
     };
 }
 
@@ -247,7 +231,7 @@ function MoveController(
     };
 
     for (let iteration = 0; iteration < MAX_MOVE_ITERATIONS; iteration += 1) {
-        if (Length3(remaining) <= DISTANCE_EPSILON) {
+        if (Vector3.Length(remaining) <= DISTANCE_EPSILON) {
             break;
         }
         const hit = ShapeCast(
@@ -259,12 +243,12 @@ function MoveController(
             remaining,
         );
         if (!hit) {
-            position = Add3(position, remaining);
+            position = Vector3.Add(position, remaining);
             remaining = [0, 0, 0];
             break;
         }
 
-        const normal = Normalize3(hit.normal, UP);
+        const normal = Vector3.Normalize(hit.normal, UP);
         const isWalkable = IsWalkable(normal, controller);
         QueuePush(
             physics,
@@ -303,14 +287,14 @@ function MoveController(
         }
 
         const slideNormal = GetSlideNormal(normal, isWalkable);
-        const intoSurface = Dot3(remaining, slideNormal);
+        const intoSurface = Vector3.Dot(remaining, slideNormal);
         if (intoSurface < 0) {
-            remaining = Subtract3(
+            remaining = Vector3.Subtract(
                 remaining,
-                Scale3(slideNormal, intoSurface),
+                Vector3.Scale(slideNormal, intoSurface),
             );
         }
-        if (Length3(advanced.remaining) <= DISTANCE_EPSILON) {
+        if (Vector3.Length(advanced.remaining) <= DISTANCE_EPSILON) {
             break;
         }
     }

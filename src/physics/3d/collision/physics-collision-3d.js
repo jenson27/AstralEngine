@@ -4,17 +4,9 @@ import {
 } from "./physics-poly-collision-3d.js";
 import { CreatePhysicsShapeProxy } from "../shapes/physics-shape-proxy-3d.js";
 import { FindStaticMeshContact } from "./physics-static-mesh-collision-3d.js";
-import {
-    Add3,
-    Cross3,
-    Dot3,
-    InverseRotate3,
-    Length3,
-    Normalize3,
-    Rotate3,
-    Scale3,
-    Subtract3,
-} from "../physics-math-3d.js";
+import { Quaternion } from "../../../math/quaternion.js";
+import { Vector3 } from "../../../math/vector3.js";
+
 import { ProfileScope } from "../../../diagnostics/profiling/profiler.js";
 import {
     CreateSweepAndPruneBroadphase,
@@ -32,31 +24,31 @@ function CreatePoint(point, penetration) {
 }
 
 function FindSphereSphereContact(left, right) {
-    const delta = Subtract3(right.center, left.center);
-    const distance = Length3(delta);
+    const delta = Vector3.Subtract(right.center, left.center);
+    const distance = Vector3.Length(delta);
     const radiusSum = left.collider.radius + right.collider.radius;
     if (distance >= radiusSum) {
         return null;
     }
 
-    const normal = Normalize3(delta, [1, 0, 0]);
+    const normal = Vector3.Normalize(delta, [1, 0, 0]);
     const penetration = radiusSum - distance;
-    const point = Add3(
+    const point = Vector3.Add(
         left.center,
-        Scale3(normal, left.collider.radius - penetration * 0.5),
+        Vector3.Scale(normal, left.collider.radius - penetration * 0.5),
     );
     return { normal, points: [CreatePoint(point, penetration)] };
 }
 
 function FindSphereBoxContact(sphere, box) {
-    const localCenter = Rotate3(
+    const localCenter = Quaternion.Rotate(
         [
             -box.orientation[0],
             -box.orientation[1],
             -box.orientation[2],
             box.orientation[3],
         ],
-        Subtract3(sphere.center, box.center),
+        Vector3.Subtract(sphere.center, box.center),
     );
     const closest = localCenter.map((value, axis) =>
         Math.max(
@@ -64,8 +56,8 @@ function FindSphereBoxContact(sphere, box) {
             Math.min(value, box.halfExtents[axis]),
         ),
     );
-    const sphereToBoxLocal = Subtract3(closest, localCenter);
-    const distance = Length3(sphereToBoxLocal);
+    const sphereToBoxLocal = Vector3.Subtract(closest, localCenter);
+    const distance = Vector3.Length(sphereToBoxLocal);
     let normalLocal;
     let penetration;
 
@@ -73,7 +65,7 @@ function FindSphereBoxContact(sphere, box) {
         if (distance >= sphere.collider.radius) {
             return null;
         }
-        normalLocal = Scale3(sphereToBoxLocal, 1 / distance);
+        normalLocal = Vector3.Scale(sphereToBoxLocal, 1 / distance);
         penetration = sphere.collider.radius - distance;
     } else {
         let nearestAxis = 0;
@@ -95,19 +87,19 @@ function FindSphereBoxContact(sphere, box) {
         penetration = sphere.collider.radius + nearestDistance;
     }
 
-    const normal = Normalize3(Rotate3(box.orientation, normalLocal));
-    const boxPoint = Add3(
+    const normal = Vector3.Normalize(Quaternion.Rotate(box.orientation, normalLocal));
+    const boxPoint = Vector3.Add(
         box.center,
-        Rotate3(box.orientation, closest),
+        Quaternion.Rotate(box.orientation, closest),
     );
-    const spherePoint = Add3(
+    const spherePoint = Vector3.Add(
         sphere.center,
-        Scale3(normal, sphere.collider.radius),
+        Vector3.Scale(normal, sphere.collider.radius),
     );
     return {
         normal,
         points: [
-            CreatePoint(Scale3(Add3(boxPoint, spherePoint), 0.5), penetration),
+            CreatePoint(Vector3.Scale(Vector3.Add(boxPoint, spherePoint), 0.5), penetration),
         ],
     };
 }
@@ -115,20 +107,20 @@ function FindSphereBoxContact(sphere, box) {
 function GetProjectionRadius(box, axis) {
     return box.halfExtents.reduce(
         (radius, halfExtent, index) =>
-            radius + halfExtent * Math.abs(Dot3(box.axes[index], axis)),
+            radius + halfExtent * Math.abs(Vector3.Dot(box.axes[index], axis)),
         0,
     );
 }
 
 function EvaluateBoxAxis(left, right, candidate, feature) {
-    const axisLength = Length3(candidate);
+    const axisLength = Vector3.Length(candidate);
     if (axisLength < AXIS_EPSILON) {
         return { separated: false, overlap: Infinity };
     }
 
-    const axis = Scale3(candidate, 1 / axisLength);
-    const centerDelta = Subtract3(right.center, left.center);
-    const signedDistance = Dot3(centerDelta, axis);
+    const axis = Vector3.Scale(candidate, 1 / axisLength);
+    const centerDelta = Vector3.Subtract(right.center, left.center);
+    const signedDistance = Vector3.Dot(centerDelta, axis);
     const overlap =
         GetProjectionRadius(left, axis) +
         GetProjectionRadius(right, axis) -
@@ -140,7 +132,7 @@ function EvaluateBoxAxis(left, right, candidate, feature) {
     return {
         separated: false,
         overlap,
-        normal: signedDistance < 0 ? Scale3(axis, -1) : axis,
+        normal: signedDistance < 0 ? Vector3.Scale(axis, -1) : axis,
         feature,
     };
 }
@@ -152,9 +144,9 @@ function ClipPolygon(polygon, planeNormal, planeOffset) {
 
     const clipped = [];
     let previous = polygon[polygon.length - 1];
-    let previousDistance = Dot3(previous, planeNormal) - planeOffset;
+    let previousDistance = Vector3.Dot(previous, planeNormal) - planeOffset;
     for (const current of polygon) {
-        const currentDistance = Dot3(current, planeNormal) - planeOffset;
+        const currentDistance = Vector3.Dot(current, planeNormal) - planeOffset;
         const previousInside = previousDistance <= CLIP_EPSILON;
         const currentInside = currentDistance <= CLIP_EPSILON;
 
@@ -162,9 +154,9 @@ function ClipPolygon(polygon, planeNormal, planeOffset) {
             const amount =
                 previousDistance / (previousDistance - currentDistance);
             clipped.push(
-                Add3(
+                Vector3.Add(
                     previous,
-                    Scale3(Subtract3(current, previous), amount),
+                    Vector3.Scale(Vector3.Subtract(current, previous), amount),
                 ),
             );
         }
@@ -179,9 +171,9 @@ function ClipPolygon(polygon, planeNormal, planeOffset) {
 
 function GetFaceVertices(box, faceAxis, faceSign) {
     const sideAxes = [0, 1, 2].filter((axis) => axis !== faceAxis);
-    const faceCenter = Add3(
+    const faceCenter = Vector3.Add(
         box.center,
-        Scale3(box.axes[faceAxis], box.halfExtents[faceAxis] * faceSign),
+        Vector3.Scale(box.axes[faceAxis], box.halfExtents[faceAxis] * faceSign),
     );
     return [
         [-1, -1],
@@ -189,15 +181,15 @@ function GetFaceVertices(box, faceAxis, faceSign) {
         [1, 1],
         [-1, 1],
     ].map(([firstSign, secondSign]) =>
-        Add3(
-            Add3(
+        Vector3.Add(
+            Vector3.Add(
                 faceCenter,
-                Scale3(
+                Vector3.Scale(
                     box.axes[sideAxes[0]],
                     box.halfExtents[sideAxes[0]] * firstSign,
                 ),
             ),
-            Scale3(
+            Vector3.Scale(
                 box.axes[sideAxes[1]],
                 box.halfExtents[sideAxes[1]] * secondSign,
             ),
@@ -207,15 +199,15 @@ function GetFaceVertices(box, faceAxis, faceSign) {
 
 function SortAndDeduplicatePoints(points, normal) {
     const reference = Math.abs(normal[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0];
-    const tangent = Normalize3(Cross3(normal, reference));
-    const bitangent = Cross3(normal, tangent);
+    const tangent = Vector3.Normalize(Vector3.Cross(normal, reference));
+    const bitangent = Vector3.Cross(normal, tangent);
     points.sort((left, right) => {
-        const leftY = Dot3(left.point, bitangent);
-        const rightY = Dot3(right.point, bitangent);
+        const leftY = Vector3.Dot(left.point, bitangent);
+        const rightY = Vector3.Dot(right.point, bitangent);
         if (Math.abs(leftY - rightY) > CONTACT_DEDUPLICATION) {
             return leftY - rightY;
         }
-        return Dot3(left.point, tangent) - Dot3(right.point, tangent);
+        return Vector3.Dot(left.point, tangent) - Vector3.Dot(right.point, tangent);
     });
 
     const unique = [];
@@ -223,7 +215,7 @@ function SortAndDeduplicatePoints(points, normal) {
         if (
             !unique.some(
                 (point) =>
-                    Length3(Subtract3(point.point, candidate.point)) <
+                    Vector3.Length(Vector3.Subtract(point.point, candidate.point)) <
                     CONTACT_DEDUPLICATION,
             )
         ) {
@@ -237,25 +229,25 @@ function CreateFaceManifold(left, right, normal, feature) {
     const referenceIsLeft = feature.type === "face-left";
     const reference = referenceIsLeft ? left : right;
     const incident = referenceIsLeft ? right : left;
-    const referenceOutward = referenceIsLeft ? normal : Scale3(normal, -1);
+    const referenceOutward = referenceIsLeft ? normal : Vector3.Scale(normal, -1);
     const referenceAxis = feature.axis;
     const referenceSign =
-        Dot3(reference.axes[referenceAxis], referenceOutward) < 0 ? -1 : 1;
-    const referenceFaceCenter = Add3(
+        Vector3.Dot(reference.axes[referenceAxis], referenceOutward) < 0 ? -1 : 1;
+    const referenceFaceCenter = Vector3.Add(
         reference.center,
-        Scale3(
+        Vector3.Scale(
             reference.axes[referenceAxis],
             reference.halfExtents[referenceAxis] * referenceSign,
         ),
     );
     const incidentAxis = [0, 1, 2].reduce((best, axis) =>
-        Math.abs(Dot3(incident.axes[axis], referenceOutward)) >
-        Math.abs(Dot3(incident.axes[best], referenceOutward))
+        Math.abs(Vector3.Dot(incident.axes[axis], referenceOutward)) >
+        Math.abs(Vector3.Dot(incident.axes[best], referenceOutward))
             ? axis
             : best,
     0);
     const incidentSign =
-        Dot3(incident.axes[incidentAxis], referenceOutward) > 0 ? -1 : 1;
+        Vector3.Dot(incident.axes[incidentAxis], referenceOutward) > 0 ? -1 : 1;
     let polygon = GetFaceVertices(incident, incidentAxis, incidentSign);
     const referenceSideAxes = [0, 1, 2].filter(
         (axis) => axis !== referenceAxis,
@@ -264,24 +256,24 @@ function CreateFaceManifold(left, right, normal, feature) {
     for (const sideAxis of referenceSideAxes) {
         const axis = reference.axes[sideAxis];
         const positiveOffset =
-            Dot3(referenceFaceCenter, axis) + reference.halfExtents[sideAxis];
+            Vector3.Dot(referenceFaceCenter, axis) + reference.halfExtents[sideAxis];
         const negativeOffset =
-            Dot3(referenceFaceCenter, Scale3(axis, -1)) +
+            Vector3.Dot(referenceFaceCenter, Vector3.Scale(axis, -1)) +
             reference.halfExtents[sideAxis];
         polygon = ClipPolygon(polygon, axis, positiveOffset);
-        polygon = ClipPolygon(polygon, Scale3(axis, -1), negativeOffset);
+        polygon = ClipPolygon(polygon, Vector3.Scale(axis, -1), negativeOffset);
     }
 
     const points = [];
     for (const vertex of polygon) {
-        const signedDistance = Dot3(
-            Subtract3(vertex, referenceFaceCenter),
+        const signedDistance = Vector3.Dot(
+            Vector3.Subtract(vertex, referenceFaceCenter),
             referenceOutward,
         );
         if (signedDistance <= CLIP_EPSILON) {
             points.push(
                 CreatePoint(
-                    Subtract3(vertex, Scale3(referenceOutward, signedDistance * 0.5)),
+                    Vector3.Subtract(vertex, Vector3.Scale(referenceOutward, signedDistance * 0.5)),
                     Math.max(-signedDistance, 0),
                 ),
             );
@@ -294,28 +286,28 @@ function GetSupportEdge(box, edgeAxis, direction) {
     const edgeAxes = [0, 1, 2].filter((axis) => axis !== edgeAxis);
     let center = [...box.center];
     for (const axis of edgeAxes) {
-        const sign = Dot3(box.axes[axis], direction) >= 0 ? 1 : -1;
-        center = Add3(
+        const sign = Vector3.Dot(box.axes[axis], direction) >= 0 ? 1 : -1;
+        center = Vector3.Add(
             center,
-            Scale3(box.axes[axis], box.halfExtents[axis] * sign),
+            Vector3.Scale(box.axes[axis], box.halfExtents[axis] * sign),
         );
     }
-    const extent = Scale3(
+    const extent = Vector3.Scale(
         box.axes[edgeAxis],
         box.halfExtents[edgeAxis],
     );
-    return [Subtract3(center, extent), Add3(center, extent)];
+    return [Vector3.Subtract(center, extent), Vector3.Add(center, extent)];
 }
 
 function ClosestSegmentPoints(first, second) {
-    const firstDirection = Subtract3(first[1], first[0]);
-    const secondDirection = Subtract3(second[1], second[0]);
-    const betweenStarts = Subtract3(first[0], second[0]);
-    const firstLength = Dot3(firstDirection, firstDirection);
-    const secondLength = Dot3(secondDirection, secondDirection);
-    const crossLength = Dot3(firstDirection, secondDirection);
-    const firstProjection = Dot3(firstDirection, betweenStarts);
-    const secondProjection = Dot3(secondDirection, betweenStarts);
+    const firstDirection = Vector3.Subtract(first[1], first[0]);
+    const secondDirection = Vector3.Subtract(second[1], second[0]);
+    const betweenStarts = Vector3.Subtract(first[0], second[0]);
+    const firstLength = Vector3.Dot(firstDirection, firstDirection);
+    const secondLength = Vector3.Dot(secondDirection, secondDirection);
+    const crossLength = Vector3.Dot(firstDirection, secondDirection);
+    const firstProjection = Vector3.Dot(firstDirection, betweenStarts);
+    const secondProjection = Vector3.Dot(secondDirection, betweenStarts);
     const denominator = firstLength * secondLength - crossLength * crossLength;
     let firstAmount =
         denominator > AXIS_EPSILON
@@ -346,8 +338,8 @@ function ClosestSegmentPoints(first, second) {
               )
             : 0;
     return [
-        Add3(first[0], Scale3(firstDirection, firstAmount)),
-        Add3(second[0], Scale3(secondDirection, secondAmount)),
+        Vector3.Add(first[0], Vector3.Scale(firstDirection, firstAmount)),
+        Vector3.Add(second[0], Vector3.Scale(secondDirection, secondAmount)),
     ];
 }
 
@@ -368,7 +360,7 @@ function FindBoxBoxContact(left, right) {
     for (let leftAxis = 0; leftAxis < 3; leftAxis += 1) {
         for (let rightAxis = 0; rightAxis < 3; rightAxis += 1) {
             candidates.push({
-                vector: Cross3(left.axes[leftAxis], right.axes[rightAxis]),
+                vector: Vector3.Cross(left.axes[leftAxis], right.axes[rightAxis]),
                 feature: { type: "edge", leftAxis, rightAxis },
             });
         }
@@ -400,14 +392,14 @@ function FindBoxBoxContact(left, right) {
         const rightEdge = GetSupportEdge(
             right,
             minimum.feature.rightAxis,
-            Scale3(minimum.normal, -1),
+            Vector3.Scale(minimum.normal, -1),
         );
         const [leftPoint, rightPoint] = ClosestSegmentPoints(
             leftEdge,
             rightEdge,
         );
         points = [
-            CreatePoint(Scale3(Add3(leftPoint, rightPoint), 0.5), minimum.overlap),
+            CreatePoint(Vector3.Scale(Vector3.Add(leftPoint, rightPoint), 0.5), minimum.overlap),
         ];
     } else {
         points = CreateFaceManifold(
@@ -419,7 +411,7 @@ function FindBoxBoxContact(left, right) {
         if (points.length === 0) {
             points = [
                 CreatePoint(
-                    Scale3(Add3(left.center, right.center), 0.5),
+                    Vector3.Scale(Vector3.Add(left.center, right.center), 0.5),
                     minimum.overlap,
                 ),
             ];
@@ -476,7 +468,7 @@ function FindShapeContact(left, right, metrics = null) {
 
     const contact = FindSphereBoxContact(right, left);
     return contact
-        ? { ...contact, normal: Scale3(contact.normal, -1) }
+        ? { ...contact, normal: Vector3.Scale(contact.normal, -1) }
         : null;
 }
 
@@ -505,7 +497,7 @@ function FindSphereConvexContact(sphere, convex, sphereIsLeft) {
     }
     return {
         ...bestContact,
-        normal: Scale3(bestContact.normal, -1),
+        normal: Vector3.Scale(bestContact.normal, -1),
     };
 }
 

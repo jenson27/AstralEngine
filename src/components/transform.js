@@ -1,10 +1,5 @@
-import {
-    MultiplyMatrix4,
-    SetQuaternionFromEuler,
-    SetTRSMatrix,
-    SetTRSMatrixFromQuaternion,
-    SlerpQuaternion,
-} from "../math/matrix4.js";
+import { Matrix4 } from "../math/matrix4.js";
+import { Quaternion } from "../math/quaternion.js";
 
 export class Transform {
     static CanBeDisabled = false;
@@ -33,10 +28,7 @@ export class Transform {
             this._previousScale[axis] = this.scale[axis];
         }
 
-        SetQuaternionFromEuler(
-            this._previousRotationQuaternion,
-            this.rotation,
-        );
+        Quaternion.FromEuler(this.rotation, this._previousRotationQuaternion);
         this._hasPreviousState = true;
     }
 
@@ -64,15 +56,12 @@ export class Transform {
                 (this.scale[axis] - this._previousScale[axis]) * alpha;
         }
 
-        SetQuaternionFromEuler(
-            this._currentRotationQuaternion,
-            this.rotation,
-        );
-        SlerpQuaternion(
-            this._interpolatedState.rotationQuaternion,
+        Quaternion.FromEuler(this.rotation, this._currentRotationQuaternion);
+        Quaternion.Slerp(
             this._previousRotationQuaternion,
             this._currentRotationQuaternion,
             alpha,
+            this._interpolatedState.rotationQuaternion,
         );
 
         return this._interpolatedState;
@@ -81,11 +70,11 @@ export class Transform {
     GetInterpolatedModelMatrix(alpha) {
         const state = this.GetInterpolatedState(alpha);
 
-        return SetTRSMatrixFromQuaternion(
-            this._modelMatrix,
+        return Matrix4.FromQuaternionTRS(
             state.position,
             state.rotationQuaternion,
             state.scale,
+            this._modelMatrix,
         );
     }
 
@@ -101,19 +90,19 @@ export class Transform {
             return this._worldMatrix;
         }
 
-        return MultiplyMatrix4(
-            this._worldMatrix,
+        return Matrix4.Multiply(
             parentWorldMatrix,
             localMatrix,
+            this._worldMatrix,
         );
     }
 
     GetModelMatrix() {
-        return SetTRSMatrix(
-            this._modelMatrix,
+        return Matrix4.FromTRS(
             this.position,
             this.rotation,
             this.scale,
+            this._modelMatrix,
         );
     }
 }

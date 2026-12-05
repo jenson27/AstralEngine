@@ -1,14 +1,4 @@
-function ReadVector3(value, label, { nonNegative = false } = {}) {
-    if (
-        !Array.isArray(value) ||
-        value.length !== 3 ||
-        !value.every((component) => Number.isFinite(component) &&
-            (!nonNegative || component >= 0))
-    ) {
-        throw new TypeError(`${label} must contain three valid finite values.`);
-    }
-    return [...value];
-}
+import { ReadVector3 } from "../../math/vector-input.js";
 
 function ValidateSettings(settings) {
     const direction = ReadVector3(settings.direction, "Directional light direction");

@@ -1,4 +1,5 @@
 import { Material } from "../../material.js";
+import { Matrix4 } from "../../../math/matrix4.js";
 import { Mesh } from "../../mesh.js";
 import {
     ReadColors,
@@ -17,37 +18,6 @@ const SUPPORTED_REQUIRED_EXTENSIONS = new Set([
     "KHR_materials_unlit",
 ]);
 const UNSUPPORTED_PRIMITIVE_MODES = new Set([0, 1, 2, 3]);
-
-function IdentityMatrix() {
-    return new Float32Array([
-        1, 0, 0, 0,
-        0, 1, 0, 0,
-        0, 0, 1, 0,
-        0, 0, 0, 1,
-    ]);
-}
-
-function ScaleMatrix(scale) {
-    const matrix = IdentityMatrix();
-    matrix[0] = scale;
-    matrix[5] = scale;
-    matrix[10] = scale;
-    return matrix;
-}
-
-function MultiplyMatrices(left, right) {
-    const result = new Float32Array(16);
-    for (let column = 0; column < 4; column += 1) {
-        for (let row = 0; row < 4; row += 1) {
-            result[column * 4 + row] =
-                left[row] * right[column * 4] +
-                left[4 + row] * right[column * 4 + 1] +
-                left[8 + row] * right[column * 4 + 2] +
-                left[12 + row] * right[column * 4 + 3];
-        }
-    }
-    return result;
-}
 
 function ValidateVector(value, length, fallback, label) {
     const vector = value ?? fallback;
@@ -85,36 +55,7 @@ function ReadNodeTransform(node, nodeIndex) {
     if (quaternionLength === 0) {
         throw new RangeError(`Node ${nodeIndex} rotation quaternion cannot be zero.`);
     }
-
-    const [rawX, rawY, rawZ, rawW] = rotation;
-    const x = rawX / quaternionLength;
-    const y = rawY / quaternionLength;
-    const z = rawZ / quaternionLength;
-    const w = rawW / quaternionLength;
-    const xx = x * x;
-    const yy = y * y;
-    const zz = z * z;
-    const xy = x * y;
-    const xz = x * z;
-    const yz = y * z;
-    const wx = w * x;
-    const wy = w * y;
-    const wz = w * z;
-    const matrix = IdentityMatrix();
-
-    matrix[0] = (1 - 2 * (yy + zz)) * scale[0];
-    matrix[1] = (2 * (xy + wz)) * scale[0];
-    matrix[2] = (2 * (xz - wy)) * scale[0];
-    matrix[4] = (2 * (xy - wz)) * scale[1];
-    matrix[5] = (1 - 2 * (xx + zz)) * scale[1];
-    matrix[6] = (2 * (yz + wx)) * scale[1];
-    matrix[8] = (2 * (xz + wy)) * scale[2];
-    matrix[9] = (2 * (yz - wx)) * scale[2];
-    matrix[10] = (1 - 2 * (xx + yy)) * scale[2];
-    matrix[12] = translation[0];
-    matrix[13] = translation[1];
-    matrix[14] = translation[2];
-    return matrix;
+    return Matrix4.FromQuaternionTRS(translation, rotation, scale);
 }
 
 function ReadSampler(document, texture, textureIndex) {
@@ -403,7 +344,10 @@ async function VisitNode(context, nodeIndex, parentTransform) {
     context.activeNodes.add(index);
     context.visitedNodes.add(index);
     const node = RequireObject(context.nodes[index], `Node ${index}`);
-    const worldTransform = MultiplyMatrices(parentTransform, ReadNodeTransform(node, index));
+    const worldTransform = Matrix4.Multiply(
+        parentTransform,
+        ReadNodeTransform(node, index),
+    );
     if (node.skin !== undefined) {
         throw new Error(`Node ${index} uses skinning, which is not supported.`);
     }
@@ -487,7 +431,11 @@ export async function BuildGlbScene({ document, buffers, loadImage, onWarning = 
         resolveMaterial: null,
     };
     context.resolveMaterial = CreateMaterialResolver(context);
-    const importRoot = ScaleMatrix(importScale);
+    const importRoot = Matrix4.FromTRS(
+        [0, 0, 0],
+        [0, 0, 0],
+        [importScale, importScale, importScale],
+    );
     for (const rootNodeIndex of scene.nodes) {
         await VisitNode(context, rootNodeIndex, importRoot);
     }

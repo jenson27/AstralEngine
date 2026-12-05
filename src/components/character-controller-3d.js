@@ -1,3 +1,5 @@
+import { ReadVector3 } from "../math/vector-input.js";
+
 const DEFAULT_SETTINGS = Object.freeze({
     radius: 0.5,
     height: 2,
@@ -6,17 +8,6 @@ const DEFAULT_SETTINGS = Object.freeze({
     maxSlopeDegrees: 45,
     maxPushImpulse: 5,
 });
-
-function ReadVector3(value, name) {
-    if (
-        !Array.isArray(value) ||
-        value.length !== 3 ||
-        !value.every(Number.isFinite)
-    ) {
-        throw new TypeError(name + " must contain three finite numbers.");
-    }
-    return [...value];
-}
 
 function NormalizeSettings(settings) {
     if (!settings || typeof settings !== "object" || Array.isArray(settings)) {

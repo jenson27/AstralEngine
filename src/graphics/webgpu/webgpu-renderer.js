@@ -7,7 +7,7 @@ import { GpuTimingTracker } from "./gpu-timing-tracker.js";
 import { WebGpuResourceCache } from "./webgpu-resource-cache.js";
 import { WebGpuSpriteRenderer } from "./webgpu-sprite-renderer.js";
 import { CreateWebGpuPipeline } from "./webgpu-pipeline-builder.js";
-import { SetNormalMatrix4 } from "../../math/matrix4.js";
+import { Matrix4 } from "../../math/matrix4.js";
 
 const shaderUrl = new URL("../shaders/triangle.wgsl", import.meta.url);
 const mipmapShaderUrl = new URL("../shaders/mipmap.wgsl", import.meta.url);
@@ -374,7 +374,7 @@ export class WebGPURenderer {
             const matrixOffset = index * floatsPerDraw;
             this._matrixData.set(renderItem.modelMatrix, matrixOffset);
             this._matrixData.set(
-                SetNormalMatrix4(new Float32Array(16), renderItem.modelMatrix),
+                Matrix4.NormalFromWorld(renderItem.modelMatrix),
                 matrixOffset + 16,
             );
         }
