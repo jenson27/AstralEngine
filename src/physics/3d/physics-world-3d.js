@@ -14,16 +14,8 @@ import {
     GetBodyOrigin,
     SynchronizeRuntimeBody,
 } from "./physics-body-state-3d.js";
-import { CreatePhysicsIslandManager3D } from "./physics-islands-3d.js";
-import {
-    CreateContactCache,
-    CreateCollisionEvents,
-    CreateOverlapSnapshot,
-} from "./collision/physics-contact-events-3d.js";
-import {
-    IntegrateDynamicBodies,
-    SolveContacts,
-} from "./collision/physics-contact-solver-3d.js";
+import { CreatePhysicsSolverSet3D } from "./physics-solver-set-3d.js";
+import { IntegrateDynamicBodies } from "./collision/physics-contact-solver-3d.js";
 import { ProfileScope } from "../../diagnostics/profiling/profiler.js";
 import {
     CreatePhysicsBroadphase,
@@ -158,12 +150,10 @@ export class PhysicsWorld3D {
         this._queryAabb = (bounds) => this._queryBroadphase.QueryAabb(bounds);
         this._bodies = new Map();
         this._queryProxyRecordsByEntity = new Map();
-        this._islands = CreatePhysicsIslandManager3D();
+        this._solverSet = CreatePhysicsSolverSet3D();
         this._stepScratch = CreatePhysicsStepScratch();
         this._completedQueryProxies = [];
         this._querySnapshotDirty = false;
-        this._contactCache = new Map();
-        this._overlapState = new Map();
         this._events = [];
     }
 
@@ -197,19 +187,19 @@ export class PhysicsWorld3D {
                     descriptor.colliderDataChanged ||
                     (current.allowSleep && !descriptor.allowSleep))
             ) {
-                this._islands.Wake(current);
+                this._solverSet.Wake(current);
             }
             if (
                 current.bodyType === PhysicsBodyType.Static &&
                 HasStaticBodyChanged(current, descriptor)
             ) {
-                this._islands.Wake(current);
+                this._solverSet.Wake(current);
             }
             if (
                 current.bodyType === PhysicsBodyType.Kinematic &&
                 HasKinematicBodyChanged(current, descriptor, deltaTime)
             ) {
-                this._islands.Wake(current);
+                this._solverSet.Wake(current);
             }
             SynchronizeRuntimeBody(current, descriptor, deltaTime);
             nextBodies.set(entityId, current);
@@ -217,7 +207,7 @@ export class PhysicsWorld3D {
 
         for (const [entityId, body] of this._bodies) {
             if (nextBodies.get(entityId) !== body) {
-                this._islands.RemoveBody(body);
+                this._solverSet.RemoveBody(body);
             }
         }
         this._bodies = nextBodies;
@@ -227,12 +217,7 @@ export class PhysicsWorld3D {
             }
         }
         const activeIds = new Set(nextBodies.keys());
-        this._contactCache = new Map(
-            [...this._contactCache].filter(([key]) => {
-                const [leftId, rightId] = JSON.parse(key);
-                return activeIds.has(leftId) && activeIds.has(rightId);
-            }),
-        );
+        this._solverSet.RetainBodyIds(activeIds);
         this._querySnapshotDirty = true;
     }
 
@@ -258,7 +243,7 @@ export class PhysicsWorld3D {
         if (!body || body.bodyType !== PhysicsBodyType.Dynamic) {
             return false;
         }
-        this._islands.Wake(body);
+        this._solverSet.Wake(body);
         body.force = Vector3.Add(body.force, vector);
         return true;
     }
@@ -269,7 +254,7 @@ export class PhysicsWorld3D {
         if (!body || body.bodyType !== PhysicsBodyType.Dynamic) {
             return false;
         }
-        this._islands.Wake(body);
+        this._solverSet.Wake(body);
         body.linearVelocity = Vector3.Add(
             body.linearVelocity,
             Vector3.Scale(vector, body.inverseMass),
@@ -283,7 +268,7 @@ export class PhysicsWorld3D {
         if (!body || body.bodyType !== PhysicsBodyType.Dynamic) {
             return false;
         }
-        this._islands.Wake(body);
+        this._solverSet.Wake(body);
         body.linearVelocity = vector;
         return true;
     }
@@ -294,7 +279,7 @@ export class PhysicsWorld3D {
         if (!body || body.bodyType !== PhysicsBodyType.Dynamic) {
             return false;
         }
-        this._islands.Wake(body);
+        this._solverSet.Wake(body);
         body.angularVelocity = vector;
         return true;
     }
@@ -377,65 +362,17 @@ export class PhysicsWorld3D {
             collidersValidated: true,
             scratch,
         });
-        this._islands.Synchronize(bodies, contacts);
-        const solidContacts = scratch.solidContacts;
-        const solverContacts = scratch.solverContacts;
-        const skippedContacts = scratch.skippedContacts;
-        solidContacts.length = 0;
-        solverContacts.length = 0;
-        skippedContacts.length = 0;
-        for (const contact of contacts) {
-            if (!contact.isTrigger) {
-                solidContacts.push(contact);
-            }
-        }
-        for (const contact of solidContacts) {
-            if (
-                contact.left.inverseMass === 0 &&
-                contact.right.inverseMass === 0
-            ) {
-                skippedContacts.push(contact);
-            } else {
-                solverContacts.push(contact);
-            }
-        }
-        ProfileScope(
-            profiler,
-            "physics.solver",
-            () => {
-                SolveContacts(solverContacts, this._contactCache, deltaTime);
+        this._events = this._solverSet.ProcessContacts(
+            bodies,
+            contacts,
+            deltaTime,
+            {
+                profiler,
+                metrics,
+                solidContacts: scratch.solidContacts,
+                solverContacts: scratch.solverContacts,
+                skippedContacts: scratch.skippedContacts,
             },
-            "physics",
-        );
-        ProfileScope(
-            profiler,
-            "physics.sleep",
-            () => this._islands.UpdateSleeping(deltaTime),
-            "physics",
-        );
-        if (metrics) {
-            metrics["physics.sleeping.bodies"] = bodies.reduce(
-                (count, body) => count + Number(body.sleeping),
-                0,
-            );
-        }
-        ProfileScope(
-            profiler,
-            "physics.events",
-            () => {
-                this._contactCache = CreateContactCache(
-                    solverContacts,
-                    skippedContacts,
-                    this._contactCache,
-                );
-                const currentOverlaps = CreateOverlapSnapshot(contacts);
-                this._events = CreateCollisionEvents(
-                    this._overlapState,
-                    currentOverlaps,
-                );
-                this._overlapState = currentOverlaps;
-            },
-            "physics",
         );
         this._RebuildQuerySnapshot(bodies, profiler);
         this._querySnapshotDirty = false;
