@@ -179,7 +179,7 @@
                               };
                         const workload = workloadData.queries;
                         const queryTimingsMs = {};
-                        const queryHitCounts = {};
+                        const queryHitResultCounts = {};
                         const resultSignatures = {};
 
                         for (const queryType of PhysicsQueryBenchmarkTypes) {
@@ -190,7 +190,7 @@
 
                             const samples = [];
                             const signatures = [];
-                            let hitCount = 0;
+                            let hitResultCount = 0;
                             for (let index = 0; index < workload.length; index += 1) {
                                 const startTime = performance.now();
                                 const result = method(workload[index][queryType]);
@@ -202,7 +202,7 @@
                                         scene.EntityManager,
                                     ),
                                 );
-                                hitCount +=
+                                hitResultCount +=
                                     queryType === "overlap"
                                         ? result.length
                                         : result === null
@@ -213,14 +213,14 @@
                                 }
                             }
                             queryTimingsMs[queryType] = SummarizeSamples(samples);
-                            queryHitCounts[queryType] = hitCount;
+                            queryHitResultCounts[queryType] = hitResultCount;
                             resultSignatures[queryType] = signatures;
                         }
 
                         return {
                             bodyCount: workloadData.bodyCount,
                             queryTimingsMs,
-                            queryHitCounts,
+                            queryHitResultCounts,
                             querySnapshotP95Ms:
                                 physicsSummary.physicsStageMs[
                                     "physics.query-snapshot"
@@ -265,92 +265,29 @@
                 };
                 resultsElement.textContent = JSON.stringify(report, null, 2);
 
+                const workloadScenarios = [
+                    ...PhysicsBaselineLayouts.flatMap((layout) =>
+                        PhysicsBaselineBodyCounts.map((bodyCount) => ({
+                            layout,
+                            bodyCount,
+                        })),
+                    ),
+                    ...[...benchmarkSceneDocuments.entries()].map(
+                        ([layout, sceneDocument]) => ({
+                            layout,
+                            bodyCount: 200,
+                            sceneDocument,
+                        }),
+                    ),
+                ];
                 const capturesByScenario = new Map();
                 const totalCaptures =
-                    (PhysicsBaselineLayouts.length *
-                        PhysicsBaselineBodyCounts.length +
-                        benchmarkSceneDocuments.size) *
+                    workloadScenarios.length *
                     PhysicsBroadphaseBenchmarkStrategies.length *
                     PhysicsBroadphaseBenchmarkCaptures;
                 let completedCaptures = 0;
 
-                for (const layout of PhysicsBaselineLayouts) {
-                    for (const bodyCount of PhysicsBaselineBodyCounts) {
-                        const capturesByStrategy = new Map(
-                            PhysicsBroadphaseBenchmarkStrategies.map(
-                                (strategy) => [strategy, []],
-                            ),
-                        );
-                        for (
-                            let captureIndex = 0;
-                            captureIndex < PhysicsBroadphaseBenchmarkCaptures;
-                            captureIndex += 1
-                        ) {
-                            const strategies =
-                                captureIndex % 2 === 0
-                                    ? PhysicsBroadphaseBenchmarkStrategies
-                                    : [...PhysicsBroadphaseBenchmarkStrategies].reverse();
-                            const runByStrategy = new Map();
-
-                            for (const queryStrategy of strategies) {
-                                resultsElement.textContent =
-                                    `Query capture ${completedCaptures + 1}/${totalCaptures}: ` +
-                                    `${layout}, ${bodyCount} dynamic bodies, ` +
-                                    `${queryStrategy}, run ${captureIndex + 1}/` +
-                                    `${PhysicsBroadphaseBenchmarkCaptures}\n\n` +
-                                    JSON.stringify(report, null, 2);
-                                await YieldToBrowser();
-                                const capture = await RunQueryCapture(
-                                    bodyCount,
-                                    layout,
-                                    queryStrategy,
-                                );
-                                runByStrategy.set(queryStrategy, capture);
-                                const { resultSignatures, ...summary } = capture;
-                                capturesByStrategy.get(queryStrategy).push(summary);
-                                completedCaptures += 1;
-                            }
-
-                            const [firstStrategy, secondStrategy] =
-                                PhysicsBroadphaseBenchmarkStrategies;
-                            const first = runByStrategy.get(firstStrategy);
-                            const second = runByStrategy.get(secondStrategy);
-                            const matchingQueryTypes =
-                                PhysicsQueryBenchmarkTypes.filter(
-                                    (queryType) =>
-                                        JSON.stringify(
-                                            first.resultSignatures[queryType],
-                                        ) ===
-                                        JSON.stringify(
-                                            second.resultSignatures[queryType],
-                                        ),
-                                );
-                            report.queryResultParity.push({
-                                layout,
-                                bodyCount,
-                                capture: captureIndex + 1,
-                                matchingQueryTypes,
-                                allMatch:
-                                    matchingQueryTypes.length ===
-                                    PhysicsQueryBenchmarkTypes.length,
-                            });
-                        }
-
-                        for (const queryStrategy of PhysicsBroadphaseBenchmarkStrategies) {
-                            capturesByScenario.set(
-                                `${layout}/${bodyCount}/${queryStrategy}`,
-                                {
-                                    layout,
-                                    bodyCount,
-                                    queryStrategy,
-                                    captures: capturesByStrategy.get(queryStrategy),
-                                },
-                            );
-                        }
-                    }
-                }
-
-                for (const [layout, sceneDocument] of benchmarkSceneDocuments) {
+                for (const { layout, bodyCount, sceneDocument } of workloadScenarios) {
                     const capturesByStrategy = new Map(
                         PhysicsBroadphaseBenchmarkStrategies.map((strategy) => [
                             strategy,
@@ -370,13 +307,13 @@
                         for (const queryStrategy of strategies) {
                             resultsElement.textContent =
                                 `Query capture ${completedCaptures + 1}/${totalCaptures}: ` +
-                                `${layout}, 200 dynamic bodies, ` +
+                                `${layout}, ${bodyCount} dynamic bodies, ` +
                                 `${queryStrategy}, run ${captureIndex + 1}/` +
                                 `${PhysicsBroadphaseBenchmarkCaptures}\n\n` +
                                 JSON.stringify(report, null, 2);
                             await YieldToBrowser();
                             const capture = await RunQueryCapture(
-                                200,
+                                bodyCount,
                                 layout,
                                 queryStrategy,
                                 sceneDocument,
@@ -391,19 +328,14 @@
                             PhysicsBroadphaseBenchmarkStrategies;
                         const first = runByStrategy.get(firstStrategy);
                         const second = runByStrategy.get(secondStrategy);
-                        const matchingQueryTypes =
-                            PhysicsQueryBenchmarkTypes.filter(
-                                (queryType) =>
-                                    JSON.stringify(
-                                        first.resultSignatures[queryType],
-                                    ) ===
-                                    JSON.stringify(
-                                        second.resultSignatures[queryType],
-                                    ),
-                            );
+                        const matchingQueryTypes = PhysicsQueryBenchmarkTypes.filter(
+                            (queryType) =>
+                                JSON.stringify(first.resultSignatures[queryType]) ===
+                                JSON.stringify(second.resultSignatures[queryType]),
+                        );
                         report.queryResultParity.push({
                             layout,
-                            bodyCount: 200,
+                            bodyCount,
                             capture: captureIndex + 1,
                             matchingQueryTypes,
                             allMatch:
@@ -414,17 +346,16 @@
 
                     for (const queryStrategy of PhysicsBroadphaseBenchmarkStrategies) {
                         capturesByScenario.set(
-                            `${layout}/200/${queryStrategy}`,
+                            `${layout}/${bodyCount}/${queryStrategy}`,
                             {
                                 layout,
-                                bodyCount: 200,
+                                bodyCount,
                                 queryStrategy,
                                 captures: capturesByStrategy.get(queryStrategy),
                             },
                         );
                     }
                 }
-
                 report.queryScenarios = [...capturesByScenario.values()].map(
                     SummarizePhysicsQueryCaptures,
                 );

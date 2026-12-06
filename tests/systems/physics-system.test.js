@@ -695,6 +695,48 @@ test("PhysicsWorld3D updates queries immediately after SynchronizeBodies before 
     );
 });
 
+test("PhysicsWorld3D queries rotated boxes outside their unrotated bounds", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    world.SynchronizeBodies([
+        CreateBody({
+            entityId: "rotated-wall",
+            bodyType: "static",
+            rotation: [0, Math.PI / 4, 0],
+            colliders: [
+                {
+                    shape: "box",
+                    halfExtents: [2, 0.25, 0.25],
+                    offset: [0, 0, 0],
+                },
+            ],
+        }),
+    ]);
+
+    assert.equal(
+        world.Raycast({
+            origin: [1, 3, -1],
+            direction: [0, -1, 0],
+            maxDistance: 6,
+        })?.entityId,
+        "rotated-wall",
+    );
+    assert.equal(
+        world.Overlap({
+            shape: { shape: "sphere", radius: 0.1 },
+            position: [1, 0, -1],
+        })[0]?.entityId,
+        "rotated-wall",
+    );
+    assert.equal(
+        world.ShapeCast({
+            shape: { shape: "sphere", radius: 0.1 },
+            position: [1, 3, -1],
+            displacement: [0, -5, 0],
+        })?.entityId,
+        "rotated-wall",
+    );
+});
+
 test("PhysicsSystem3D initializes step-1 queries and CreateQuerySyncSystem preserves kinematic velocity", () => {
     const scene = new Scene("physics-query-sync-test");
     const entityManager = scene.EntityManager;

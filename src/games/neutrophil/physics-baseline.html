@@ -138,63 +138,26 @@
                 };
                 resultsElement.textContent = JSON.stringify(report, null, 2);
 
+                const workloadScenarios = [
+                    ...PhysicsBaselineLayouts.flatMap((layout) =>
+                        PhysicsBaselineBodyCounts.map((bodyCount) => ({
+                            layout,
+                            bodyCount,
+                        })),
+                    ),
+                    ...[...benchmarkSceneDocuments.keys()].map((layout) => ({
+                        layout,
+                        bodyCount: 200,
+                    })),
+                ];
                 const capturesByScenario = new Map();
-                const workloadCount =
-                    PhysicsBaselineLayouts.length *
-                        PhysicsBaselineBodyCounts.length +
-                    benchmarkSceneDocuments.size;
                 const totalCaptures =
-                    workloadCount *
+                    workloadScenarios.length *
                     PhysicsBroadphaseBenchmarkStrategies.length *
                     PhysicsBroadphaseBenchmarkCaptures;
                 let completedCaptures = 0;
 
-                for (const layout of PhysicsBaselineLayouts) {
-                    for (const bodyCount of PhysicsBaselineBodyCounts) {
-                        const workloadStrategies =
-                            PhysicsBroadphaseBenchmarkStrategies;
-                        for (
-                            let captureIndex = 0;
-                            captureIndex < PhysicsBroadphaseBenchmarkCaptures;
-                            captureIndex += 1
-                        ) {
-                            const strategyOrder =
-                                captureIndex % 2 === 0
-                                    ? workloadStrategies
-                                    : [...workloadStrategies].reverse();
-                            for (const strategy of strategyOrder) {
-                                const scenarioKey =
-                                    `${layout}/${bodyCount}/${strategy}`;
-                                if (!capturesByScenario.has(scenarioKey)) {
-                                    capturesByScenario.set(scenarioKey, {
-                                        layout,
-                                        bodyCount,
-                                        strategy,
-                                        captures: [],
-                                    });
-                                }
-                                resultsElement.textContent =
-                                    `Capture ${completedCaptures + 1}/${totalCaptures}: ` +
-                                    `${layout}, ${bodyCount} dynamic bodies, ` +
-                                    `${strategy}, run ${captureIndex + 1}/` +
-                                    `${PhysicsBroadphaseBenchmarkCaptures}\n\n` +
-                                    JSON.stringify(report, null, 2);
-                                const capture = await RunScenario(
-                                    bodyCount,
-                                    layout,
-                                    strategy,
-                                );
-                                capturesByScenario
-                                    .get(scenarioKey)
-                                    .captures.push(capture);
-                                completedCaptures += 1;
-                            }
-                        }
-                    }
-                }
-
-                for (const layout of benchmarkSceneDocuments.keys()) {
-                    const sceneBodyCount = 200;
+                for (const { layout, bodyCount } of workloadScenarios) {
                     for (
                         let captureIndex = 0;
                         captureIndex < PhysicsBroadphaseBenchmarkCaptures;
@@ -206,23 +169,23 @@
                                 : [...PhysicsBroadphaseBenchmarkStrategies].reverse();
                         for (const strategy of strategyOrder) {
                             const scenarioKey =
-                                `${layout}/${sceneBodyCount}/${strategy}`;
+                                `${layout}/${bodyCount}/${strategy}`;
                             if (!capturesByScenario.has(scenarioKey)) {
                                 capturesByScenario.set(scenarioKey, {
                                     layout,
-                                    bodyCount: sceneBodyCount,
+                                    bodyCount,
                                     strategy,
                                     captures: [],
                                 });
                             }
                             resultsElement.textContent =
                                 `Capture ${completedCaptures + 1}/${totalCaptures}: ` +
-                                `${layout}, ${sceneBodyCount} dynamic bodies, ` +
+                                `${layout}, ${bodyCount} dynamic bodies, ` +
                                 `${strategy}, run ${captureIndex + 1}/` +
                                 `${PhysicsBroadphaseBenchmarkCaptures}\n\n` +
                                 JSON.stringify(report, null, 2);
                             const capture = await RunScenario(
-                                sceneBodyCount,
+                                bodyCount,
                                 layout,
                                 strategy,
                             );
@@ -233,7 +196,6 @@
                         }
                     }
                 }
-
                 report.scenarios = [...capturesByScenario.values()].map(
                     SummarizePhysicsBroadphaseCaptures,
                 );

@@ -202,7 +202,7 @@ test("cube mesh has one UV pair for each vertex", () => {
 
 test("mesh generates normalized normals for triangle vertices", () => {
     const mesh = new Mesh(
-        new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+        new Float32Array([0, 0, 0, 3, 0, 0, 0, 4, 0]),
         new Float32Array(6),
     );
 

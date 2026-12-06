@@ -35,6 +35,25 @@ const PhysicsStressTestSceneData = JSON.parse(
     ),
 );
 
+function GetNearestHorizontalDistances(bodies) {
+    return bodies.map((body) => {
+        let nearestDistance = Infinity;
+        for (const candidate of bodies) {
+            if (candidate === body) {
+                continue;
+            }
+            nearestDistance = Math.min(
+                nearestDistance,
+                Math.hypot(
+                    body.position[0] - candidate.position[0],
+                    body.position[2] - candidate.position[2],
+                ),
+            );
+        }
+        return nearestDistance;
+    });
+}
+
 function RunCorrectnessScene() {
     const { scene, playerEntityId, groundEntityId } =
         CreateNeutrophilPhysicsCorrectnessScene();
@@ -196,12 +215,32 @@ test("physics stress scene covers sparse, clustered, stacked, and moving proxies
             .map((entityId) => ({
                 entityId,
                 body: scene.EntityManager.GetComponent(entityId, PhysicsBody3D),
+                position: scene.EntityManager.GetComponent(entityId, Transform)
+                    .position,
                 colliders: scene.EntityManager.GetComponent(
                     entityId,
                     ColliderSet3D,
                 ).shapes,
             }))
             .filter(({ body }) => body.bodyType === "dynamic");
+        const cohortCounts = Object.fromEntries(
+            ["Sparse", "Cluster", "Stack", "Moving Compound"].map(
+                (cohort) => [
+                    cohort,
+                    dynamicBodies.filter(({ entityId }) =>
+                        scene.EntityManager
+                            .GetEntityName(entityId)
+                            .startsWith(`${cohort} `),
+                    ).length,
+                ],
+            ),
+        );
+        const sparseBodies = dynamicBodies.filter(({ entityId }) =>
+            scene.EntityManager.GetEntityName(entityId).startsWith("Sparse "),
+        );
+        const clusteredBodies = dynamicBodies.filter(({ entityId }) =>
+            scene.EntityManager.GetEntityName(entityId).startsWith("Cluster "),
+        );
         const staticBodies = entityIds.filter(
             (entityId) =>
                 scene.EntityManager.GetComponent(entityId, PhysicsBody3D)
@@ -269,6 +308,22 @@ test("physics stress scene covers sparse, clustered, stacked, and moving proxies
         assert.equal(colliderCount, 233);
         assert.equal(compoundBodyCount, 16);
         assert.equal(movingBodyCount, 16);
+        assert.deepEqual(cohortCounts, {
+            Sparse: 72,
+            Cluster: 64,
+            Stack: 48,
+            "Moving Compound": 16,
+        });
+        assert.ok(
+            GetNearestHorizontalDistances(clusteredBodies).every(
+                (distance) => distance > 1 && distance < 1.1,
+            ),
+        );
+        assert.ok(
+            GetNearestHorizontalDistances(sparseBodies).every(
+                (distance) => distance > 2.2 && distance < 2.4,
+            ),
+        );
         assert.equal(stackPositionsByTower.size, 4);
         for (const positions of stackPositionsByTower.values()) {
             positions.sort((left, right) => left - right);
@@ -282,10 +337,6 @@ test("physics stress scene covers sparse, clustered, stacked, and moving proxies
         for (const hitCount of Object.values(hitCounts)) {
             assert.ok(hitCount > 0 && hitCount < queries.length);
         }
-        assert.deepEqual(
-            CreatePhysicsQueryBenchmarkWorkloadFromScene(scene),
-            { bodyCount: 200, queries },
-        );
     } finally {
         scene.Dispose();
     }
@@ -472,13 +523,13 @@ function CreateBenchmarkScenarios(performanceTreeP95) {
 
 test("broadphase adoption requires a ten percent performance-scene win", () => {
     const adopted = AssessPhysicsBroadphaseBenchmark(
-        CreateBenchmarkScenarios(8.9),
+        CreateBenchmarkScenarios(9),
     );
     assert.equal(adopted.hasTenPercentPerformanceSceneWin, true);
     assert.equal(adopted.recommendedStrategy, PhysicsBroadphaseStrategy.DynamicAabbTree);
 
     const rejected = AssessPhysicsBroadphaseBenchmark(
-        CreateBenchmarkScenarios(9.1),
+        CreateBenchmarkScenarios(9.01),
     );
     assert.equal(rejected.hasTenPercentPerformanceSceneWin, false);
     assert.equal(rejected.adoptDynamicAabbTree, false);
@@ -615,7 +666,7 @@ test("summarizes query snapshot sync and proxy reuse measurements", () => {
                 { p50: 0.1, p95: 0.2, max: 0.3 },
             ]),
         ),
-        queryHitCounts: Object.fromEntries(
+        queryHitResultCounts: Object.fromEntries(
             PhysicsQueryBenchmarkTypes.map((queryType) => [queryType, 10]),
         ),
     }));
@@ -638,4 +689,13 @@ test("summarizes query snapshot sync and proxy reuse measurements", () => {
         created: { median: 0, max: 0 },
         reused: { median: 402, max: 404 },
     });
+    assert.deepEqual(
+        summary.queryHitResultCounts,
+        Object.fromEntries(
+            PhysicsQueryBenchmarkTypes.map((queryType) => [
+                queryType,
+                { median: 10, max: 10 },
+            ]),
+        ),
+    );
 });

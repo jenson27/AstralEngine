@@ -642,11 +642,13 @@ export function SummarizePhysicsQueryCaptures({
             ),
         ]),
     );
-    const queryHitCounts = Object.fromEntries(
+    const queryHitResultCounts = Object.fromEntries(
         PhysicsQueryBenchmarkTypes.map((queryType) => [
             queryType,
-            SummarizeCaptureP95(
-                captures.map((capture) => capture.queryHitCounts[queryType]),
+            SummarizeCaptureValue(
+                captures.map(
+                    (capture) => capture.queryHitResultCounts[queryType],
+                ),
             ),
         ]),
     );
@@ -675,7 +677,7 @@ export function SummarizePhysicsQueryCaptures({
             ]),
         ),
         queryTimingsMs,
-        queryHitCounts,
+        queryHitResultCounts,
     };
 }
 
