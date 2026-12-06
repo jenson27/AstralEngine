@@ -9,10 +9,12 @@ The math module provides vector, matrix, and quaternion operations for transform
 | Part | Responsibility |
 | --- | --- |
 | `Vector2.Add()` / `Subtract()` / `Scale()` | Writes 2D arithmetic results to an output array |
+| `Vector2.Lerp()` | Interpolates or extrapolates between two 2D vectors |
 | `Vector2.Dot()` / `Cross()` | Returns the dot product or 2D scalar cross product |
 | `Vector2.LengthSquared()` / `Length()` | Returns the squared or regular vector length |
 | `Vector2.Normalize()` | Returns a unit vector or the supplied fallback for a near-zero vector |
 | `Vector3.Add()` / `Subtract()` / `Scale()` | Writes 3D arithmetic results to an output array |
+| `Vector3.Lerp()` | Interpolates or extrapolates between two 3D vectors |
 | `Vector3.Dot()` / `Cross()` | Returns the dot product or 3D cross-product vector |
 | `Vector3.LengthSquared()` / `Length()` | Returns the squared or regular vector length |
 | `Vector3.Normalize()` | Returns a unit vector or the supplied fallback for a near-zero vector |
@@ -33,6 +35,8 @@ The math module provides vector, matrix, and quaternion operations for transform
 | `Matrix4.Perspective()` / `Orthographic()` | Builds perspective or orthographic projection matrices |
 | `Matrix4.Multiply()` | Multiplies two 4 by 4 matrices |
 | `Matrix4.NormalFromWorld()` | Builds a normal matrix from a world matrix |
+| `Bounds3.FromPoints()` / `Union()` | Creates bounds from points or combines two bounds |
+| `Bounds3.Overlaps()` / `GetCorners()` | Tests bounds overlap or returns the eight corners |
 | `Quaternion.FromEuler()` / `ToEuler()` | Converts between Euler angles and quaternion rotation |
 | `Quaternion.Normalize()` | Normalizes a quaternion or returns the identity quaternion for invalid input |
 | `Quaternion.Multiply()` | Composes two quaternion rotations and normalizes the result |
@@ -48,6 +52,7 @@ The math module provides vector, matrix, and quaternion operations for transform
 - `Vector2` values use two array entries: `[x, y]`.
 - `Vector3` values use three array entries: `[x, y, z]`.
 - `Quaternion` values use `[x, y, z, w]`.
+- `Bounds3` values use an object with `minimum` and `maximum` 3D vectors.
 - Matrices use column-major storage.
 - The default output for vectors, quaternions, `Matrix2`, and `Matrix3` is a JavaScript array.
 - `Matrix4` methods default to a 16-value `Float32Array`.
@@ -61,6 +66,16 @@ The math module provides vector, matrix, and quaternion operations for transform
 - `Vector2.Cross` returns a scalar determinant. `Vector3.Cross` returns a vector.
 - `LengthSquared` avoids the square root used by `Length`.
 - `Normalize` uses a fallback when length is at most `1e-12`. The fallback is copied as supplied and is not normalized.
+- `Lerp` uses `start + (end - start) * alpha`. It does not clamp `alpha`, so values outside `[0, 1]` extrapolate.
+
+## Bounds operations
+
+- `Bounds3.FromPoints(points)` finds the minimum and maximum on each axis.
+- An empty point list returns minimum `[Infinity, Infinity, Infinity]` and maximum `[-Infinity, -Infinity, -Infinity]`.
+- `Bounds3.Union(left, right)` returns bounds that contain both inputs.
+- `Bounds3.Overlaps(left, right)` treats touching bounds as overlapping.
+- `Bounds3.GetCorners(bounds)` returns eight corner vectors.
+- Bounds methods expect correctly structured values and do not validate their input.
 
 ## Matrix operations
 
@@ -101,3 +116,4 @@ The math module provides vector, matrix, and quaternion operations for transform
 - `src/math/matrix3.js`
 - `src/math/matrix4.js`
 - `src/math/quaternion.js`
+- `src/math/bounds3.js`

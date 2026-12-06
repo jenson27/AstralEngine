@@ -20,6 +20,7 @@ import {
     SummarizePhysicsBaseline,
     SummarizePhysicsQueryCaptures,
 } from "../../../src/games/neutrophil/physics-baseline.js";
+import { RunAlternatingPhysicsBenchmarkCaptures } from "../../../src/games/neutrophil/physics-benchmark-capture-runner.js";
 import { PhysicsBroadphaseStrategy } from "../../../src/physics/3d/collision/physics-broadphase-3d.js";
 
 const PerformanceTestSceneData = JSON.parse(
@@ -28,6 +29,51 @@ const PerformanceTestSceneData = JSON.parse(
         "utf8",
     ),
 );
+
+test("runs benchmark captures with alternating strategy order", async () => {
+    const scenarios = [{ layout: "sparse", bodyCount: 16 }];
+    const strategies = ["sweep", "tree"];
+    const captureOrder = [];
+    const progress = [];
+    const captureGroups = [];
+    const results = await RunAlternatingPhysicsBenchmarkCaptures({
+        scenarios,
+        strategies,
+        captureCount: 2,
+        runCapture: async (scenario, strategy) => {
+            const capture = `${scenario.layout}/${strategy}`;
+            captureOrder.push(strategy);
+            return capture;
+        },
+        onProgress: ({ completedCaptures, totalCaptures }) => {
+            progress.push([completedCaptures, totalCaptures]);
+        },
+        onCaptureGroup: ({ scenario, captureIndex, capturesByStrategy }) => {
+            captureGroups.push([
+                scenario.layout,
+                captureIndex,
+                capturesByStrategy.get("sweep"),
+                capturesByStrategy.get("tree"),
+            ]);
+        },
+    });
+
+    assert.deepEqual(captureOrder, ["sweep", "tree", "tree", "sweep"]);
+    assert.deepEqual(progress, [[0, 4], [1, 4], [2, 4], [3, 4]]);
+    assert.deepEqual(captureGroups, [
+        ["sparse", 0, "sparse/sweep", "sparse/tree"],
+        ["sparse", 1, "sparse/sweep", "sparse/tree"],
+    ]);
+    assert.deepEqual(results, [
+        {
+            scenario: scenarios[0],
+            capturesByStrategy: new Map([
+                ["sweep", ["sparse/sweep", "sparse/sweep"]],
+                ["tree", ["sparse/tree", "sparse/tree"]],
+            ]),
+        },
+    ]);
+});
 const PhysicsStressTestSceneData = JSON.parse(
     readFileSync(
         new URL("../../../assets/scenes/physics-stress-test.scene.json", import.meta.url),

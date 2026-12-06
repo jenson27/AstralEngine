@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`Transform` stores an entity's local position, Euler rotation, and scale, and builds local and world matrices for rendering. It captures the previous fixed-update state and uses quaternion interpolation for rendered rotation between simulation steps. It does not manage parent links; `TransformHierarchySystem` combines the local matrix with the parent world matrix. See [Transform Hierarchy](../core/TRANSFORM_HIERARCHY_README.md).
+`Transform` stores an entity's local position, Euler rotation, and scale, and builds local and world matrices for rendering. It captures the previous fixed-update state and uses quaternion interpolation for rendered rotation between simulation steps. It does not manage parent links; `TransformHierarchySystem` combines the local matrix with the parent world matrix. See [Transform Hierarchy](../core/TRANSFORM_HIERARCHY_README.md) and [Math Utilities](../core/MATH_README.md).
 
 ## Main parts and responsibilities
 
@@ -69,6 +69,8 @@
 
 - `src/components/transform.js`
 - `src/math/matrix4.js`
+- `src/math/vector3.js`
+- `src/math/quaternion.js`
 - `src/systems/transform-snapshot-system.js`
 - `src/systems/transform-hierarchy-system.js`
 - `src/components/register-scene-components.js`

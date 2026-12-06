@@ -11,6 +11,13 @@ import { SystemPhase } from "../../src/core/scene/system-scheduler.js";
 import { PhysicsSystem3D } from "../../src/systems/physics-system-3d.js";
 import { TransformSnapshotSystem } from "../../src/systems/transform-snapshot-system.js";
 
+function AssertVectorClose(actual, expected) {
+    assert.equal(actual.length, expected.length);
+    for (let index = 0; index < expected.length; index += 1) {
+        assert.ok(Math.abs(actual[index] - expected[index]) < 1e-10);
+    }
+}
+
 function CreateBody({
     entityId,
     bodyType = "dynamic",
@@ -604,7 +611,7 @@ test("PhysicsWorld3D updates queries immediately after SynchronizeBodies before 
         maxDistance: 5,
     });
     assert.equal(rayHit?.entityId, "wall");
-    assert.ok(rayHit.normal[0] < -0.99);
+    AssertVectorClose(rayHit.normal, [-1, 0, 0]);
     assert.equal(
         world.Overlap({
             shape: { shape: "sphere", radius: 0.25 },
@@ -618,7 +625,7 @@ test("PhysicsWorld3D updates queries immediately after SynchronizeBodies before 
         displacement: [4, 0, 0],
     });
     assert.equal(shapeCastHit?.entityId, "wall");
-    assert.ok(shapeCastHit.normal[0] < -0.99);
+    AssertVectorClose(shapeCastHit.normal, [-1, 0, 0]);
 
     world.SynchronizeBodies([{ ...wall, position: [10, 0, 0] }]);
     assert.equal(

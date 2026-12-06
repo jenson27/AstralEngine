@@ -14,7 +14,29 @@ const BOX_FACES = [
     [1, 3, 7, 5],
 ];
 
-function CreateBox(center, halfExtent = 0.5) {
+function RotateVertex([x, y, z], [rotationX, rotationY, rotationZ]) {
+    const cosineX = Math.cos(rotationX);
+    const sineX = Math.sin(rotationX);
+    const xAfterX = x;
+    const yAfterX = y * cosineX - z * sineX;
+    const zAfterX = y * sineX + z * cosineX;
+
+    const cosineY = Math.cos(rotationY);
+    const sineY = Math.sin(rotationY);
+    const xAfterY = xAfterX * cosineY + zAfterX * sineY;
+    const yAfterY = yAfterX;
+    const zAfterY = -xAfterX * sineY + zAfterX * cosineY;
+
+    const cosineZ = Math.cos(rotationZ);
+    const sineZ = Math.sin(rotationZ);
+    return [
+        xAfterY * cosineZ - yAfterY * sineZ,
+        xAfterY * sineZ + yAfterY * cosineZ,
+        zAfterY,
+    ];
+}
+
+function CreateBox(center, halfExtent = 0.5, rotation = [0, 0, 0]) {
     return [
         [-1, -1, -1],
         [1, -1, -1],
@@ -25,8 +47,25 @@ function CreateBox(center, halfExtent = 0.5) {
         [-1, 1, 1],
         [1, 1, 1],
     ].map((vertex) =>
-        vertex.map((value, axis) => center[axis] + value * halfExtent),
+        RotateVertex(
+            vertex.map((value) => value * halfExtent),
+            rotation,
+        ).map((value, axis) => value + center[axis]),
     );
+}
+
+function AssertClose(actual, expected) {
+    assert.ok(
+        Math.abs(actual - expected) < 1e-10,
+        `Expected ${actual} to be within 1e-10 of ${expected}`,
+    );
+}
+
+function AssertVectorClose(actual, expected) {
+    assert.equal(actual.length, expected.length);
+    for (let index = 0; index < expected.length; index += 1) {
+        AssertClose(actual[index], expected[index]);
+    }
 }
 
 test("finds penetration between convex polyhedra", () => {
@@ -39,7 +78,24 @@ test("finds penetration between convex polyhedra", () => {
 
     assert.ok(contact);
     assert.ok(Math.abs(contact.points[0].penetration - 0.2) < 1e-10);
-    assert.ok(contact.normal[0] > 0.99);
+    AssertVectorClose(contact.normal, [1, 0, 0]);
+});
+
+test("uses edge-edge axes when finding contact between rotated convex polyhedra", () => {
+    const contact = FindPolyhedronContact(
+        CreateBox([0, 0, 0]),
+        BOX_FACES,
+        CreateBox([-0.9, -0.9, -0.3], 0.5, [0.35, 0.6, 0.2]),
+        BOX_FACES,
+    );
+
+    assert.ok(contact);
+    AssertVectorClose(contact.normal, [
+        -0.36524387113591955,
+        -0.9309118726268601,
+        0,
+    ]);
+    AssertClose(contact.points[0].penetration, 0.1525745444836764);
 });
 
 test("finds sphere contact against a triangle and rejects a separated sphere", () => {
@@ -52,4 +108,41 @@ test("finds sphere contact against a triangle and rejects a separated sphere", (
         FindSphereTriangleContact([0.2, 0.2, 1], 0.5, triangle),
         null,
     );
+});
+
+test("finds sphere contacts at all triangle edges and vertices", () => {
+    const triangle = [[0, 0, 0], [1, 0, 0], [0, 1, 0]];
+    const diagonal = 1 / Math.sqrt(2);
+    const vertexPenetration = 0.5 - Math.sqrt(0.08);
+    const cases = [
+        { center: [0.5, -0.2, 0], normal: [0, 1, 0], penetration: 0.3 },
+        { center: [-0.2, 0.5, 0], normal: [1, 0, 0], penetration: 0.3 },
+        {
+            center: [0.7, 0.7, 0],
+            normal: [-diagonal, -diagonal, 0],
+            penetration: vertexPenetration,
+        },
+        {
+            center: [-0.2, -0.2, 0],
+            normal: [diagonal, diagonal, 0],
+            penetration: vertexPenetration,
+        },
+        {
+            center: [1.2, -0.2, 0],
+            normal: [-diagonal, diagonal, 0],
+            penetration: vertexPenetration,
+        },
+        {
+            center: [-0.2, 1.2, 0],
+            normal: [diagonal, -diagonal, 0],
+            penetration: vertexPenetration,
+        },
+    ];
+
+    for (const { center, normal, penetration } of cases) {
+        const contact = FindSphereTriangleContact(center, 0.5, triangle);
+        assert.ok(contact, `Expected a contact for sphere at ${center}`);
+        AssertVectorClose(contact.normal, normal);
+        AssertClose(contact.points[0].penetration, penetration);
+    }
 });

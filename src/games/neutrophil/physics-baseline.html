@@ -40,10 +40,12 @@
                     { Engine },
                     { Profiler },
                     baseline,
+                    { RunAlternatingPhysicsBenchmarkCaptures },
                 ] = await Promise.all([
                     import("../../core/engine.js"),
                     import("../../diagnostics/profiling/profiler.js"),
                     import("./physics-baseline.js"),
+                    import("./physics-benchmark-capture-runner.js"),
                 ]);
                 const {
                     CreatePhysicsBenchmarkSceneFromDocument,
@@ -150,54 +152,38 @@
                         bodyCount: 200,
                     })),
                 ];
-                const capturesByScenario = new Map();
-                const totalCaptures =
-                    workloadScenarios.length *
-                    PhysicsBroadphaseBenchmarkStrategies.length *
-                    PhysicsBroadphaseBenchmarkCaptures;
-                let completedCaptures = 0;
-
-                for (const { layout, bodyCount } of workloadScenarios) {
-                    for (
-                        let captureIndex = 0;
-                        captureIndex < PhysicsBroadphaseBenchmarkCaptures;
-                        captureIndex += 1
-                    ) {
-                        const strategyOrder =
-                            captureIndex % 2 === 0
-                                ? PhysicsBroadphaseBenchmarkStrategies
-                                : [...PhysicsBroadphaseBenchmarkStrategies].reverse();
-                        for (const strategy of strategyOrder) {
-                            const scenarioKey =
-                                `${layout}/${bodyCount}/${strategy}`;
-                            if (!capturesByScenario.has(scenarioKey)) {
-                                capturesByScenario.set(scenarioKey, {
-                                    layout,
-                                    bodyCount,
-                                    strategy,
-                                    captures: [],
-                                });
-                            }
+                const scenarioCaptures =
+                    await RunAlternatingPhysicsBenchmarkCaptures({
+                        scenarios: workloadScenarios,
+                        strategies: PhysicsBroadphaseBenchmarkStrategies,
+                        captureCount: PhysicsBroadphaseBenchmarkCaptures,
+                        runCapture: ({ bodyCount, layout }, strategy) =>
+                            RunScenario(bodyCount, layout, strategy),
+                        onProgress: ({
+                            completedCaptures,
+                            totalCaptures,
+                            scenario: { bodyCount, layout },
+                            strategy,
+                            captureIndex,
+                        }) => {
                             resultsElement.textContent =
                                 `Capture ${completedCaptures + 1}/${totalCaptures}: ` +
                                 `${layout}, ${bodyCount} dynamic bodies, ` +
                                 `${strategy}, run ${captureIndex + 1}/` +
                                 `${PhysicsBroadphaseBenchmarkCaptures}\n\n` +
                                 JSON.stringify(report, null, 2);
-                            const capture = await RunScenario(
-                                bodyCount,
-                                layout,
-                                strategy,
-                            );
-                            capturesByScenario
-                                .get(scenarioKey)
-                                .captures.push(capture);
-                            completedCaptures += 1;
-                        }
-                    }
-                }
-                report.scenarios = [...capturesByScenario.values()].map(
-                    SummarizePhysicsBroadphaseCaptures,
+                        },
+                    });
+                report.scenarios = scenarioCaptures.flatMap(
+                    ({ scenario, capturesByStrategy }) =>
+                        PhysicsBroadphaseBenchmarkStrategies.map(
+                            (strategy) =>
+                                SummarizePhysicsBroadphaseCaptures({
+                                    ...scenario,
+                                    strategy,
+                                    captures: capturesByStrategy.get(strategy),
+                                }),
+                        ),
                 );
                 report.comparison = AssessPhysicsBroadphaseBenchmark(
                     report.scenarios,

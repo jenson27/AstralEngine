@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`Camera` stores perspective settings and reusable view and projection matrices. `CameraControlSystem` optionally moves the active camera when its entity also has a `CameraController`. The scene selects which camera renders; these classes do not create or activate scenes. See [Scene Management](../../core/SCENE_MANAGEMENT_README.md) and [Input](../../core/INPUT_README.md).
+`Camera` stores perspective settings and reusable view and projection matrices. `CameraControlSystem` optionally moves the active camera when its entity also has a `CameraController`. The scene selects which camera renders; these classes do not create or activate scenes. See [Scene Management](../../core/SCENE_MANAGEMENT_README.md), [Input](../../core/INPUT_README.md), and [Math Utilities](../../core/MATH_README.md).
 
 ## Main parts and responsibilities
 

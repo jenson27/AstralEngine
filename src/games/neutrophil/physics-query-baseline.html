@@ -42,9 +42,14 @@
             resultsElement.textContent = "Loading benchmark modules…";
 
             try {
-                const [{ Profiler }, baseline] = await Promise.all([
+                const [
+                    { Profiler },
+                    baseline,
+                    { RunAlternatingPhysicsBenchmarkCaptures },
+                ] = await Promise.all([
                     import("../../diagnostics/profiling/profiler.js"),
                     import("./physics-baseline.js"),
+                    import("./physics-benchmark-capture-runner.js"),
                 ]);
                 const {
                     CreateNeutrophilPhysicsQueryBenchmarkHarness,
@@ -280,84 +285,77 @@
                         }),
                     ),
                 ];
-                const capturesByScenario = new Map();
-                const totalCaptures =
-                    workloadScenarios.length *
-                    PhysicsBroadphaseBenchmarkStrategies.length *
-                    PhysicsBroadphaseBenchmarkCaptures;
-                let completedCaptures = 0;
-
-                for (const { layout, bodyCount, sceneDocument } of workloadScenarios) {
-                    const capturesByStrategy = new Map(
-                        PhysicsBroadphaseBenchmarkStrategies.map((strategy) => [
-                            strategy,
-                            [],
-                        ]),
-                    );
-                    for (
-                        let captureIndex = 0;
-                        captureIndex < PhysicsBroadphaseBenchmarkCaptures;
-                        captureIndex += 1
-                    ) {
-                        const strategies =
-                            captureIndex % 2 === 0
-                                ? PhysicsBroadphaseBenchmarkStrategies
-                                : [...PhysicsBroadphaseBenchmarkStrategies].reverse();
-                        const runByStrategy = new Map();
-                        for (const queryStrategy of strategies) {
-                            resultsElement.textContent =
-                                `Query capture ${completedCaptures + 1}/${totalCaptures}: ` +
-                                `${layout}, ${bodyCount} dynamic bodies, ` +
-                                `${queryStrategy}, run ${captureIndex + 1}/` +
-                                `${PhysicsBroadphaseBenchmarkCaptures}\n\n` +
-                                JSON.stringify(report, null, 2);
-                            await YieldToBrowser();
-                            const capture = await RunQueryCapture(
+                const scenarioCaptures =
+                    await RunAlternatingPhysicsBenchmarkCaptures({
+                        scenarios: workloadScenarios,
+                        strategies: PhysicsBroadphaseBenchmarkStrategies,
+                        captureCount: PhysicsBroadphaseBenchmarkCaptures,
+                        runCapture: (
+                            { bodyCount, layout, sceneDocument },
+                            queryStrategy,
+                        ) =>
+                            RunQueryCapture(
                                 bodyCount,
                                 layout,
                                 queryStrategy,
                                 sceneDocument,
+                            ),
+                        onProgress: async ({
+                            completedCaptures,
+                            totalCaptures,
+                            scenario: { bodyCount, layout },
+                            strategy,
+                            captureIndex,
+                        }) => {
+                            resultsElement.textContent =
+                                `Query capture ${completedCaptures + 1}/${totalCaptures}: ` +
+                                `${layout}, ${bodyCount} dynamic bodies, ` +
+                                `${strategy}, run ${captureIndex + 1}/` +
+                                `${PhysicsBroadphaseBenchmarkCaptures}\n\n` +
+                                JSON.stringify(report, null, 2);
+                            await YieldToBrowser();
+                        },
+                        onCaptureGroup: ({
+                            scenario: { bodyCount, layout },
+                            captureIndex,
+                            capturesByStrategy,
+                        }) => {
+                            const [firstStrategy, secondStrategy] =
+                                PhysicsBroadphaseBenchmarkStrategies;
+                            const first = capturesByStrategy.get(firstStrategy);
+                            const second = capturesByStrategy.get(secondStrategy);
+                            const matchingQueryTypes = PhysicsQueryBenchmarkTypes.filter(
+                                (queryType) =>
+                                    JSON.stringify(first.resultSignatures[queryType]) ===
+                                    JSON.stringify(second.resultSignatures[queryType]),
                             );
-                            runByStrategy.set(queryStrategy, capture);
-                            const { resultSignatures, ...summary } = capture;
-                            capturesByStrategy.get(queryStrategy).push(summary);
-                            completedCaptures += 1;
-                        }
-
-                        const [firstStrategy, secondStrategy] =
-                            PhysicsBroadphaseBenchmarkStrategies;
-                        const first = runByStrategy.get(firstStrategy);
-                        const second = runByStrategy.get(secondStrategy);
-                        const matchingQueryTypes = PhysicsQueryBenchmarkTypes.filter(
-                            (queryType) =>
-                                JSON.stringify(first.resultSignatures[queryType]) ===
-                                JSON.stringify(second.resultSignatures[queryType]),
-                        );
-                        report.queryResultParity.push({
-                            layout,
-                            bodyCount,
-                            capture: captureIndex + 1,
-                            matchingQueryTypes,
-                            allMatch:
-                                matchingQueryTypes.length ===
-                                PhysicsQueryBenchmarkTypes.length,
-                        });
-                    }
-
-                    for (const queryStrategy of PhysicsBroadphaseBenchmarkStrategies) {
-                        capturesByScenario.set(
-                            `${layout}/${bodyCount}/${queryStrategy}`,
-                            {
+                            report.queryResultParity.push({
                                 layout,
                                 bodyCount,
-                                queryStrategy,
-                                captures: capturesByStrategy.get(queryStrategy),
-                            },
-                        );
-                    }
-                }
-                report.queryScenarios = [...capturesByScenario.values()].map(
-                    SummarizePhysicsQueryCaptures,
+                                capture: captureIndex + 1,
+                                matchingQueryTypes,
+                                allMatch:
+                                    matchingQueryTypes.length ===
+                                    PhysicsQueryBenchmarkTypes.length,
+                            });
+                        },
+                    });
+                report.queryScenarios = scenarioCaptures.flatMap(
+                    ({ scenario: { bodyCount, layout }, capturesByStrategy }) =>
+                        PhysicsBroadphaseBenchmarkStrategies.map(
+                            (queryStrategy) =>
+                                SummarizePhysicsQueryCaptures({
+                                    layout,
+                                    bodyCount,
+                                    queryStrategy,
+                                    captures: capturesByStrategy
+                                        .get(queryStrategy)
+                                        .map(
+                                            ({ resultSignatures, ...summary }) =>
+                                                summary,
+                                        ),
+                                }),
+                        ),
                 );
                 report.queryResultsMatch = report.queryResultParity.every(
                     (comparison) => comparison.allMatch,
