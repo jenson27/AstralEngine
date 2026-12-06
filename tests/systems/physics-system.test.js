@@ -638,6 +638,52 @@ test("PhysicsWorld3D updates queries immediately after SynchronizeBodies before 
         "wall",
     );
 
+    world.SynchronizeBodies([
+        {
+            ...wall,
+            position: [10, 0, 0],
+            colliders: [
+                { shape: "sphere", radius: 2 },
+                {
+                    shape: "sphere",
+                    radius: 1,
+                    offset: [5, 0, 0],
+                },
+            ],
+        },
+    ]);
+    const replacementHit = world.Raycast({
+        origin: [-2, 0, 0],
+        direction: [1, 0, 0],
+        maxDistance: 15,
+    });
+    assert.equal(replacementHit?.entityId, "wall");
+    assert.equal(replacementHit?.distance, 10);
+    assert.equal(
+        world.Raycast({
+            origin: [13.5, 0, 0],
+            direction: [1, 0, 0],
+            maxDistance: 4,
+        })?.colliderIndex,
+        1,
+    );
+
+    world.SynchronizeBodies([
+        {
+            ...wall,
+            position: [10, 0, 0],
+            colliders: [{ shape: "sphere", radius: 2 }],
+        },
+    ]);
+    assert.equal(
+        world.Raycast({
+            origin: [13.5, 0, 0],
+            direction: [1, 0, 0],
+            maxDistance: 5,
+        }),
+        null,
+    );
+
     world.SynchronizeBodies([]);
     assert.equal(
         world.Raycast({
@@ -726,7 +772,27 @@ test("PhysicsSystem3D initializes step-1 queries and CreateQuerySyncSystem prese
         );
         assert.equal(collectScopes.length, 1);
         assert.equal(querySnapshotScopes.length, 2);
+        assert.equal(frame.metrics["physics.query-proxies.created"], 0);
+        assert.equal(frame.metrics["physics.query-proxies.reused"], 4);
     } finally {
         scene.Dispose();
     }
+});
+
+test("returns detached step results across repeated steps", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const body = CreateBody({
+        entityId: "snapshot-body",
+        linearVelocity: [1, 0, 0],
+    });
+
+    const firstResults = world.Step([body], 0.1);
+    const firstPosition = [...firstResults[0].position];
+    const secondResults = world.Step(0.1);
+
+    assert.notStrictEqual(secondResults, firstResults);
+    assert.notStrictEqual(secondResults[0], firstResults[0]);
+    assert.notStrictEqual(secondResults[0].position, firstResults[0].position);
+    assert.deepEqual(firstResults[0].position, firstPosition);
+    assert.deepEqual(secondResults[0].position, [0.2, 0, 0]);
 });

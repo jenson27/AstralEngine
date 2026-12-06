@@ -2,11 +2,7 @@ import { Matrix3 } from "../../../math/matrix3.js";
 import { Quaternion } from "../../../math/quaternion.js";
 import { Vector3 } from "../../../math/vector3.js";
 
-import {
-    GetBodyOrigin,
-    UpdateInverseMassAndInertia,
-    WakeBody,
-} from "../physics-body-state-3d.js";
+import { GetBodyOrigin } from "../physics-body-state-3d.js";
 import {
     CreatePhysicsShapeProxy,
     FindEarliestStaticSphereImpact,
@@ -20,10 +16,6 @@ const POSITION_CORRECTION = 1;
 const POSITION_ITERATIONS = 8;
 const RESTITUTION_THRESHOLD = 1;
 const WARM_START_DISTANCE = 0.02;
-const SLEEP_LINEAR_SPEED = 0.05;
-const SLEEP_ANGULAR_SPEED = 0.05;
-const SLEEP_DELAY = 0.5;
-
 function GetVelocityAtPoint(body, point) {
     return Vector3.Add(
         body.linearVelocity,
@@ -363,60 +355,6 @@ export function IntegrateDynamicBodies(
             body.inverseInertiaLocal,
             body.rotation,
         );
-    }
-}
-
-function IsContactWakeSource(body) {
-    if (
-        body.bodyType === PhysicsBodyType.Dynamic &&
-        !body.sleeping
-    ) {
-        return true;
-    }
-    return (
-        body.bodyType === PhysicsBodyType.Kinematic &&
-        (Vector3.Length(body.linearVelocity) > 1e-8 ||
-            Vector3.Length(body.angularVelocity) > 1e-8)
-    );
-}
-
-export function WakeBodiesInActiveContacts(contacts) {
-    for (const contact of contacts) {
-        if (contact.isTrigger) {
-            continue;
-        }
-        if (contact.left.sleeping && IsContactWakeSource(contact.right)) {
-            WakeBody(contact.left);
-        }
-        if (contact.right.sleeping && IsContactWakeSource(contact.left)) {
-            WakeBody(contact.right);
-        }
-    }
-}
-
-export function UpdateSleepingBodies(bodies, deltaTime) {
-    for (const body of bodies) {
-        if (body.bodyType !== PhysicsBodyType.Dynamic || !body.allowSleep) {
-            body.sleepTimer = 0;
-            continue;
-        }
-        if (
-            Vector3.Length(body.linearVelocity) > SLEEP_LINEAR_SPEED ||
-            Vector3.Length(body.angularVelocity) > SLEEP_ANGULAR_SPEED
-        ) {
-            body.sleepTimer = 0;
-            continue;
-        }
-
-        body.sleepTimer += deltaTime;
-        if (body.sleepTimer < SLEEP_DELAY || body.sleeping) {
-            continue;
-        }
-        body.sleeping = true;
-        body.sleepTimer = 0;
-        body.linearVelocity = [0, 0, 0];
-        body.angularVelocity = [0, 0, 0];
-        UpdateInverseMassAndInertia(body);
     }
 }
 

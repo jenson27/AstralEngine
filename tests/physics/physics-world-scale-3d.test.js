@@ -207,6 +207,494 @@ test("moving kinematic bodies wake and push sleeping dynamic bodies", () => {
     assert.ok(result.linearVelocity[0] > 0.05);
 });
 
+test("moving a static body wakes its previously attached island", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, -9.81, 0] });
+    const sphereColliders = new ColliderSet3D([
+        { shape: "sphere", radius: 0.5 },
+    ]).shapes;
+    const floorColliders = new ColliderSet3D([
+        { shape: "box", halfExtents: [5, 0.5, 5] },
+    ]).shapes;
+    const sphere = CreateBody({
+        entityId: "sphere",
+        position: [0, 0.5, 0],
+        colliders: sphereColliders,
+    });
+    const floor = CreateBody({
+        entityId: "floor",
+        bodyType: "static",
+        position: [0, -0.5, 0],
+        colliders: floorColliders,
+    });
+    const profiler = new Profiler();
+    let frameNumber = 1;
+    const StepAndReadSleepingCount = () => {
+        profiler.BeginFrame(frameNumber);
+        world.Step(1 / 60, { profiler });
+        frameNumber += 1;
+        return profiler.EndFrame().metrics["physics.sleeping.bodies"];
+    };
+
+    world.SynchronizeBodies([sphere, floor]);
+    for (let step = 0; step < 40; step += 1) {
+        StepAndReadSleepingCount();
+    }
+    assert.equal(StepAndReadSleepingCount(), 1);
+
+    world.SynchronizeBodies([
+        sphere,
+        { ...floor, position: [20, -0.5, 0] },
+    ], 1 / 60);
+
+    assert.equal(StepAndReadSleepingCount(), 0);
+});
+
+test("removing a static body wakes its attached island", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, -9.81, 0] });
+    const sphereColliders = new ColliderSet3D([
+        { shape: "sphere", radius: 0.5 },
+    ]).shapes;
+    const floorColliders = new ColliderSet3D([
+        { shape: "box", halfExtents: [5, 0.5, 5] },
+    ]).shapes;
+    const sphere = CreateBody({
+        entityId: "sphere",
+        position: [0, 0.5, 0],
+        colliders: sphereColliders,
+    });
+    const floor = CreateBody({
+        entityId: "floor",
+        bodyType: "static",
+        position: [0, -0.5, 0],
+        colliders: floorColliders,
+    });
+    const profiler = new Profiler();
+    let frameNumber = 1;
+    const StepAndReadSleepingCount = () => {
+        profiler.BeginFrame(frameNumber);
+        world.Step(1 / 60, { profiler });
+        frameNumber += 1;
+        return profiler.EndFrame().metrics["physics.sleeping.bodies"];
+    };
+
+    world.SynchronizeBodies([sphere, floor]);
+    for (let step = 0; step < 40; step += 1) {
+        StepAndReadSleepingCount();
+    }
+    assert.equal(StepAndReadSleepingCount(), 1);
+
+    world.SynchronizeBodies([sphere]);
+
+    assert.equal(StepAndReadSleepingCount(), 0);
+});
+
+test("wakes a full sleeping contact island from one body velocity change", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, -9.81, 0] });
+    const bodies = [
+        CreateBody({
+            entityId: "a-bottom",
+            position: [0, 0.5, 0],
+            colliders: [{ shape: "sphere", radius: 0.5 }],
+        }),
+        CreateBody({
+            entityId: "m-middle",
+            position: [0, 1.5, 0],
+            colliders: [{ shape: "sphere", radius: 0.5 }],
+        }),
+        CreateBody({
+            entityId: "z-top",
+            position: [0, 2.5, 0],
+            colliders: [{ shape: "sphere", radius: 0.5 }],
+        }),
+        CreateBody({
+            entityId: "floor",
+            bodyType: "static",
+            position: [0, -0.5, 0],
+            colliders: [{ shape: "box", halfExtents: [5, 0.5, 5] }],
+        }),
+    ];
+    const profiler = new Profiler();
+    let frameNumber = 1;
+    const StepAndReadSleepingCount = () => {
+        profiler.BeginFrame(frameNumber);
+        world.Step(1 / 60, { profiler });
+        frameNumber += 1;
+        return profiler.EndFrame().metrics["physics.sleeping.bodies"];
+    };
+
+    world.SynchronizeBodies(bodies);
+    for (let step = 0; step < 90; step += 1) {
+        StepAndReadSleepingCount();
+    }
+    assert.equal(StepAndReadSleepingCount(), 3);
+
+    world.SetLinearVelocity("z-top", [1, 0, 0]);
+
+    assert.equal(StepAndReadSleepingCount(), 0);
+});
+
+test("wakes and splits an island when a dynamic collider changes", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const largeCollider = new ColliderSet3D([
+        { shape: "sphere", radius: 0.5 },
+    ]).shapes;
+    const smallCollider = new ColliderSet3D([
+        { shape: "sphere", radius: 0.1 },
+    ]).shapes;
+    const bodies = [
+        CreateBody({
+            entityId: "bottom",
+            position: [-0.9, 0, 0],
+            colliders: largeCollider,
+        }),
+        CreateBody({
+            entityId: "middle",
+            colliders: largeCollider,
+        }),
+        CreateBody({
+            entityId: "top",
+            position: [0.9, 0, 0],
+            colliders: largeCollider,
+        }),
+    ];
+    const profiler = new Profiler();
+    let frameNumber = 1;
+    const StepAndReadSleepingCount = () => {
+        profiler.BeginFrame(frameNumber);
+        world.Step(1 / 60, { profiler });
+        frameNumber += 1;
+        return profiler.EndFrame().metrics["physics.sleeping.bodies"];
+    };
+
+    world.SynchronizeBodies(bodies);
+    for (let step = 0; step < 40; step += 1) {
+        StepAndReadSleepingCount();
+    }
+    assert.equal(StepAndReadSleepingCount(), 3);
+
+    world.SynchronizeBodies([
+        bodies[0],
+        { ...bodies[1], colliders: smallCollider },
+        bodies[2],
+    ]);
+    assert.equal(StepAndReadSleepingCount(), 0);
+
+    for (let step = 0; step < 40; step += 1) {
+        StepAndReadSleepingCount();
+    }
+    assert.equal(StepAndReadSleepingCount(), 3);
+
+    world.SetLinearVelocity("bottom", [1, 0, 0]);
+
+    assert.equal(StepAndReadSleepingCount(), 2);
+});
+
+test("rebuilds multi-collider contact islands after body removal", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const colliders = [
+        { shape: "sphere", radius: 0.5 },
+        { shape: "sphere", radius: 0.5 },
+    ];
+    const bodies = [
+        CreateBody({ entityId: "indexed-left", colliders }),
+        CreateBody({
+            entityId: "indexed-right",
+            position: [0.9, 0, 0],
+            colliders,
+        }),
+    ];
+    const profiler = new Profiler();
+    let frameNumber = 1;
+    const StepAndReadSleepingCount = () => {
+        profiler.BeginFrame(frameNumber);
+        world.Step(1 / 60, { profiler });
+        frameNumber += 1;
+        return profiler.EndFrame().metrics["physics.sleeping.bodies"];
+    };
+
+    world.SynchronizeBodies(bodies);
+    for (let step = 0; step < 40; step += 1) {
+        StepAndReadSleepingCount();
+    }
+    assert.equal(StepAndReadSleepingCount(), 2);
+
+    world.SynchronizeBodies([]);
+    world.SynchronizeBodies(bodies);
+    for (let step = 0; step < 40; step += 1) {
+        StepAndReadSleepingCount();
+    }
+    assert.equal(StepAndReadSleepingCount(), 2);
+
+    world.SetLinearVelocity("indexed-left", [1, 0, 0]);
+    assert.equal(StepAndReadSleepingCount(), 0);
+});
+
+test("a non-sleepable body pins its island awake and restarts sleep delay", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const colliders = new ColliderSet3D([
+        { shape: "sphere", radius: 0.5 },
+    ]).shapes;
+    const left = CreateBody({
+        entityId: "left",
+        position: [-0.9, 0, 0],
+        colliders,
+    });
+    const right = CreateBody({
+        entityId: "right",
+        allowSleep: false,
+        colliders,
+    });
+    const profiler = new Profiler();
+    let frameNumber = 1;
+    const StepAndReadSleepingCount = () => {
+        profiler.BeginFrame(frameNumber);
+        world.Step(1 / 60, { profiler });
+        frameNumber += 1;
+        return profiler.EndFrame().metrics["physics.sleeping.bodies"];
+    };
+
+    world.SynchronizeBodies([left, right]);
+    for (let step = 0; step < 40; step += 1) {
+        StepAndReadSleepingCount();
+    }
+    assert.equal(StepAndReadSleepingCount(), 0);
+
+    world.SynchronizeBodies([left, { ...right, allowSleep: true }]);
+    for (let step = 0; step < 29; step += 1) {
+        StepAndReadSleepingCount();
+    }
+    assert.equal(StepAndReadSleepingCount(), 0);
+    assert.equal(StepAndReadSleepingCount(), 2);
+});
+
+test("a kinematic body joins connected dynamic bodies into one island", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const colliders = new ColliderSet3D([
+        { shape: "sphere", radius: 0.5 },
+    ]).shapes;
+    const bodies = [
+        CreateBody({
+            entityId: "left",
+            position: [-0.9, 0, 0],
+            colliders,
+        }),
+        CreateBody({
+            entityId: "bridge",
+            bodyType: "kinematic",
+            colliders,
+        }),
+        CreateBody({
+            entityId: "right",
+            position: [0.9, 0, 0],
+            colliders,
+        }),
+    ];
+    const profiler = new Profiler();
+    let frameNumber = 1;
+    const StepAndReadSleepingCount = () => {
+        profiler.BeginFrame(frameNumber);
+        world.Step(1 / 60, { profiler });
+        frameNumber += 1;
+        return profiler.EndFrame().metrics["physics.sleeping.bodies"];
+    };
+
+    world.SynchronizeBodies(bodies);
+    for (let step = 0; step < 40; step += 1) {
+        StepAndReadSleepingCount();
+    }
+    assert.equal(StepAndReadSleepingCount(), 2);
+
+    world.SetLinearVelocity("left", [1, 0, 0]);
+
+    assert.equal(StepAndReadSleepingCount(), 0);
+});
+
+test("moving a kinematic bridge wakes and splits a sleeping island", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const colliders = new ColliderSet3D([
+        { shape: "sphere", radius: 0.5 },
+    ]).shapes;
+    const left = CreateBody({
+        entityId: "left",
+        position: [-0.9, 0, 0],
+        colliders,
+    });
+    const bridge = CreateBody({
+        entityId: "bridge",
+        bodyType: "kinematic",
+        colliders,
+    });
+    const right = CreateBody({
+        entityId: "right",
+        position: [0.9, 0, 0],
+        colliders,
+    });
+    const profiler = new Profiler();
+    let frameNumber = 1;
+    const StepAndReadSleepingCount = () => {
+        profiler.BeginFrame(frameNumber);
+        world.Step(1 / 60, { profiler });
+        frameNumber += 1;
+        return profiler.EndFrame().metrics["physics.sleeping.bodies"];
+    };
+
+    world.SynchronizeBodies([left, bridge, right]);
+    for (let step = 0; step < 40; step += 1) {
+        StepAndReadSleepingCount();
+    }
+    assert.equal(StepAndReadSleepingCount(), 2);
+
+    world.SynchronizeBodies([
+        left,
+        { ...bridge, position: [20, 0, 0] },
+        right,
+    ], 1 / 60);
+    assert.equal(StepAndReadSleepingCount(), 0);
+
+    for (let step = 0; step < 40; step += 1) {
+        StepAndReadSleepingCount();
+    }
+    assert.equal(StepAndReadSleepingCount(), 2);
+
+    world.SetLinearVelocity("left", [1, 0, 0]);
+
+    assert.equal(StepAndReadSleepingCount(), 1);
+});
+
+test("a shared static floor does not connect separate sleep islands", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, -9.81, 0] });
+    const sphereColliders = new ColliderSet3D([
+        { shape: "sphere", radius: 0.5 },
+    ]).shapes;
+    const floorColliders = new ColliderSet3D([
+        { shape: "box", halfExtents: [10, 0.5, 5] },
+    ]).shapes;
+    const bodies = [
+        CreateBody({
+            entityId: "left",
+            position: [-3, 0.5, 0],
+            colliders: sphereColliders,
+        }),
+        CreateBody({
+            entityId: "right",
+            position: [3, 0.5, 0],
+            colliders: sphereColliders,
+        }),
+        CreateBody({
+            entityId: "floor",
+            bodyType: "static",
+            position: [0, -0.5, 0],
+            colliders: floorColliders,
+        }),
+    ];
+    const profiler = new Profiler();
+    let frameNumber = 1;
+    const StepAndReadSleepingCount = () => {
+        profiler.BeginFrame(frameNumber);
+        world.Step(1 / 60, { profiler });
+        frameNumber += 1;
+        return profiler.EndFrame().metrics["physics.sleeping.bodies"];
+    };
+
+    world.SynchronizeBodies(bodies);
+    for (let step = 0; step < 40; step += 1) {
+        StepAndReadSleepingCount();
+    }
+    assert.equal(StepAndReadSleepingCount(), 2);
+
+    world.SetLinearVelocity("left", [1, 0, 0]);
+
+    assert.equal(StepAndReadSleepingCount(), 1);
+});
+
+test("trigger contacts do not connect sleep islands", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const triggerColliders = new ColliderSet3D([
+        { shape: "sphere", radius: 0.5, isTrigger: true },
+    ]).shapes;
+    const solidColliders = new ColliderSet3D([
+        { shape: "sphere", radius: 0.5 },
+    ]).shapes;
+    const bodies = [
+        CreateBody({
+            entityId: "trigger",
+            colliders: triggerColliders,
+        }),
+        CreateBody({
+            entityId: "overlap",
+            colliders: solidColliders,
+        }),
+    ];
+    const profiler = new Profiler();
+    let frameNumber = 1;
+    const StepAndReadSleepingCount = () => {
+        profiler.BeginFrame(frameNumber);
+        world.Step(1 / 60, { profiler });
+        frameNumber += 1;
+        return profiler.EndFrame().metrics["physics.sleeping.bodies"];
+    };
+
+    world.SynchronizeBodies(bodies);
+    for (let step = 0; step < 40; step += 1) {
+        StepAndReadSleepingCount();
+    }
+    assert.equal(StepAndReadSleepingCount(), 2);
+
+    world.SetLinearVelocity("trigger", [1, 0, 0]);
+
+    assert.equal(StepAndReadSleepingCount(), 1);
+    assert.equal(world.DrainEvents()[0].type, "trigger-stay");
+});
+
+test("removing a body wakes and splits its previous island", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const colliders = new ColliderSet3D([
+        { shape: "sphere", radius: 0.5 },
+    ]).shapes;
+    const bodies = [
+        CreateBody({
+            entityId: "left",
+            position: [-0.9, 0, 0],
+            colliders,
+        }),
+        CreateBody({
+            entityId: "bridge",
+            colliders,
+        }),
+        CreateBody({
+            entityId: "right",
+            position: [0.9, 0, 0],
+            colliders,
+        }),
+    ];
+    const profiler = new Profiler();
+    let frameNumber = 1;
+    const StepAndReadSleepingCount = () => {
+        profiler.BeginFrame(frameNumber);
+        world.Step(1 / 60, { profiler });
+        frameNumber += 1;
+        return profiler.EndFrame().metrics["physics.sleeping.bodies"];
+    };
+
+    world.SynchronizeBodies(bodies);
+    for (let step = 0; step < 40; step += 1) {
+        StepAndReadSleepingCount();
+    }
+    assert.equal(StepAndReadSleepingCount(), 3);
+
+    world.SynchronizeBodies([bodies[0], bodies[2]]);
+    assert.equal(StepAndReadSleepingCount(), 0);
+
+    for (let step = 0; step < 40; step += 1) {
+        StepAndReadSleepingCount();
+    }
+    assert.equal(StepAndReadSleepingCount(), 2);
+
+    world.SetLinearVelocity("left", [1, 0, 0]);
+
+    assert.equal(StepAndReadSleepingCount(), 1);
+});
+
 test("reuses unchanged convex geometry and mass data during synchronization", () => {
     const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
     const CreateTrackedColliderSet = () => {

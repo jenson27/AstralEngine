@@ -23,6 +23,29 @@ function CompareProxies(left, right) {
         : left.colliderIndex - right.colliderIndex;
 }
 
+function PreparePairBuffer(pairBuffer) {
+    if (pairBuffer === null || pairBuffer === undefined) {
+        return null;
+    }
+    if (!Array.isArray(pairBuffer.items) || !Array.isArray(pairBuffer.slots)) {
+        throw new TypeError("Physics pair buffer requires items and slots arrays.");
+    }
+    pairBuffer.items.length = 0;
+    return pairBuffer;
+}
+
+function AppendPair(pairs, pairSlots, left, right) {
+    const pairIndex = pairs.length;
+    let pair = pairSlots?.[pairIndex];
+    if (!pair) {
+        pair = [];
+        pairSlots?.push(pair);
+    }
+    pair[0] = left;
+    pair[1] = right;
+    pairs.push(pair);
+}
+
 function GetProxyKey(proxy) {
     return JSON.stringify([proxy.body.entityId, proxy.colliderIndex]);
 }
@@ -294,21 +317,25 @@ export function CreateSweepAndPruneBroadphase() {
 
     return {
         SynchronizeProxies(nextProxies) {
-            proxies = [...nextProxies];
+            proxies.length = 0;
+            for (const proxy of nextProxies) {
+                proxies.push(proxy);
+            }
         },
         QueryAabb(bounds) {
             return proxies
                 .filter((proxy) => BoundsOverlap(proxy, bounds))
                 .sort(CompareProxies);
         },
-        FindPairs(proxies, metrics) {
+        FindPairs(proxies, metrics, pairBuffer = null) {
+            pairBuffer = PreparePairBuffer(pairBuffer);
             const sortedProxies = [...proxies].sort((left, right) => {
                 const minimumDifference = left.minimum[0] - right.minimum[0];
                 return minimumDifference !== 0
                     ? minimumDifference
                     : CompareProxies(left, right);
             });
-            const pairs = [];
+            const pairs = pairBuffer?.items ?? [];
             for (
                 let leftIndex = 0;
                 leftIndex < sortedProxies.length;
@@ -336,10 +363,15 @@ export function CreateSweepAndPruneBroadphase() {
                     if (!BoundsOverlap(first, second)) {
                         continue;
                     }
-                    pairs.push(
+                    AppendPair(
+                        pairs,
+                        pairBuffer?.slots,
                         CompareProxies(first, second) <= 0
-                            ? [first, second]
-                            : [second, first],
+                            ? first
+                            : second,
+                        CompareProxies(first, second) <= 0
+                            ? second
+                            : first,
                     );
                 }
             }
@@ -356,105 +388,210 @@ export function CreateSweepAndPruneBroadphase() {
 }
 
 export function CreateDynamicAabbTreeBroadphase() {
-    const tree = { root: null, leavesByKey: new Map() };
+    const CreateTree = () => ({ root: null });
+    const treesByBodyType = new Map([
+        [PhysicsBodyType.Static, CreateTree()],
+        [PhysicsBodyType.Kinematic, CreateTree()],
+        [PhysicsBodyType.Dynamic, CreateTree()],
+    ]);
+    const leavesByKey = new Map();
+    const pairsByKey = new Map();
+    const pairKeysByProxyKey = new Map();
+    const dirtyProxyKeys = new Set();
+
+    function GetTree(bodyType) {
+        const tree = treesByBodyType.get(bodyType);
+        if (!tree) {
+            throw new TypeError("Unknown physics body type: " + bodyType);
+        }
+        return tree;
+    }
+
+    function RemovePair(pairKey) {
+        const pair = pairsByKey.get(pairKey);
+        if (!pair) {
+            return;
+        }
+        pairsByKey.delete(pairKey);
+        for (const proxyKey of [pair.firstKey, pair.secondKey]) {
+            const adjacentPairs = pairKeysByProxyKey.get(proxyKey);
+            adjacentPairs?.delete(pairKey);
+            if (adjacentPairs?.size === 0) {
+                pairKeysByProxyKey.delete(proxyKey);
+            }
+        }
+    }
+
+    function RemovePairsForProxy(proxyKey) {
+        const adjacentPairs = pairKeysByProxyKey.get(proxyKey);
+        if (!adjacentPairs) {
+            return;
+        }
+        for (const pairKey of [...adjacentPairs]) {
+            RemovePair(pairKey);
+        }
+    }
+
+    function AddPair(left, right) {
+        if (CompareProxies(left, right) > 0) {
+            [left, right] = [right, left];
+        }
+        const leftKey = GetProxyKey(left);
+        const rightKey = GetProxyKey(right);
+        const pairKey = JSON.stringify(
+            leftKey < rightKey ? [leftKey, rightKey] : [rightKey, leftKey],
+        );
+        if (pairsByKey.has(pairKey)) {
+            return;
+        }
+        pairsByKey.set(pairKey, { firstKey: leftKey, secondKey: rightKey });
+        for (const proxyKey of [leftKey, rightKey]) {
+            let adjacentPairs = pairKeysByProxyKey.get(proxyKey);
+            if (!adjacentPairs) {
+                adjacentPairs = new Set();
+                pairKeysByProxyKey.set(proxyKey, adjacentPairs);
+            }
+            adjacentPairs.add(pairKey);
+        }
+    }
+
+    function QueryTree(tree, bounds, metrics, includeFatBounds = false) {
+        const candidates = [];
+        const stack = tree.root ? [tree.root] : [];
+        while (stack.length > 0) {
+            const node = stack.pop();
+            if (metrics) {
+                metrics["physics.broadphase.nodes-visited"] += 1;
+                metrics["physics.broadphase.x-tests"] += 1;
+            }
+            if (
+                node.maximum[0] < bounds.minimum[0] ||
+                bounds.maximum[0] < node.minimum[0]
+            ) {
+                continue;
+            }
+            if (metrics) {
+                metrics["physics.broadphase.aabb-tests"] += 1;
+            }
+            if (!BoundsOverlap(node, bounds)) {
+                continue;
+            }
+            if (!node.IsLeaf) {
+                stack.push(node.left, node.right);
+                continue;
+            }
+            if (includeFatBounds || BoundsOverlap(node.proxy, bounds)) {
+                candidates.push(node);
+            }
+        }
+        return candidates;
+    }
 
     function SynchronizeProxies(proxies) {
         const activeKeys = new Set();
         proxies.forEach((proxy) => {
             const key = GetProxyKey(proxy);
             activeKeys.add(key);
-            let leaf = tree.leavesByKey.get(key);
-            if (!leaf) {
-                leaf = new TreeNode(proxy, ExpandBounds(proxy));
-                tree.leavesByKey.set(key, leaf);
+            let entry = leavesByKey.get(key);
+            if (!entry) {
+                const tree = GetTree(proxy.body.bodyType);
+                const leaf = new TreeNode(proxy, ExpandBounds(proxy));
+                entry = {
+                    tree,
+                    leaf,
+                    bodyType: proxy.body.bodyType,
+                    collider: proxy.collider,
+                };
+                leavesByKey.set(key, entry);
                 InsertLeaf(tree, leaf);
+                dirtyProxyKeys.add(key);
             } else {
+                const { leaf } = entry;
+                const bodyTypeChanged = entry.bodyType !== proxy.body.bodyType;
+                const boundsChanged = !ContainsBounds(leaf.Bounds, proxy);
+                const colliderChanged = entry.collider !== proxy.collider;
+                const nextTree = GetTree(proxy.body.bodyType);
+                if (bodyTypeChanged || boundsChanged) {
+                    RemoveLeaf(entry.tree, leaf);
+                    entry.tree = nextTree;
+                    if (boundsChanged) {
+                        const fatBounds = ExpandBounds(proxy);
+                        leaf.minimum = fatBounds.minimum;
+                        leaf.maximum = fatBounds.maximum;
+                    }
+                    InsertLeaf(entry.tree, leaf);
+                }
                 leaf.proxy = proxy;
-                if (!ContainsBounds(leaf.Bounds, proxy)) {
-                    RemoveLeaf(tree, leaf);
-                    const fatBounds = ExpandBounds(proxy);
-                    leaf.minimum = fatBounds.minimum;
-                    leaf.maximum = fatBounds.maximum;
-                    InsertLeaf(tree, leaf);
+                entry.bodyType = proxy.body.bodyType;
+                entry.collider = proxy.collider;
+                if (bodyTypeChanged || boundsChanged || colliderChanged) {
+                    RemovePairsForProxy(key);
+                    dirtyProxyKeys.add(key);
                 }
             }
         });
 
-        for (const [key, leaf] of tree.leavesByKey) {
+        for (const [key, entry] of leavesByKey) {
             if (activeKeys.has(key)) {
                 continue;
             }
-            RemoveLeaf(tree, leaf);
-            tree.leavesByKey.delete(key);
+            RemovePairsForProxy(key);
+            dirtyProxyKeys.delete(key);
+            RemoveLeaf(entry.tree, entry.leaf);
+            leavesByKey.delete(key);
         }
+    }
+
+    function GetCandidateTrees(bodyType) {
+        return [...treesByBodyType]
+            .filter(([candidateType]) =>
+                bodyType !== PhysicsBodyType.Static ||
+                candidateType !== PhysicsBodyType.Static,
+            )
+            .map(([, tree]) => tree);
     }
 
     return {
         SynchronizeProxies,
         QueryAabb(bounds) {
-            const candidates = [];
-            const stack = tree.root ? [tree.root] : [];
-            while (stack.length > 0) {
-                const node = stack.pop();
-                if (!BoundsOverlap(node, bounds)) {
-                    continue;
-                }
-                if (node.IsLeaf) {
-                    if (BoundsOverlap(node.proxy, bounds)) {
-                        candidates.push(node.proxy);
-                    }
-                    continue;
-                }
-                stack.push(node.left, node.right);
-            }
-            return candidates.sort(CompareProxies);
+            return [...treesByBodyType.values()]
+                .flatMap((tree) =>
+                    QueryTree(tree, bounds, null).map((leaf) => leaf.proxy),
+                )
+                .sort(CompareProxies);
         },
-        FindPairs(proxies, metrics) {
+        FindPairs(proxies, metrics, pairBuffer = null) {
+            pairBuffer = PreparePairBuffer(pairBuffer);
             SynchronizeProxies(proxies);
-            const proxyOrder = new Map(
-                proxies.map((proxy, index) => [GetProxyKey(proxy), index]),
-            );
-
-            const pairs = [];
-            for (const [proxyIndex, proxy] of proxies.entries()) {
-                const stack = tree.root ? [tree.root] : [];
-                while (stack.length > 0) {
-                    const node = stack.pop();
-                    if (metrics) {
-                        metrics["physics.broadphase.nodes-visited"] += 1;
-                        metrics["physics.broadphase.x-tests"] += 1;
-                    }
-                    if (
-                        node.maximum[0] < proxy.minimum[0] ||
-                        proxy.maximum[0] < node.minimum[0]
-                    ) {
-                        continue;
-                    }
-                    if (metrics) {
-                        metrics["physics.broadphase.aabb-tests"] += 1;
-                    }
-                    if (!BoundsOverlap(node, proxy)) {
-                        continue;
-                    }
-                    if (!node.IsLeaf) {
-                        stack.push(node.left, node.right);
-                        continue;
-                    }
-
-                    const other = node.proxy;
-                    if (
-                        proxyOrder.get(GetProxyKey(other)) <= proxyIndex ||
-                        !IsPairEligible(proxy, other) ||
-                        !BoundsOverlap(proxy, other)
-                    ) {
-                        continue;
-                    }
-                    pairs.push(
-                        CompareProxies(proxy, other) <= 0
-                            ? [proxy, other]
-                            : [other, proxy],
-                    );
+            for (const proxyKey of dirtyProxyKeys) {
+                const entry = leavesByKey.get(proxyKey);
+                if (!entry) {
+                    continue;
                 }
+                const { leaf } = entry;
+                for (const tree of GetCandidateTrees(leaf.proxy.body.bodyType)) {
+                    for (const candidate of QueryTree(
+                        tree,
+                        leaf.Bounds,
+                        metrics,
+                        true,
+                    )) {
+                        if (IsPairEligible(leaf.proxy, candidate.proxy)) {
+                            AddPair(leaf.proxy, candidate.proxy);
+                        }
+                    }
+                }
+            }
+
+            dirtyProxyKeys.clear();
+            const pairs = pairBuffer?.items ?? [];
+            for (const { firstKey, secondKey } of pairsByKey.values()) {
+                AppendPair(
+                    pairs,
+                    pairBuffer?.slots,
+                    leavesByKey.get(firstKey).leaf.proxy,
+                    leavesByKey.get(secondKey).leaf.proxy,
+                );
             }
             pairs.sort(([leftA, rightA], [leftB, rightB]) =>
                 CompareProxies(leftA, leftB) ||

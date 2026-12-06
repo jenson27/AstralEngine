@@ -1,10 +1,12 @@
 import { ColliderSet3D } from "../../components/collider-set-3d.js";
+import { CreateSceneComponentRegistry } from "../../components/register-scene-components.js";
 import {
     PhysicsBody3D,
     PhysicsBodyType,
 } from "../../components/physics-body-3d.js";
 import { Transform } from "../../components/transform.js";
 import { Scene } from "../../core/scene/scene.js";
+import { SceneLoader } from "../../core/scene/scene-loader.js";
 import { SystemPhase } from "../../core/scene/system-scheduler.js";
 import {
     CreatePhysicsWorldForBenchmark,
@@ -34,6 +36,33 @@ export const PhysicsQueryBenchmarkTypes = Object.freeze([
     "overlap",
     "shapeCast",
 ]);
+
+function CreatePhysicsOnlySceneDocument(data) {
+    const cameraId = data.activeCameraEntityId;
+    const entities = data.entities
+        .map((entity) => {
+            const isActiveCamera = entity.id === cameraId;
+            return {
+                ...entity,
+                components: entity.components.filter(
+                    ({ typeId }) =>
+                        typeId === "transform" ||
+                        typeId === "physicsBody3D" ||
+                        typeId === "colliderSet3D" ||
+                        (isActiveCamera && typeId === "camera"),
+                ),
+            };
+        })
+        .filter(
+            (entity) =>
+                entity.id === cameraId ||
+                entity.components.some(
+                    ({ typeId }) => typeId === "physicsBody3D",
+                ),
+        );
+
+    return { ...data, assets: [], entities };
+}
 
 const PHYSICS_SCOPE = "fixed-update:PhysicsSystem3D";
 const PHYSICS_STAGE_SCOPES = Object.freeze([
@@ -65,6 +94,8 @@ const PHYSICS_COUNTERS = Object.freeze([
     "physics.ccd.sweeps",
     "physics.ccd.hits",
     "physics.sleeping.bodies",
+    "physics.query-proxies.created",
+    "physics.query-proxies.reused",
 ]);
 const STACK_HEIGHT = 4;
 const STACK_SPACING = 1.25;
@@ -135,6 +166,60 @@ function InitializePhysicsScene(scene, world = undefined) {
         physicsSystem,
     );
     scene.Initialize();
+    return { scene, physicsAPI: physicsSystem.API };
+}
+
+export function CreatePhysicsBenchmarkSceneFromDocument(
+    data,
+    { strategy = PhysicsBroadphaseStrategy.SweepAndPrune } = {},
+) {
+    if (!PhysicsBroadphaseBenchmarkStrategies.includes(strategy)) {
+        throw new TypeError("Unknown physics broadphase strategy: " + strategy);
+    }
+
+    const physicsSystem = new PhysicsSystem3D({
+        world: CreatePhysicsWorldForBenchmark({ strategy }),
+    });
+    return new SceneLoader(CreateSceneComponentRegistry()).LoadData(
+        CreatePhysicsOnlySceneDocument(data),
+        {
+            systems: [
+                {
+                    phase: SystemPhase.FixedUpdate,
+                    system: physicsSystem,
+                },
+            ],
+        },
+    );
+}
+
+export function CreatePhysicsQueryBenchmarkHarnessFromDocument(
+    data,
+    { queryStrategy = PhysicsBroadphaseStrategy.SweepAndPrune } = {},
+) {
+    if (!PhysicsBroadphaseBenchmarkStrategies.includes(queryStrategy)) {
+        throw new TypeError(
+            "Unknown physics query broadphase strategy: " + queryStrategy,
+        );
+    }
+
+    const physicsSystem = new PhysicsSystem3D({
+        world: CreatePhysicsWorldForBenchmark({
+            strategy: PhysicsBroadphaseStrategy.SweepAndPrune,
+            queryStrategy,
+        }),
+    });
+    const scene = new SceneLoader(CreateSceneComponentRegistry()).LoadData(
+        CreatePhysicsOnlySceneDocument(data),
+        {
+            systems: [
+                {
+                    phase: SystemPhase.FixedUpdate,
+                    system: physicsSystem,
+                },
+            ],
+        },
+    );
     return { scene, physicsAPI: physicsSystem.API };
 }
 
@@ -332,6 +417,51 @@ export function CreatePhysicsQueryBenchmarkWorkload(layout, bodyCount) {
     });
 }
 
+export function CreatePhysicsQueryBenchmarkWorkloadFromScene(scene) {
+    const positions = [
+        ...scene.EntityManager.Query(Transform, PhysicsBody3D, ColliderSet3D),
+    ]
+        .filter(
+            (entityId) =>
+                scene.EntityManager.GetComponent(entityId, PhysicsBody3D)
+                    .bodyType === PhysicsBodyType.Dynamic,
+        )
+        .map((entityId) => [
+            ...scene.EntityManager.GetComponent(entityId, Transform).position,
+        ]);
+    if (positions.length === 0) {
+        throw new RangeError(
+            "Physics query benchmark scene needs a dynamic body.",
+        );
+    }
+
+    return {
+        bodyCount: positions.length,
+        queries: Array.from(
+            { length: PhysicsQueryBenchmarkQueryCount },
+            (_, index) => {
+                const [x, y, z] = positions[index % positions.length];
+                return {
+                    raycast: {
+                        origin: [x, y + 3, z],
+                        direction: [0, -1, 0],
+                        maxDistance: 12,
+                    },
+                    overlap: {
+                        shape: { shape: "sphere", radius: 0.5 },
+                        position: [x, y + 0.25, z],
+                    },
+                    shapeCast: {
+                        shape: { shape: "sphere", radius: 0.25 },
+                        position: [x, y + 3, z],
+                        displacement: [0, -5, 0],
+                    },
+                };
+            },
+        ),
+    };
+}
+
 function RoundMilliseconds(value) {
     return Number(value.toFixed(3));
 }
@@ -383,6 +513,16 @@ function SummarizeCaptureP95(values) {
             sortedValues[Math.floor(sortedValues.length / 2)] ?? 0,
         ),
         maxMs: RoundMilliseconds(sortedValues.at(-1) ?? 0),
+    };
+}
+
+function SummarizeCaptureValue(values) {
+    const sortedValues = [...values].sort((left, right) => left - right);
+    return {
+        median: RoundMilliseconds(
+            sortedValues[Math.floor(sortedValues.length / 2)] ?? 0,
+        ),
+        max: RoundMilliseconds(sortedValues.at(-1) ?? 0),
     };
 }
 
@@ -495,6 +635,20 @@ export function SummarizePhysicsQueryCaptures({
         queryIndexSyncP95Ms: SummarizeCaptureP95(
             captures.map((capture) => capture.queryIndexSyncP95Ms),
         ),
+        querySnapshotP95Ms: SummarizeCaptureP95(
+            captures.map((capture) => capture.querySnapshotP95Ms),
+        ),
+        queryProxyRecordsPerStepP95: Object.fromEntries(
+            ["created", "reused"].map((counter) => [
+                counter,
+                SummarizeCaptureValue(
+                    captures.map(
+                        (capture) =>
+                            capture.queryProxyRecordsPerStepP95[counter],
+                    ),
+                ),
+            ]),
+        ),
         queryTimingsMs,
         queryHitCounts,
     };
@@ -566,6 +720,22 @@ export function AssessPhysicsBroadphaseBenchmark(scenarios) {
                 );
             }),
     );
+    const performanceSceneSweep = GetScenario(
+        "performance-test",
+        200,
+        PhysicsBroadphaseStrategy.SweepAndPrune,
+    );
+    const performanceSceneTree = GetScenario(
+        "performance-test",
+        200,
+        PhysicsBroadphaseStrategy.DynamicAabbTree,
+    );
+    const hasTenPercentPerformanceSceneWin = Boolean(
+        performanceSceneSweep &&
+            performanceSceneTree &&
+            performanceSceneTree.physicsStepP95Ms.medianMs <=
+                performanceSceneSweep.physicsStepP95Ms.medianMs * 0.9,
+    );
     const noDroppedSimulationTime = scenarios.every(
         (scenario) => scenario.droppedFrames === 0 && scenario.droppedTimeMs === 0,
     );
@@ -573,6 +743,7 @@ export function AssessPhysicsBroadphaseBenchmark(scenarios) {
         treeStackWithinBaseline &&
         noWorkloadOverFivePercentSlower &&
         hasTenPercentTargetWorkloadWin &&
+        hasTenPercentPerformanceSceneWin &&
         noDroppedSimulationTime;
 
     return {
@@ -580,6 +751,7 @@ export function AssessPhysicsBroadphaseBenchmark(scenarios) {
         treeStackWithinBaseline,
         noWorkloadOverFivePercentSlower,
         hasTenPercentTargetWorkloadWin,
+        hasTenPercentPerformanceSceneWin,
         noDroppedSimulationTime,
         adoptDynamicAabbTree,
         recommendedStrategy: adoptDynamicAabbTree

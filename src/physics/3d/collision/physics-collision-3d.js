@@ -503,14 +503,18 @@ function FindSphereConvexContact(sphere, convex, sphereIsLeft) {
 
 const DEFAULT_BROADPHASE = CreateSweepAndPruneBroadphase();
 
-function FindNarrowPhaseContacts(pairs, metrics) {
-    const contacts = [];
-    for (const [left, right] of pairs) {
+function FindNarrowPhaseContacts(pairs, metrics, contacts) {
+    contacts.length = 0;
+    for (let pairIndex = 0; pairIndex < pairs.length; pairIndex += 1) {
+        const pair = pairs[pairIndex];
+        const [left, right] = pair;
         if (metrics) {
             metrics["physics.narrowphase.tests"] += 1;
         }
         const contact = FindShapeContact(left, right, metrics);
         if (!contact) {
+            pair[0] = null;
+            pair[1] = null;
             continue;
         }
         if (metrics) {
@@ -539,7 +543,10 @@ function FindNarrowPhaseContacts(pairs, metrics) {
                 isTrigger: left.isTrigger || right.isTrigger,
             });
         }
+        pair[0] = null;
+        pair[1] = null;
     }
+    pairs.length = 0;
     const pointCounts = new Map();
     for (const contact of contacts) {
         pointCounts.set(
@@ -560,28 +567,38 @@ function FindContacts(
         metrics = null,
         broadphase = DEFAULT_BROADPHASE,
         collidersValidated = false,
+        scratch = null,
     } = {},
 ) {
-    const proxies = bodies.flatMap((body) =>
-        body.colliders.map((collider, colliderIndex) =>
-            CreatePhysicsShapeProxy(
-                body,
-                collider,
-                colliderIndex,
-                !collidersValidated,
-            ),
-        ),
-    );
+    const proxies = scratch?.proxies ?? [];
+    proxies.length = 0;
+    for (const body of bodies) {
+        for (
+            let colliderIndex = 0;
+            colliderIndex < body.colliders.length;
+            colliderIndex += 1
+        ) {
+            const collider = body.colliders[colliderIndex];
+            proxies.push(
+                CreatePhysicsShapeProxy(
+                    body,
+                    collider,
+                    colliderIndex,
+                    !collidersValidated,
+                ),
+            );
+        }
+    }
     const pairs = ProfileScope(
         profiler,
         "physics.broadphase",
-        () => broadphase.FindPairs(proxies, metrics),
+        () => broadphase.FindPairs(proxies, metrics, scratch?.pairBuffer),
         "physics",
     );
     return ProfileScope(
         profiler,
         "physics.narrowphase",
-        () => FindNarrowPhaseContacts(pairs, metrics),
+        () => FindNarrowPhaseContacts(pairs, metrics, scratch?.contacts ?? []),
         "physics",
     );
 }
