@@ -200,6 +200,19 @@ test("cube mesh has one UV pair for each vertex", () => {
     );
 });
 
+test("mesh generates normalized normals for triangle vertices", () => {
+    const mesh = new Mesh(
+        new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+        new Float32Array(6),
+    );
+
+    assert.deepEqual(Array.from(mesh.GetNormals()), [
+        0, 0, 1,
+        0, 0, 1,
+        0, 0, 1,
+    ]);
+});
+
 test("renderer prepares draw items from normalized material slots", () => {
     const renderer = new WebGPURenderer({});
     const cube = CreateCubeMesh();

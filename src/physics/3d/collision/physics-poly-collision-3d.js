@@ -216,10 +216,7 @@ export function ClosestPointOnTriangle(point, first, second, third) {
             (fourthProjection - thirdProjection) /
             ((fourthProjection - thirdProjection) +
                 (fifthProjection - sixthProjection));
-        return Vector3.Add(
-            second,
-            Vector3.Scale(Vector3.Subtract(third, second), amount),
-        );
+        return Vector3.Lerp(second, third, amount);
     }
 
     const denominator = 1 / (firstEdgeRegion + secondEdgeRegion + thirdEdgeRegion);

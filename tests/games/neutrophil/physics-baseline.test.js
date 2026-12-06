@@ -28,6 +28,12 @@ const PerformanceTestSceneData = JSON.parse(
         "utf8",
     ),
 );
+const PhysicsStressTestSceneData = JSON.parse(
+    readFileSync(
+        new URL("../../../assets/scenes/physics-stress-test.scene.json", import.meta.url),
+        "utf8",
+    ),
+);
 
 function RunCorrectnessScene() {
     const { scene, playerEntityId, groundEntityId } =
@@ -171,6 +177,254 @@ test("query benchmark harness loads the actual 200-body scene", () => {
         assert.equal(typeof physicsAPI.Raycast, "function");
         assert.equal(typeof physicsAPI.Overlap, "function");
         assert.equal(typeof physicsAPI.ShapeCast, "function");
+    } finally {
+        scene.Dispose();
+    }
+});
+
+test("physics stress scene covers sparse, clustered, stacked, and moving proxies", () => {
+    const { scene, physicsAPI } = CreatePhysicsQueryBenchmarkHarnessFromDocument(
+        PhysicsStressTestSceneData,
+        { queryStrategy: PhysicsBroadphaseStrategy.SweepAndPrune },
+    );
+
+    try {
+        const entityIds = [
+            ...scene.EntityManager.Query(Transform, PhysicsBody3D, ColliderSet3D),
+        ];
+        const dynamicBodies = entityIds
+            .map((entityId) => ({
+                entityId,
+                body: scene.EntityManager.GetComponent(entityId, PhysicsBody3D),
+                colliders: scene.EntityManager.GetComponent(
+                    entityId,
+                    ColliderSet3D,
+                ).shapes,
+            }))
+            .filter(({ body }) => body.bodyType === "dynamic");
+        const staticBodies = entityIds.filter(
+            (entityId) =>
+                scene.EntityManager.GetComponent(entityId, PhysicsBody3D)
+                    .bodyType === "static",
+        );
+        const dynamicColliderCount = dynamicBodies.reduce(
+            (count, body) => count + body.colliders.length,
+            0,
+        );
+        const colliderCount = entityIds.reduce(
+            (count, entityId) =>
+                count +
+                scene.EntityManager.GetComponent(
+                    entityId,
+                    ColliderSet3D,
+                ).shapes.length,
+            0,
+        );
+        const movingBodyCount = dynamicBodies.filter(({ body }) =>
+            body.linearVelocity.some((value) => value !== 0),
+        ).length;
+        const compoundBodyCount = dynamicBodies.filter(
+            ({ colliders }) => colliders.length > 1,
+        ).length;
+        const stackPositionsByTower = new Map();
+        for (const entityId of entityIds) {
+            if (
+                !scene.EntityManager.GetEntityName(entityId).startsWith("Stack ")
+            ) {
+                continue;
+            }
+            const position = scene.EntityManager.GetComponent(
+                entityId,
+                Transform,
+            ).position;
+            const towerKey = `${position[0]},${position[2]}`;
+            const positions = stackPositionsByTower.get(towerKey) ?? [];
+            positions.push(position[1]);
+            stackPositionsByTower.set(towerKey, positions);
+        }
+        const { queries } = CreatePhysicsQueryBenchmarkWorkloadFromScene(scene);
+        const hitCounts = Object.fromEntries(
+            PhysicsQueryBenchmarkTypes.map((queryType) => {
+                const method =
+                    queryType === "raycast"
+                        ? physicsAPI.Raycast
+                        : queryType === "overlap"
+                          ? physicsAPI.Overlap
+                          : physicsAPI.ShapeCast;
+                const results = queries.map((query) => method(query[queryType]));
+                return [
+                    queryType,
+                    results.filter((result) =>
+                        queryType === "overlap"
+                            ? result.length > 0
+                            : result !== null,
+                    ).length,
+                ];
+            }),
+        );
+
+        assert.equal(dynamicBodies.length, 200);
+        assert.equal(staticBodies.length, 17);
+        assert.equal(dynamicColliderCount, 216);
+        assert.equal(colliderCount, 233);
+        assert.equal(compoundBodyCount, 16);
+        assert.equal(movingBodyCount, 16);
+        assert.equal(stackPositionsByTower.size, 4);
+        for (const positions of stackPositionsByTower.values()) {
+            positions.sort((left, right) => left - right);
+            assert.equal(positions.length, 12);
+            for (let index = 1; index < positions.length; index += 1) {
+                const verticalSpacing = positions[index] - positions[index - 1];
+                assert.ok(verticalSpacing < 1 && verticalSpacing > 0.95);
+            }
+        }
+        assert.equal(queries.length, PhysicsQueryBenchmarkQueryCount);
+        for (const hitCount of Object.values(hitCounts)) {
+            assert.ok(hitCount > 0 && hitCount < queries.length);
+        }
+        assert.deepEqual(
+            CreatePhysicsQueryBenchmarkWorkloadFromScene(scene),
+            { bodyCount: 200, queries },
+        );
+    } finally {
+        scene.Dispose();
+    }
+});
+
+test("physics stress scene queries match across query-index strategies", () => {
+    const resultsByStrategy = new Map();
+
+    for (const queryStrategy of PhysicsBroadphaseBenchmarkStrategies) {
+        const { scene, physicsAPI } =
+            CreatePhysicsQueryBenchmarkHarnessFromDocument(
+                PhysicsStressTestSceneData,
+                { queryStrategy },
+            );
+        try {
+            const { queries } = CreatePhysicsQueryBenchmarkWorkloadFromScene(scene);
+            resultsByStrategy.set(
+                queryStrategy,
+                Object.fromEntries(
+                    PhysicsQueryBenchmarkTypes.map((queryType) => {
+                        const method =
+                            queryType === "raycast"
+                                ? physicsAPI.Raycast
+                                : queryType === "overlap"
+                                  ? physicsAPI.Overlap
+                                  : physicsAPI.ShapeCast;
+                        return [
+                            queryType,
+                            queries.map((query) => method(query[queryType])),
+                        ];
+                    }),
+                ),
+            );
+        } finally {
+            scene.Dispose();
+        }
+    }
+
+    assert.deepEqual(
+        resultsByStrategy.get(PhysicsBroadphaseStrategy.DynamicAabbTree),
+        resultsByStrategy.get(PhysicsBroadphaseStrategy.SweepAndPrune),
+    );
+});
+
+test("physics stress scene simulation matches across collision broadphases", () => {
+    const statesByStrategy = new Map();
+
+    for (const strategy of PhysicsBroadphaseBenchmarkStrategies) {
+        const scene = CreatePhysicsBenchmarkSceneFromDocument(
+            PhysicsStressTestSceneData,
+            { strategy },
+        );
+        try {
+            const entityIds = [
+                ...scene.EntityManager.Query(
+                    Transform,
+                    PhysicsBody3D,
+                    ColliderSet3D,
+                ),
+            ].filter(
+                (entityId) =>
+                    scene.EntityManager.GetComponent(entityId, PhysicsBody3D)
+                        .bodyType === "dynamic",
+            );
+            for (let step = 0; step < 5; step += 1) {
+                scene.FixedUpdate(1 / 60, (step + 1) / 60);
+            }
+            statesByStrategy.set(
+                strategy,
+                entityIds.map((entityId) => ({
+                    entityId,
+                    position: [
+                        ...scene.EntityManager.GetComponent(entityId, Transform)
+                            .position,
+                    ],
+                    velocity: [
+                        ...scene.EntityManager.GetComponent(
+                            entityId,
+                            PhysicsBody3D,
+                        ).linearVelocity,
+                    ],
+                })),
+            );
+        } finally {
+            scene.Dispose();
+        }
+    }
+
+    assert.deepEqual(
+        statesByStrategy.get(PhysicsBroadphaseStrategy.DynamicAabbTree),
+        statesByStrategy.get(PhysicsBroadphaseStrategy.SweepAndPrune),
+    );
+});
+
+test("physics stress scene keeps its moving cohort active during measurement", () => {
+    const scene = CreatePhysicsBenchmarkSceneFromDocument(
+        PhysicsStressTestSceneData,
+    );
+    try {
+        const movingBodies = [
+            ...scene.EntityManager.Query(
+                Transform,
+                PhysicsBody3D,
+                ColliderSet3D,
+            ),
+        ]
+            .filter((entityId) =>
+                scene.EntityManager.GetEntityName(entityId).startsWith(
+                    "Moving Compound",
+                ),
+            )
+            .map((entityId) => ({
+                entityId,
+            }));
+
+        for (let step = 0; step < 60; step += 1) {
+            scene.FixedUpdate(1 / 60, (step + 1) / 60);
+        }
+        const warmupPositions = new Map(
+            movingBodies.map(({ entityId }) => [
+                entityId,
+                scene.EntityManager.GetComponent(entityId, Transform).position[0],
+            ]),
+        );
+        for (let step = 60; step < 300; step += 1) {
+            scene.FixedUpdate(1 / 60, (step + 1) / 60);
+        }
+
+        assert.equal(movingBodies.length, 16);
+        for (const { entityId } of movingBodies) {
+            const current = scene.EntityManager.GetComponent(
+                entityId,
+                Transform,
+            ).position;
+            assert.ok(
+                Math.abs(current[0] - warmupPositions.get(entityId)) > 0.5,
+                `${scene.EntityManager.GetEntityName(entityId)} should move during sampled frames`,
+            );
+        }
     } finally {
         scene.Dispose();
     }

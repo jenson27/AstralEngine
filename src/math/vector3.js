@@ -20,6 +20,13 @@ export class Vector3 {
         return out;
     }
 
+    static Lerp(start, end, alpha, out = new Array(3)) {
+        for (let axis = 0; axis < 3; axis += 1) {
+            out[axis] = start[axis] + (end[axis] - start[axis]) * alpha;
+        }
+        return out;
+    }
+
     static Dot(left, right) {
         return left[0] * right[0] + left[1] * right[1] + left[2] * right[2];
     }

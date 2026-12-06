@@ -1,4 +1,5 @@
 import { PhysicsBodyType } from "../../../components/physics-body-3d.js";
+import { Bounds3 } from "../../../math/bounds3.js";
 
 const FAT_AABB_MARGIN = 0.1;
 
@@ -70,29 +71,6 @@ function IsPairEligible(left, right) {
     );
 }
 
-function BoundsOverlap(left, right) {
-    for (let axis = 0; axis < 3; axis += 1) {
-        if (
-            left.maximum[axis] < right.minimum[axis] ||
-            right.maximum[axis] < left.minimum[axis]
-        ) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function CombineBounds(left, right) {
-    return {
-        minimum: left.minimum.map((value, axis) =>
-            Math.min(value, right.minimum[axis]),
-        ),
-        maximum: left.maximum.map((value, axis) =>
-            Math.max(value, right.maximum[axis]),
-        ),
-    };
-}
-
 function ExpandBounds(bounds) {
     return {
         minimum: bounds.minimum.map((value) => value - FAT_AABB_MARGIN),
@@ -156,7 +134,7 @@ function SetParentChild(parent, oldChild, newChild) {
 }
 
 function UpdateNodeBounds(node) {
-    const combined = CombineBounds(node.left.Bounds, node.right.Bounds);
+    const combined = Bounds3.Union(node.left.Bounds, node.right.Bounds);
     node.minimum = combined.minimum;
     node.maximum = combined.maximum;
     node.height = 1 + Math.max(node.left.height, node.right.height);
@@ -235,14 +213,14 @@ function FindBestSibling(root, leaf) {
     const leafBounds = leaf.Bounds;
     let node = root;
     while (!node.IsLeaf) {
-        const combined = CombineBounds(node.Bounds, leafBounds);
+        const combined = Bounds3.Union(node.Bounds, leafBounds);
         const inheritanceCost =
             2 *
             (GetBoundsPerimeter(combined) -
                 GetBoundsPerimeter(node.Bounds));
         const directCost = 2 * GetBoundsPerimeter(combined);
         const childCost = (child) => {
-            const childCombined = CombineBounds(child.Bounds, leafBounds);
+            const childCombined = Bounds3.Union(child.Bounds, leafBounds);
             return (
                 (child.IsLeaf
                     ? GetBoundsPerimeter(childCombined)
@@ -324,7 +302,7 @@ export function CreateSweepAndPruneBroadphase() {
         },
         QueryAabb(bounds) {
             return proxies
-                .filter((proxy) => BoundsOverlap(proxy, bounds))
+                .filter((proxy) => Bounds3.Overlaps(proxy, bounds))
                 .sort(CompareProxies);
         },
         FindPairs(proxies, metrics, pairBuffer = null) {
@@ -360,7 +338,7 @@ export function CreateSweepAndPruneBroadphase() {
                     if (metrics) {
                         metrics["physics.broadphase.aabb-tests"] += 1;
                     }
-                    if (!BoundsOverlap(first, second)) {
+                    if (!Bounds3.Overlaps(first, second)) {
                         continue;
                     }
                     AppendPair(
@@ -473,14 +451,14 @@ export function CreateDynamicAabbTreeBroadphase() {
             if (metrics) {
                 metrics["physics.broadphase.aabb-tests"] += 1;
             }
-            if (!BoundsOverlap(node, bounds)) {
+            if (!Bounds3.Overlaps(node, bounds)) {
                 continue;
             }
             if (!node.IsLeaf) {
                 stack.push(node.left, node.right);
                 continue;
             }
-            if (includeFatBounds || BoundsOverlap(node.proxy, bounds)) {
+            if (includeFatBounds || Bounds3.Overlaps(node.proxy, bounds)) {
                 candidates.push(node);
             }
         }

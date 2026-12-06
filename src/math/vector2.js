@@ -17,6 +17,13 @@ export class Vector2 {
         return out;
     }
 
+    static Lerp(start, end, alpha, out = new Array(2)) {
+        for (let axis = 0; axis < 2; axis += 1) {
+            out[axis] = start[axis] + (end[axis] - start[axis]) * alpha;
+        }
+        return out;
+    }
+
     static Dot(left, right) {
         return left[0] * right[0] + left[1] * right[1];
     }

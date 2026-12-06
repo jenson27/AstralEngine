@@ -13,6 +13,11 @@ test("adds vectors and supports a reusable output array", () => {
     assert.deepEqual(left, [5, 3, 3]);
 });
 
+test("linearly interpolates vectors and supports extrapolation", () => {
+    assert.deepEqual(Vector3.Lerp([1, 2, 3], [5, 10, 7], 0.5), [3, 6, 5]);
+    assert.deepEqual(Vector3.Lerp([1, 2, 3], [5, 10, 7], 1.5), [7, 14, 9]);
+});
+
 test("supports vector operations, lengths, and normalization", () => {
     assert.deepEqual(Vector3.Subtract([5, 1, 3], [2, 3, -1]), [3, -2, 4]);
     assert.deepEqual(Vector3.Scale([2, -3, 4], 0.5), [1, -1.5, 2]);

@@ -1,22 +1,18 @@
 import { Quaternion } from "../../../math/quaternion.js";
 import { Vector3 } from "../../../math/vector3.js";
+import { Bounds3 } from "../../../math/bounds3.js";
 
-import {
-    GetBoundsCorners,
-    GetWorldBounds,
-    OverlapsOnAllAxes,
-} from "../shapes/physics-shape-proxy-3d.js";
 import { QueryStaticMeshTriangles } from "../shapes/physics-shape-cooker-3d.js";
 import { FindPolyhedronContact, FindSphereTriangleContact } from "./physics-poly-collision-3d.js";
 
 export function GetMeshQueryBounds(meshProxy, otherProxy) {
-    const localCorners = GetBoundsCorners(otherProxy).map((corner) =>
+    const localCorners = Bounds3.GetCorners(otherProxy).map((corner) =>
         Quaternion.InverseRotate(
             meshProxy.orientation,
             Vector3.Subtract(corner, meshProxy.center),
         ),
     );
-    return GetWorldBounds(localCorners);
+    return Bounds3.FromPoints(localCorners);
 }
 
 export function GetMeshTriangleWorldVertices(meshProxy, triangleIndex) {
@@ -98,5 +94,5 @@ export function GetStaticSweepFeatures(proxy, sweptBounds, metrics) {
             }),
         );
     }
-    return OverlapsOnAllAxes(proxy, sweptBounds) ? [proxy] : [];
+    return Bounds3.Overlaps(proxy, sweptBounds) ? [proxy] : [];
 }

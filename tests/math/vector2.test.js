@@ -13,6 +13,13 @@ test("adds vectors and supports a reusable output array", () => {
     assert.deepEqual(left, [5, 3]);
 });
 
+test("linearly interpolates vectors into a reusable output array", () => {
+    const out = [0, 0];
+
+    assert.equal(Vector2.Lerp([1, 2], [5, 10], 0.25, out), out);
+    assert.deepEqual(out, [2, 4]);
+});
+
 test("supports scalar operations, lengths, and normalization", () => {
     assert.deepEqual(Vector2.Subtract([5, 1], [2, 3]), [3, -2]);
     assert.deepEqual(Vector2.Scale([2, -3], 0.5), [1, -1.5]);

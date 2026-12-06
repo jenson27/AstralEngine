@@ -440,21 +440,46 @@ export function CreatePhysicsQueryBenchmarkWorkloadFromScene(scene) {
         queries: Array.from(
             { length: PhysicsQueryBenchmarkQueryCount },
             (_, index) => {
-                const [x, y, z] = positions[index % positions.length];
+                const [targetX, targetY, targetZ] =
+                    positions[index % positions.length];
+                const isMiss = index % 2 === 1;
+                const x = isMiss ? 1000 + index * 3 : targetX;
+                const y = isMiss ? 1000 : targetY;
+                const z = isMiss ? -1000 - index * 2 : targetZ;
+                const variation = index % 4;
+                const shape =
+                    variation % 2 === 0
+                        ? { shape: "sphere", radius: 0.25 + variation * 0.08 }
+                        : {
+                              shape: "box",
+                              halfExtents: [
+                                  0.25 + variation * 0.04,
+                                  0.3,
+                                  0.25 + variation * 0.04,
+                              ],
+                          };
                 return {
                     raycast: {
-                        origin: [x, y + 3, z],
-                        direction: [0, -1, 0],
-                        maxDistance: 12,
+                        origin: [x, y + 3 + (index % 5), z],
+                        direction: [
+                            ((index % 7) - 3) * 0.025,
+                            -1,
+                            ((index % 5) - 2) * 0.025,
+                        ],
+                        maxDistance: 6 + (index % 7),
                     },
                     overlap: {
-                        shape: { shape: "sphere", radius: 0.5 },
-                        position: [x, y + 0.25, z],
+                        shape,
+                        position: [x, y + (isMiss ? 0 : 0.05), z],
                     },
                     shapeCast: {
-                        shape: { shape: "sphere", radius: 0.25 },
-                        position: [x, y + 3, z],
-                        displacement: [0, -5, 0],
+                        shape,
+                        position: [x, y + 3 + (index % 4), z],
+                        displacement: [
+                            ((index % 3) - 1) * 0.15,
+                            -(5 + (index % 6)),
+                            ((index % 5) - 2) * 0.1,
+                        ],
                     },
                 };
             },

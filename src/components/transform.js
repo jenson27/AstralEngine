@@ -1,5 +1,6 @@
 import { Matrix4 } from "../math/matrix4.js";
 import { Quaternion } from "../math/quaternion.js";
+import { Vector3 } from "../math/vector3.js";
 
 export class Transform {
     static CanBeDisabled = false;
@@ -47,14 +48,18 @@ export class Transform {
             this.CapturePreviousState();
         }
 
-        for (let axis = 0; axis < 3; axis += 1) {
-            this._interpolatedState.position[axis] =
-                this._previousPosition[axis] +
-                (this.position[axis] - this._previousPosition[axis]) * alpha;
-            this._interpolatedState.scale[axis] =
-                this._previousScale[axis] +
-                (this.scale[axis] - this._previousScale[axis]) * alpha;
-        }
+        Vector3.Lerp(
+            this._previousPosition,
+            this.position,
+            alpha,
+            this._interpolatedState.position,
+        );
+        Vector3.Lerp(
+            this._previousScale,
+            this.scale,
+            alpha,
+            this._interpolatedState.scale,
+        );
 
         Quaternion.FromEuler(this.rotation, this._currentRotationQuaternion);
         Quaternion.Slerp(

@@ -153,12 +153,7 @@ function ClipPolygon(polygon, planeNormal, planeOffset) {
         if (previousInside !== currentInside) {
             const amount =
                 previousDistance / (previousDistance - currentDistance);
-            clipped.push(
-                Vector3.Add(
-                    previous,
-                    Vector3.Scale(Vector3.Subtract(current, previous), amount),
-                ),
-            );
+            clipped.push(Vector3.Lerp(previous, current, amount));
         }
         if (currentInside) {
             clipped.push(current);

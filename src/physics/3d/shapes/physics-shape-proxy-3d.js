@@ -2,6 +2,7 @@ import { ValidateColliderShape3D } from "../../../components/collider-set-3d.js"
 import { GetBodyOrigin } from "../physics-body-state-3d.js";
 import { GetCookedColliderGeometry } from "./physics-shape-cooker-3d.js";
 import { Quaternion } from "../../../math/quaternion.js";
+import { Bounds3 } from "../../../math/bounds3.js";
 import { Vector3 } from "../../../math/vector3.js";
 
 
@@ -58,7 +59,7 @@ export function CreatePhysicsShapeProxy(
             Vector3.Add(center, Quaternion.Rotate(orientation, vertex)),
         );
         proxy.center = GetVerticesCenter(proxy.polyVertices);
-        Object.assign(proxy, GetWorldBounds(proxy.polyVertices));
+        Object.assign(proxy, Bounds3.FromPoints(proxy.polyVertices));
         return proxy;
     }
 
@@ -435,18 +436,6 @@ function GetVerticesCenter(vertices) {
     );
 }
 
-export function GetWorldBounds(vertices) {
-    const minimum = [Infinity, Infinity, Infinity];
-    const maximum = [-Infinity, -Infinity, -Infinity];
-    for (const vertex of vertices) {
-        for (let axis = 0; axis < 3; axis += 1) {
-            minimum[axis] = Math.min(minimum[axis], vertex[axis]);
-            maximum[axis] = Math.max(maximum[axis], vertex[axis]);
-        }
-    }
-    return { minimum, maximum };
-}
-
 function CreateBoxVertices(center, orientation, halfExtents) {
     const vertices = [];
     for (const z of [-1, 1]) {
@@ -468,34 +457,10 @@ function CreateBoxVertices(center, orientation, halfExtents) {
     return vertices;
 }
 
-export function GetBoundsCorners(bounds) {
-    const corners = [];
-    for (const x of [bounds.minimum[0], bounds.maximum[0]]) {
-        for (const y of [bounds.minimum[1], bounds.maximum[1]]) {
-            for (const z of [bounds.minimum[2], bounds.maximum[2]]) {
-                corners.push([x, y, z]);
-            }
-        }
-    }
-    return corners;
-}
-
 function TransformBounds(bounds, center, orientation) {
-    return GetWorldBounds(
-        GetBoundsCorners(bounds).map((corner) =>
+    return Bounds3.FromPoints(
+        Bounds3.GetCorners(bounds).map((corner) =>
             Vector3.Add(center, Quaternion.Rotate(orientation, corner)),
         ),
     );
-}
-
-export function OverlapsOnAllAxes(left, right) {
-    for (let axis = 0; axis < 3; axis += 1) {
-        if (
-            left.maximum[axis] < right.minimum[axis] ||
-            right.maximum[axis] < left.minimum[axis]
-        ) {
-            return false;
-        }
-    }
-    return true;
 }

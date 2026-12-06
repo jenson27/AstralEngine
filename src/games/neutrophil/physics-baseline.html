@@ -24,6 +24,8 @@
         <p>
             CPU physics timing in the fixed-step engine. The runner compares
             sweep-and-prune with a dynamic AABB tree. No renderer is used.
+            Workloads include synthetic layouts, the project performance scene,
+            and a mixed sparse, clustered, stacked, and moving physics scene.
         </p>
         <p>
             <a href="./physics-query-baseline.html">Open the query benchmark</a>
@@ -58,25 +60,25 @@
                 } = baseline;
                 const frameCount =
                     PhysicsBaselineWarmupFrames + PhysicsBaselineSampleFrames;
-                const performanceTestSceneResponse = await fetch(
-                    new URL(
-                        "../../../assets/scenes/performance-test.scene.json",
-                        document.baseURI,
-                    ),
-                );
-                if (!performanceTestSceneResponse.ok) {
-                    throw new Error(
-                        "Could not load the performance test scene.",
+                const benchmarkSceneDocuments = new Map();
+                for (const [layout, fileName] of [
+                    ["performance-test", "performance-test.scene.json"],
+                    ["physics-stress-test", "physics-stress-test.scene.json"],
+                ]) {
+                    const response = await fetch(
+                        new URL(`../../../assets/scenes/${fileName}`, document.baseURI),
                     );
+                    if (!response.ok) {
+                        throw new Error(`Could not load ${fileName}.`);
+                    }
+                    benchmarkSceneDocuments.set(layout, await response.json());
                 }
-                const performanceTestSceneData =
-                    await performanceTestSceneResponse.json();
 
                 async function RunScenario(bodyCount, layout, strategy) {
                     const scene =
-                        layout === "performance-test"
+                        benchmarkSceneDocuments.has(layout)
                             ? CreatePhysicsBenchmarkSceneFromDocument(
-                                  performanceTestSceneData,
+                                  benchmarkSceneDocuments.get(layout),
                                   { strategy },
                               )
                             : CreateNeutrophilPhysicsBenchmarkScene(
@@ -140,7 +142,7 @@
                 const workloadCount =
                     PhysicsBaselineLayouts.length *
                         PhysicsBaselineBodyCounts.length +
-                    1;
+                    benchmarkSceneDocuments.size;
                 const totalCaptures =
                     workloadCount *
                     PhysicsBroadphaseBenchmarkStrategies.length *
@@ -191,43 +193,44 @@
                     }
                 }
 
-                const performanceSceneBodyCount = 200;
-                for (
-                    let captureIndex = 0;
-                    captureIndex < PhysicsBroadphaseBenchmarkCaptures;
-                    captureIndex += 1
-                ) {
-                    const strategyOrder =
-                        captureIndex % 2 === 0
-                            ? PhysicsBroadphaseBenchmarkStrategies
-                            : [...PhysicsBroadphaseBenchmarkStrategies].reverse();
-                    for (const strategy of strategyOrder) {
-                        const layout = "performance-test";
-                        const scenarioKey =
-                            `${layout}/${performanceSceneBodyCount}/${strategy}`;
-                        if (!capturesByScenario.has(scenarioKey)) {
-                            capturesByScenario.set(scenarioKey, {
+                for (const layout of benchmarkSceneDocuments.keys()) {
+                    const sceneBodyCount = 200;
+                    for (
+                        let captureIndex = 0;
+                        captureIndex < PhysicsBroadphaseBenchmarkCaptures;
+                        captureIndex += 1
+                    ) {
+                        const strategyOrder =
+                            captureIndex % 2 === 0
+                                ? PhysicsBroadphaseBenchmarkStrategies
+                                : [...PhysicsBroadphaseBenchmarkStrategies].reverse();
+                        for (const strategy of strategyOrder) {
+                            const scenarioKey =
+                                `${layout}/${sceneBodyCount}/${strategy}`;
+                            if (!capturesByScenario.has(scenarioKey)) {
+                                capturesByScenario.set(scenarioKey, {
+                                    layout,
+                                    bodyCount: sceneBodyCount,
+                                    strategy,
+                                    captures: [],
+                                });
+                            }
+                            resultsElement.textContent =
+                                `Capture ${completedCaptures + 1}/${totalCaptures}: ` +
+                                `${layout}, ${sceneBodyCount} dynamic bodies, ` +
+                                `${strategy}, run ${captureIndex + 1}/` +
+                                `${PhysicsBroadphaseBenchmarkCaptures}\n\n` +
+                                JSON.stringify(report, null, 2);
+                            const capture = await RunScenario(
+                                sceneBodyCount,
                                 layout,
-                                bodyCount: performanceSceneBodyCount,
                                 strategy,
-                                captures: [],
-                            });
+                            );
+                            capturesByScenario
+                                .get(scenarioKey)
+                                .captures.push(capture);
+                            completedCaptures += 1;
                         }
-                        resultsElement.textContent =
-                            `Capture ${completedCaptures + 1}/${totalCaptures}: ` +
-                            `${layout}, ${performanceSceneBodyCount} dynamic bodies, ` +
-                            `${strategy}, run ${captureIndex + 1}/` +
-                            `${PhysicsBroadphaseBenchmarkCaptures}\n\n` +
-                            JSON.stringify(report, null, 2);
-                        const capture = await RunScenario(
-                            performanceSceneBodyCount,
-                            layout,
-                            strategy,
-                        );
-                        capturesByScenario
-                            .get(scenarioKey)
-                            .captures.push(capture);
-                        completedCaptures += 1;
                     }
                 }
 

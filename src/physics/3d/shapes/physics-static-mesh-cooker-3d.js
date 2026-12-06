@@ -1,37 +1,19 @@
-import { GetBounds, ReadVertices } from "./physics-shape-data-3d.js";
+import { Bounds3 } from "../../../math/bounds3.js";
+import { ReadVertices } from "./physics-shape-data-3d.js";
 
 function GetTriangleBounds(vertices, indices, triangleIndex) {
-    return GetBounds([
+    return Bounds3.FromPoints([
         vertices[indices[triangleIndex * 3]],
         vertices[indices[triangleIndex * 3 + 1]],
         vertices[indices[triangleIndex * 3 + 2]],
     ]);
 }
 
-function UnionBounds(left, right) {
-    return {
-        minimum: left.minimum.map((value, axis) =>
-            Math.min(value, right.minimum[axis]),
-        ),
-        maximum: left.maximum.map((value, axis) =>
-            Math.max(value, right.maximum[axis]),
-        ),
-    };
-}
-
-function BoundsOverlap(left, right) {
-    return left.minimum.every(
-        (minimum, axis) =>
-            minimum <= right.maximum[axis] &&
-            right.minimum[axis] <= left.maximum[axis],
-    );
-}
-
 function BuildMeshBvh(vertices, indices, triangleIndices) {
     const firstBounds = GetTriangleBounds(vertices, indices, triangleIndices[0]);
     const bounds = triangleIndices.slice(1).reduce(
         (current, triangleIndex) =>
-            UnionBounds(
+            Bounds3.Union(
                 current,
                 GetTriangleBounds(vertices, indices, triangleIndex),
             ),
@@ -88,7 +70,7 @@ export function CookStaticMeshCollider3D(vertices, indices) {
     return {
         vertices: cookedVertices,
         indices: cookedIndices,
-        bounds: GetBounds(cookedVertices),
+        bounds: Bounds3.FromPoints(cookedVertices),
         bvh: BuildMeshBvh(cookedVertices, cookedIndices, triangleIndices),
         triangleCount: triangleIndices.length,
     };
@@ -96,13 +78,13 @@ export function CookStaticMeshCollider3D(vertices, indices) {
 
 export function QueryStaticMeshTriangles(cookedMesh, bounds, output = []) {
     function Visit(node) {
-        if (!BoundsOverlap(node.bounds, bounds)) {
+        if (!Bounds3.Overlaps(node.bounds, bounds)) {
             return;
         }
         if (node.triangleIndices) {
             for (const triangleIndex of node.triangleIndices) {
                 if (
-                    BoundsOverlap(
+                    Bounds3.Overlaps(
                         GetTriangleBounds(
                             cookedMesh.vertices,
                             cookedMesh.indices,

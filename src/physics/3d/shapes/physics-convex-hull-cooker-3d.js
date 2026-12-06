@@ -1,5 +1,6 @@
+import { Bounds3 } from "../../../math/bounds3.js";
 import { Vector3 } from "../../../math/vector3.js";
-import { ReadVertices, GetBounds } from "./physics-shape-data-3d.js";
+import { ReadVertices } from "./physics-shape-data-3d.js";
 
 function GetScale(bounds) {
     return Math.max(
@@ -245,7 +246,7 @@ function CreateCookedHullGeometry(vertices, faces, epsilon) {
     return {
         vertices: hullVertices,
         faces: hullFaces,
-        bounds: GetBounds(hullVertices),
+        bounds: Bounds3.FromPoints(hullVertices),
         volume,
         centerOfMass: Vector3.Scale(centroidNumerator, 1 / signedVolume),
     };
@@ -253,7 +254,7 @@ function CreateCookedHullGeometry(vertices, faces, epsilon) {
 
 function CookConvexHull(vertices) {
     const rawVertices = ReadVertices(vertices, "Convex collider", 4);
-    const epsilon = GetScale(GetBounds(rawVertices)) * 1e-7;
+    const epsilon = GetScale(Bounds3.FromPoints(rawVertices)) * 1e-7;
     const uniqueVertices = GetUniqueVertices(rawVertices, epsilon);
     const initialHull = CreateInitialHull(uniqueVertices, epsilon);
     let faces = initialHull.faces;

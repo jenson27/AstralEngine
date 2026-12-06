@@ -8,6 +8,7 @@ import {
 import { Quaternion } from "../../../math/quaternion.js";
 import { Vector3 } from "../../../math/vector3.js";
 import { ReadVector3 } from "../../../math/vector-input.js";
+import { Bounds3 } from "../../../math/bounds3.js";
 
 import { CreatePhysicsShapeProxy } from "./physics-collision-3d.js";
 import {
@@ -21,53 +22,6 @@ function CompareEntityIds(left, right) {
     const leftKey = String(left);
     const rightKey = String(right);
     return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0;
-}
-
-function BoundsOverlap(left, right) {
-    for (let axis = 0; axis < 3; axis += 1) {
-        if (
-            left.maximum[axis] < right.minimum[axis] ||
-            right.maximum[axis] < left.minimum[axis]
-        ) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function UnionBounds(left, right) {
-    return {
-        minimum: left.minimum.map((value, axis) =>
-            Math.min(value, right.minimum[axis]),
-        ),
-        maximum: left.maximum.map((value, axis) =>
-            Math.max(value, right.maximum[axis]),
-        ),
-    };
-}
-
-function GetBoundsCorners(bounds) {
-    const corners = [];
-    for (const x of [bounds.minimum[0], bounds.maximum[0]]) {
-        for (const y of [bounds.minimum[1], bounds.maximum[1]]) {
-            for (const z of [bounds.minimum[2], bounds.maximum[2]]) {
-                corners.push([x, y, z]);
-            }
-        }
-    }
-    return corners;
-}
-
-function GetVerticesBounds(vertices) {
-    const minimum = [Infinity, Infinity, Infinity];
-    const maximum = [-Infinity, -Infinity, -Infinity];
-    for (const vertex of vertices) {
-        for (let axis = 0; axis < 3; axis += 1) {
-            minimum[axis] = Math.min(minimum[axis], vertex[axis]);
-            maximum[axis] = Math.max(maximum[axis], vertex[axis]);
-        }
-    }
-    return { minimum, maximum };
 }
 
 function CreateCapsuleProxy(shape, position, rotation) {
@@ -178,7 +132,7 @@ function CreateMeshTriangleProxy(meshProxy, triangleIndex) {
     return {
         supportType: "triangle",
         triangleVertices,
-        ...GetVerticesBounds(triangleVertices),
+        ...Bounds3.FromPoints(triangleVertices),
         body: meshProxy.body,
         collider: meshProxy.collider,
         colliderIndex: meshProxy.colliderIndex,
@@ -187,8 +141,8 @@ function CreateMeshTriangleProxy(meshProxy, triangleIndex) {
 }
 
 function GetMeshLocalQueryBounds(meshProxy, queryBounds) {
-    return GetVerticesBounds(
-        GetBoundsCorners(queryBounds).map((corner) =>
+    return Bounds3.FromPoints(
+        Bounds3.GetCorners(queryBounds).map((corner) =>
             Quaternion.InverseRotate(
                 meshProxy.orientation,
                 Vector3.Subtract(corner, meshProxy.center),
@@ -205,7 +159,7 @@ function GetTargetProxies(proxies, bounds, options, queryAabb = null) {
             proxy.body.entityId === options.ignoreEntityId ||
             (!options.includeTriggers && proxy.isTrigger) ||
             (options.layerMask & (1 << (proxy.collider.layer ?? 0))) === 0 ||
-            !BoundsOverlap(proxy, bounds)
+            !Bounds3.Overlaps(proxy, bounds)
         ) {
             continue;
         }
@@ -220,7 +174,7 @@ function GetTargetProxies(proxies, bounds, options, queryAabb = null) {
         );
         for (const triangleIndex of triangleIndices) {
             const triangle = CreateMeshTriangleProxy(proxy, triangleIndex);
-            if (BoundsOverlap(triangle, bounds)) {
+            if (Bounds3.Overlaps(triangle, bounds)) {
                 targetProxies.push(triangle);
             }
         }
@@ -341,7 +295,7 @@ function GetShapeCastHit(
         displacement,
         1,
     );
-    const sweptBounds = UnionBounds(startProxy, endProxy);
+    const sweptBounds = Bounds3.Union(startProxy, endProxy);
     const displacementLength = Vector3.Length(displacement);
     let nearest = null;
 

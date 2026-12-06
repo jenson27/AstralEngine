@@ -1,3 +1,5 @@
+import { Vector3 } from "../math/vector3.js";
+
 function CreateDefaultNormals(positions, indices) {
     const normals = new Float32Array(positions.length);
     const vertexCount = positions.length / 3;
@@ -18,11 +20,7 @@ function CreateDefaultNormals(positions, indices) {
             positions[third + 1] - positions[first + 1],
             positions[third + 2] - positions[first + 2],
         ];
-        const normal = [
-            edgeA[1] * edgeB[2] - edgeA[2] * edgeB[1],
-            edgeA[2] * edgeB[0] - edgeA[0] * edgeB[2],
-            edgeA[0] * edgeB[1] - edgeA[1] * edgeB[0],
-        ];
+        const normal = Vector3.Cross(edgeA, edgeB);
         for (const vertex of [first, second, third]) {
             normals[vertex] += normal[0];
             normals[vertex + 1] += normal[1];
@@ -30,12 +28,17 @@ function CreateDefaultNormals(positions, indices) {
         }
     }
 
+    const normal = new Array(3);
     for (let index = 0; index < normals.length; index += 3) {
-        const length = Math.hypot(normals[index], normals[index + 1], normals[index + 2]);
+        normal[0] = normals[index];
+        normal[1] = normals[index + 1];
+        normal[2] = normals[index + 2];
+        const length = Vector3.Length(normal);
         if (length > 0) {
-            normals[index] /= length;
-            normals[index + 1] /= length;
-            normals[index + 2] /= length;
+            Vector3.Scale(normal, 1 / length, normal);
+            normals[index] = normal[0];
+            normals[index + 1] = normal[1];
+            normals[index + 2] = normal[2];
         } else {
             normals[index + 1] = 1;
         }
