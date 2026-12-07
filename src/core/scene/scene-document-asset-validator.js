@@ -1,4 +1,4 @@
-import { GetSceneAssetReferences } from "./scene-asset-references.js";
+import { GetSceneAssetReferences } from "../scene-assets/scene-asset-references.js";
 
 export function ValidateSceneAssetIds(assetIds) {
     if (assetIds === undefined) {

@@ -5,6 +5,24 @@ import { CreateDefaultPhysicsLayerRegistry3D } from "../../../physics/3d/physics
 
 const REFRESH_INTERVAL_MS = 250;
 
+function HasMethods(value, methods) {
+    return methods.every(
+        (methodName) => typeof value[methodName] === "function",
+    );
+}
+
+function HasRequiredMethods(value, methods) {
+    return Boolean(value) && HasMethods(value, methods);
+}
+
+function HasOptionalMethods(value, methods) {
+    return value === null || HasMethods(value, methods);
+}
+
+function IsOptionalFunction(value) {
+    return value === null || typeof value === "function";
+}
+
 function ValidateDependencies(
     sceneManager,
     selection,
@@ -16,65 +34,55 @@ function ValidateDependencies(
     assetTracker,
     physicsLayerSettings,
 ) {
-    if (
-        !sceneManager ||
-        typeof sceneManager.LoadScene !== "function" ||
-        typeof sceneManager.FixedUpdate !== "function"
-    ) {
+    if (!HasRequiredMethods(sceneManager, ["LoadScene", "FixedUpdate"])) {
         throw new TypeError("InspectorPanel requires a scene manager.");
     }
-    if (
-        !selection ||
-        typeof selection.Subscribe !== "function" ||
-        typeof selection.Clear !== "function"
-    ) {
+    if (!HasRequiredMethods(selection, ["Subscribe", "Clear"])) {
         throw new TypeError("InspectorPanel requires editor selection.");
     }
     if (!(rootElement instanceof HTMLElement)) {
         throw new TypeError("InspectorPanel requires a content element.");
     }
-    if (
-        getAssetMetadata !== null &&
-        typeof getAssetMetadata !== "function"
-    ) {
+    if (!IsOptionalFunction(getAssetMetadata)) {
         throw new TypeError("InspectorPanel asset catalog must be a function.");
     }
     if (
-        commandHistory !== null &&
-        (typeof commandHistory.SetScene !== "function" ||
-            typeof commandHistory.RecordApplied !== "function" ||
-            typeof commandHistory.Undo !== "function" ||
-            typeof commandHistory.Redo !== "function" ||
-            typeof commandHistory.Subscribe !== "function")
+        !HasOptionalMethods(commandHistory, [
+            "SetScene",
+            "RecordApplied",
+            "Undo",
+            "Redo",
+            "Subscribe",
+        ])
     ) {
         throw new TypeError("InspectorPanel requires editor command history.");
     }
     if (
-        !componentCatalog ||
-        typeof componentCatalog.GetAddable !== "function" ||
-        typeof componentCatalog.GetById !== "function" ||
-        typeof componentCatalog.GetByType !== "function" ||
-        typeof componentCatalog.GetInspectorByType !== "function" ||
-        typeof componentCatalog.GetAssetIds !== "function" ||
-        typeof componentCatalog.CanRemove !== "function"
+        !HasRequiredMethods(componentCatalog, [
+            "GetAddable",
+            "GetById",
+            "GetByType",
+            "GetInspectorByType",
+            "GetAssetIds",
+            "CanRemove",
+        ])
     ) {
         throw new TypeError("InspectorPanel requires component authoring data.");
     }
     if (
-        !authoringController ||
-        typeof authoringController.AddComponent !== "function" ||
-        typeof authoringController.RemoveComponent !== "function" ||
-        typeof authoringController.DeleteEntity !== "function"
+        !HasRequiredMethods(authoringController, [
+            "AddComponent",
+            "RemoveComponent",
+            "DeleteEntity",
+        ])
     ) {
         throw new TypeError("InspectorPanel requires scene authoring.");
     }
-    if (assetTracker !== null && typeof assetTracker.Refresh !== "function") {
+    if (!HasOptionalMethods(assetTracker, ["Refresh"])) {
         throw new TypeError("InspectorPanel asset tracker must support refresh.");
     }
     if (
-        physicsLayerSettings !== null &&
-        (typeof physicsLayerSettings.GetLayers !== "function" ||
-            typeof physicsLayerSettings.Subscribe !== "function")
+        !HasOptionalMethods(physicsLayerSettings, ["GetLayers", "Subscribe"])
     ) {
         throw new TypeError("InspectorPanel requires physics layer settings.");
     }

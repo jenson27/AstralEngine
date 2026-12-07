@@ -11,7 +11,7 @@ import {
     ValidateComponentTypeRequirements,
 } from "../../core/ecs/component-type-metadata.js";
 import { SceneComponentMetadata } from "../../components/scene-component-metadata.js";
-import { GetSceneAssetReferences } from "../../core/scene/scene-asset-references.js";
+import { GetSceneAssetReferences } from "../../core/scene-assets/scene-asset-references.js";
 import { InspectorComponentRegistry } from "../panels/inspector/component-registry.js";
 import { AngularVelocityInspector } from "../panels/inspector/components/angular-velocity-inspector.js";
 import { ColliderSet3DInspector } from "../panels/inspector/components/collider-set-3d-inspector.js";

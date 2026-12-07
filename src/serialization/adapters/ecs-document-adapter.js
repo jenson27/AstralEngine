@@ -3,7 +3,7 @@
 import { Camera } from "../../components/graphics/camera.js";
 import { Transform } from "../../components/transform.js";
 import { IsEntityId } from "../../core/ecs/entity-id.js";
-import { GetSceneAssetReferences } from "../../core/scene/scene-asset-references.js";
+import { GetSceneAssetReferences } from "../../core/scene-assets/scene-asset-references.js";
 
 export class EcsDocumentAdapter {
     constructor(componentRegistry) {
