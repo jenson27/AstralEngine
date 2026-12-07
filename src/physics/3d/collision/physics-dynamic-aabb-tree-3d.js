@@ -1,4 +1,4 @@
-import { PhysicsBodyType } from "../../../components/physics-body-3d.js";
+import { PhysicsBodyType } from "../physics-domain-3d.js";
 import { Bounds3 } from "../../../math/bounds3.js";
 import {
     AppendPair,

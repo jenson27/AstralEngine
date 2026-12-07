@@ -1,4 +1,4 @@
-import { GetAssetFileUrl } from "../asset-file-url.js";
+import { GetAssetFileUrl } from "../shared/asset-file-url.js";
 
 function CreateElement(tagName, className = "", text = "") {
     const element = document.createElement(tagName);

@@ -1,4 +1,4 @@
-import { PhysicsBodyType } from "../../../components/physics-body-3d.js";
+import { PhysicsBodyType } from "../physics-domain-3d.js";
 import { CreatePhysicsShapeProxy } from "../shapes/physics-shape-proxy-3d.js";
 import { GetStaticSweepFeatures } from "./physics-static-mesh-collision-3d.js";
 import { ClosestPointOnTriangle } from "./physics-poly-collision-3d.js";

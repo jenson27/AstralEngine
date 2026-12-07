@@ -1,8 +1,8 @@
 import {
     IsColliderSetSnapshot,
+    PhysicsBodyType,
     ValidateColliderShape3D,
-} from "../../components/collider-set-3d.js";
-import { PhysicsBodyType } from "../../components/physics-body-3d.js";
+} from "./physics-domain-3d.js";
 import { Matrix3 } from "../../math/matrix3.js";
 import { Quaternion } from "../../math/quaternion.js";
 import { Vector3 } from "../../math/vector3.js";

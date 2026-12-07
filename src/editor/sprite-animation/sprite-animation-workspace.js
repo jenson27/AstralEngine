@@ -1,5 +1,5 @@
 import { AstralLogger } from "../../diagnostics/logger.js";
-import { GetAssetFileUrl } from "../asset-file-url.js";
+import { GetAssetFileUrl } from "../shared/asset-file-url.js";
 import { SpriteAnimationDocument } from "./sprite-animation-document.js";
 
 function GetFileName(path) {

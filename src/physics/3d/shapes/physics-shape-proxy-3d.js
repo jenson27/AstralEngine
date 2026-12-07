@@ -1,4 +1,4 @@
-import { ValidateColliderShape3D } from "../../../components/collider-set-3d.js";
+import { ValidateColliderShape3D } from "../physics-domain-3d.js";
 import { GetBodyOrigin } from "../physics-body-state-3d.js";
 import { GetCookedColliderGeometry } from "./physics-shape-cooker-3d.js";
 import { Quaternion } from "../../../math/quaternion.js";

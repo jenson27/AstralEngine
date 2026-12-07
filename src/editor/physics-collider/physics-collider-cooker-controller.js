@@ -2,7 +2,7 @@ import { AstralLogger } from "../../diagnostics/logger.js";
 import { GlbModelLoader } from "../../graphics/assets/glb-model-loader.js";
 import { CookConvexCollider3D, CookStaticMeshCollider3D } from "../../physics/3d/shapes/physics-shape-cooker-3d.js";
 import { ValidatePhysicsColliderAsset3D } from "../../physics/3d/shapes/physics-collider-asset-3d.js";
-import { GetAssetFileUrl } from "../asset-file-url.js";
+import { GetAssetFileUrl } from "../shared/asset-file-url.js";
 
 const COLLIDER_ASSET_PATH = "physics/colliders/";
 const COLLIDER_ASSET_SUFFIX = ".physics-collider.json";

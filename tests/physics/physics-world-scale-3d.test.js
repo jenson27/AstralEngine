@@ -123,6 +123,35 @@ test("selective sphere CCD stops a fast body at a static wall", () => {
     assert.ok(moved.get("discrete-sphere").position[0] > 4);
 });
 
+test("sphere CCD applies restitution when it hits a static wall", () => {
+    const wall = CreateBody({
+        entityId: "restitution-wall",
+        bodyType: "static",
+        colliders: [
+            {
+                shape: "box",
+                halfExtents: [0.05, 2, 2],
+                restitution: 1,
+            },
+        ],
+    });
+    const movingSphere = CreateBody({
+        entityId: "restitution-sphere",
+        position: [-5, 0, 0],
+        linearVelocity: [1000, 0, 0],
+        ccdEnabled: true,
+        colliders: [{ shape: "sphere", radius: 0.25, restitution: 1 }],
+    });
+    const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
+    const results = world.Step([wall, movingSphere], 0.01);
+    const result = results.find(
+        (body) => body.entityId === "restitution-sphere",
+    );
+
+    assert.ok(result.position[0] < 0);
+    assert.ok(result.linearVelocity[0] < -900);
+});
+
 test("sphere CCD uses static mesh BVH triangles", () => {
     const body = CreateBody({
         entityId: "falling-sphere",

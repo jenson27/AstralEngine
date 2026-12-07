@@ -2,7 +2,7 @@ import { Quaternion } from "../../math/quaternion.js";
 import { Vector3 } from "../../math/vector3.js";
 import { ReadVector3 } from "../../math/vector-input.js";
 
-import { PhysicsBodyType } from "../../components/physics-body-3d.js";
+import { PhysicsBodyType } from "./physics-domain-3d.js";
 import { FindContacts } from "./collision/physics-collision-3d.js";
 import {
     CreatePhysicsShapeProxyRecord,

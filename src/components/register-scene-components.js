@@ -16,7 +16,7 @@ import { PhysicsBody3D } from "./physics-body-3d.js";
 import { SpriteRenderer } from "./graphics/sprite-renderer.js";
 import { SpriteAnimator } from "./graphics/sprite-animator.js";
 import { SceneComponentMetadata } from "./scene-component-metadata.js";
-import { GetPhysicsColliderGeometry3D } from "../physics/3d/shapes/physics-collider-asset-3d.js";
+import { GetPhysicsColliderGeometry3D } from "../physics/3d/physics-domain-3d.js";
 import { ReadVector3, ReadVector4 } from "../math/vector-input.js";
 
 function SerializeColliderShape(shape) {

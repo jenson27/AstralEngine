@@ -8,7 +8,7 @@ import {
     CreateVectorFields,
 } from "../field-controls.js";
 import { AreDataValuesEqual } from "../component-value-utils.js";
-import { GetPhysicsColliderGeometry3D } from "../../../../physics/3d/shapes/physics-collider-asset-3d.js";
+import { GetPhysicsColliderGeometry3D } from "../../../../physics/3d/physics-domain-3d.js";
 
 const FIELD_PREFIX = "colliderSet3D.";
 const MAX_INSPECTOR_SHAPES = 32;

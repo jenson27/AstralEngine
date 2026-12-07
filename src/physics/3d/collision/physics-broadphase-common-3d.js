@@ -1,4 +1,4 @@
-import { PhysicsBodyType } from "../../../components/physics-body-3d.js";
+import { PhysicsBodyType } from "../physics-domain-3d.js";
 
 function CompareEntityIds(left, right) {
     const leftKey = String(left);

@@ -1,4 +1,4 @@
-import { ValidateColliderShape3D } from "../../../components/collider-set-3d.js";
+import { ValidateColliderShape3D } from "../physics-domain-3d.js";
 import {
     DISTANCE_EPSILON,
     GetConvexDistance,

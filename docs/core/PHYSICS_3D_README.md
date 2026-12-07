@@ -10,7 +10,14 @@
 | --- | --- |
 | `PhysicsBody3D` | Stores body type, mass, linear and angular velocity, CCD, and sleep settings |
 | `ColliderSet3D` | Stores one or more validated sphere, box, convex, or static mesh colliders |
+| `ValidatePhysicsBody3DSettings()` / `ValidateColliderShape3D()` | Validates body settings and collider shape data |
+| `physics-domain-3d.js` | Re-exports shared body types and physics validation rules |
 | `PhysicsWorld3D` | Owns runtime body state, integrates motion, detects and solves contacts, answers queries, and creates events |
+| `CreatePhysicsSolverSet3D()` | Partitions contacts, runs solving and sleep updates, and creates events |
+| `CreatePhysicsIslandManager3D()` | Groups contacting bodies to coordinate dynamic-body wake and sleep state |
+| `CreateSweepAndPruneBroadphase()` | Finds candidate pairs by sorting collider bounds on one axis |
+| `CreateDynamicAabbTreeBroadphase()` | Finds collision and AABB query candidates with a dynamic bounds tree |
+| `CreatePhysicsWorldForBenchmark()` | Creates a benchmark world with selected collision and query broadphase strategies |
 | `PhysicsSystem3D` | Synchronizes ECS bodies with the world and exposes the game-facing physics API |
 | `PhysicsSystem3D.CreateQuerySyncSystem()` | Refreshes body and query state before controller systems run |
 | `CharacterControllerSystem3D` | Uses physics queries to move character bodies |
@@ -105,6 +112,8 @@ Collider component data uses version `1`:
 ## Collision behavior and events
 
 - The default broadphase uses sweep and prune before narrowphase shape tests.
+- `CreatePhysicsWorldForBenchmark()` can select sweep and prune or a dynamic AABB tree for collision and query broadphases. Unknown strategy names throw `TypeError`.
+- Bodies connected by contacts are grouped into islands. Dynamic bodies in an island wake and sleep together.
 - Solid contacts are solved. Friction and restitution affect contact response.
 - Trigger overlaps produce events but do not enter the contact solver.
 - Event types are `contact-begin`, `contact-stay`, `contact-end`, `trigger-begin`, `trigger-stay`, and `trigger-end`.
@@ -137,10 +146,17 @@ Collider component data uses version `1`:
 - `src/components/collider-set-3d.js`
 - `src/components/register-scene-components.js`
 - `src/physics/3d/physics-world-3d.js`
+- `src/physics/3d/physics-domain-3d.js`
+- `src/physics/3d/physics-body-rules-3d.js`
+- `src/physics/3d/physics-collider-rules-3d.js`
 - `src/physics/3d/physics-body-state-3d.js`
-- `src/physics/3d/physics-math-3d.js`
+- `src/physics/3d/physics-solver-set-3d.js`
+- `src/physics/3d/physics-islands-3d.js`
 - `src/physics/3d/physics-layer-registry-3d.js`
 - `src/physics/3d/collision/physics-broadphase-3d.js`
+- `src/physics/3d/collision/physics-broadphase-common-3d.js`
+- `src/physics/3d/collision/physics-sweep-and-prune-3d.js`
+- `src/physics/3d/collision/physics-dynamic-aabb-tree-3d.js`
 - `src/physics/3d/collision/physics-collision-3d.js`
 - `src/physics/3d/collision/physics-collision-ccd-3d.js`
 - `src/physics/3d/collision/physics-convex-distance-3d.js`

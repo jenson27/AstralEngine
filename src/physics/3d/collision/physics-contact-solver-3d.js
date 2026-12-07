@@ -8,7 +8,7 @@ import {
     FindEarliestStaticSphereImpact,
 } from "./physics-collision-3d.js";
 import { ProfileScope } from "../../../diagnostics/profiling/profiler.js";
-import { PhysicsBodyType } from "../../../components/physics-body-3d.js";
+import { PhysicsBodyType } from "../physics-domain-3d.js";
 
 const SOLVER_ITERATIONS = 8;
 const POSITION_SLOP = 0.0001;
@@ -336,13 +336,6 @@ export function IntegrateDynamicBodies(
                 body.position,
                 Vector3.Scale(displacement, impactFraction),
             );
-            const inwardSpeed = Vector3.Dot(body.linearVelocity, impact.normal);
-            if (inwardSpeed > 0) {
-                body.linearVelocity = Vector3.Subtract(
-                    body.linearVelocity,
-                    Vector3.Scale(impact.normal, inwardSpeed),
-                );
-            }
         } else {
             body.position = Vector3.Add(body.position, displacement);
         }

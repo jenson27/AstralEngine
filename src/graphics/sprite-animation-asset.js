@@ -173,6 +173,86 @@ function ValidateTriggers(triggers, clipName, frameIndex) {
     });
 }
 
+function ValidateSpriteAnimationGrid(definition, texture) {
+    const frameWidth = definition.grid.frameWidth;
+    const frameHeight = definition.grid.frameHeight;
+    const columns = definition.grid.columns;
+    const margin = ReadPair(definition.grid.margin ?? [0, 0], "Grid margin");
+    const spacing = ReadPair(definition.grid.spacing ?? [0, 0], "Grid spacing");
+    if (![...margin, ...spacing].every(Number.isSafeInteger)) {
+        throw new TypeError("Sprite sheet margin and spacing must use whole pixels.");
+    }
+    if (
+        !Number.isSafeInteger(frameWidth) || frameWidth <= 0 ||
+        !Number.isSafeInteger(frameHeight) || frameHeight <= 0 ||
+        !Number.isSafeInteger(columns) || columns <= 0
+    ) {
+        throw new TypeError("Sprite sheet frame size and columns must be positive integers.");
+    }
+    const rows = GetSpriteSheetGridRows(texture, {
+        frameWidth,
+        frameHeight,
+        columns,
+        margin,
+        spacing,
+    });
+    if (rows === 0) {
+        throw new RangeError("Sprite sheet grid does not fit its texture.");
+    }
+    return { frameWidth, frameHeight, columns, rows, margin, spacing };
+}
+
+function CreateSpriteAnimationClip(clipName, clip, grid) {
+    RequireNonEmptyString(clipName, "Sprite clip name");
+    RequireObject(clip, `Sprite clip "${clipName}"`);
+    const priority = clip.priority ?? 0;
+    if (!Number.isFinite(priority)) {
+        throw new TypeError(`Clip "${clipName}" priority must be finite.`);
+    }
+    const loop = clip.loop ?? false;
+    if (typeof loop !== "boolean") {
+        throw new TypeError(`Clip "${clipName}" loop must be boolean.`);
+    }
+    const replayOnEvent = clip.replayOnEvent ?? false;
+    const returnToDefault = clip.returnToDefault ?? false;
+    if (typeof replayOnEvent !== "boolean" || typeof returnToDefault !== "boolean") {
+        throw new TypeError(`Clip "${clipName}" replayOnEvent and returnToDefault must be boolean.`);
+    }
+    return Object.freeze({
+        name: clipName,
+        priority,
+        loop,
+        replayOnEvent,
+        returnToDefault,
+        steps: Object.freeze(ValidateSteps(clipName, clip, grid)
+            .map((step) => Object.freeze({
+                ...step,
+                triggers: Object.freeze(step.triggers),
+            }))),
+    });
+}
+
+function CreateSpriteAnimationClips(definition, grid) {
+    const clips = new Map();
+    for (const [clipName, clip] of Object.entries(definition.clips)) {
+        clips.set(clipName, CreateSpriteAnimationClip(clipName, clip, grid));
+    }
+    return clips;
+}
+
+function CreateSpriteAnimationEventMap(definition, clips) {
+    const eventToClip = new Map();
+    for (const [eventName, clipName] of Object.entries(definition.eventToClip)) {
+        RequireNonEmptyString(eventName, "Sprite event name");
+        RequireNonEmptyString(clipName, `Clip for event "${eventName}"`);
+        if (!clips.has(clipName)) {
+            throw new RangeError(`Sprite event "${eventName}" refers to an unknown clip.`);
+        }
+        eventToClip.set(eventName, clipName);
+    }
+    return eventToClip;
+}
+
 export class SpriteAnimationAsset {
     constructor(definition, texture) {
         RequireObject(definition, "Sprite animation definition");
@@ -190,31 +270,8 @@ export class SpriteAnimationAsset {
             throw new TypeError("Sprite animation texture is invalid.");
         }
         RequireObject(definition.grid, "Sprite sheet grid");
-        const frameWidth = definition.grid.frameWidth;
-        const frameHeight = definition.grid.frameHeight;
-        const columns = definition.grid.columns;
-        const margin = ReadPair(definition.grid.margin ?? [0, 0], "Grid margin");
-        const spacing = ReadPair(definition.grid.spacing ?? [0, 0], "Grid spacing");
-        if (![...margin, ...spacing].every(Number.isSafeInteger)) {
-            throw new TypeError("Sprite sheet margin and spacing must use whole pixels.");
-        }
-        if (
-            !Number.isSafeInteger(frameWidth) || frameWidth <= 0 ||
-            !Number.isSafeInteger(frameHeight) || frameHeight <= 0 ||
-            !Number.isSafeInteger(columns) || columns <= 0
-        ) {
-            throw new TypeError("Sprite sheet frame size and columns must be positive integers.");
-        }
-        const rows = GetSpriteSheetGridRows(texture, {
-            frameWidth,
-            frameHeight,
-            columns,
-            margin,
-            spacing,
-        });
-        if (rows === 0) {
-            throw new RangeError("Sprite sheet grid does not fit its texture.");
-        }
+        const { frameWidth, frameHeight, columns, rows, margin, spacing } =
+            ValidateSpriteAnimationGrid(definition, texture);
         if (!Number.isFinite(definition.pixelsPerUnit) || definition.pixelsPerUnit <= 0) {
             throw new RangeError("Sprite pixelsPerUnit must be positive.");
         }
@@ -230,46 +287,8 @@ export class SpriteAnimationAsset {
         }
 
         const grid = { frameWidth, frameHeight, columns, rows, margin, spacing };
-        const clips = new Map();
-        for (const [clipName, clip] of Object.entries(definition.clips)) {
-            RequireNonEmptyString(clipName, "Sprite clip name");
-            RequireObject(clip, `Sprite clip "${clipName}"`);
-            const priority = clip.priority ?? 0;
-            if (!Number.isFinite(priority)) {
-                throw new TypeError(`Clip "${clipName}" priority must be finite.`);
-            }
-            const loop = clip.loop ?? false;
-            if (typeof loop !== "boolean") {
-                throw new TypeError(`Clip "${clipName}" loop must be boolean.`);
-            }
-            const replayOnEvent = clip.replayOnEvent ?? false;
-            const returnToDefault = clip.returnToDefault ?? false;
-            if (typeof replayOnEvent !== "boolean" || typeof returnToDefault !== "boolean") {
-                throw new TypeError(`Clip "${clipName}" replayOnEvent and returnToDefault must be boolean.`);
-            }
-            clips.set(clipName, Object.freeze({
-                name: clipName,
-                priority,
-                loop,
-                replayOnEvent,
-                returnToDefault,
-                steps: Object.freeze(ValidateSteps(clipName, clip, grid)
-                    .map((step) => Object.freeze({
-                        ...step,
-                        triggers: Object.freeze(step.triggers),
-                    }))),
-            }));
-        }
-
-        const eventToClip = new Map();
-        for (const [eventName, clipName] of Object.entries(definition.eventToClip)) {
-            RequireNonEmptyString(eventName, "Sprite event name");
-            RequireNonEmptyString(clipName, `Clip for event "${eventName}"`);
-            if (!clips.has(clipName)) {
-                throw new RangeError(`Sprite event "${eventName}" refers to an unknown clip.`);
-            }
-            eventToClip.set(eventName, clipName);
-        }
+        const clips = CreateSpriteAnimationClips(definition, grid);
+        const eventToClip = CreateSpriteAnimationEventMap(definition, clips);
 
         this.Version = 1;
         this.TextureAssetId = definition.textureAssetId;

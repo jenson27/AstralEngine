@@ -1,4 +1,4 @@
-import { PhysicsBodyType } from "../../components/physics-body-3d.js";
+import { PhysicsBodyType } from "./physics-domain-3d.js";
 import { Vector3 } from "../../math/vector3.js";
 import { UpdateInverseMassAndInertia, WakeBody } from "./physics-body-state-3d.js";
 

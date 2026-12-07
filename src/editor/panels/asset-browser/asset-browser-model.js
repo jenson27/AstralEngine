@@ -1,4 +1,4 @@
-export { GetAssetFileUrl } from "../../asset-file-url.js";
+export { GetAssetFileUrl } from "../../shared/asset-file-url.js";
 
 const ASSET_FILE_TYPE_LABELS = Object.freeze({
     folder: "Folder",

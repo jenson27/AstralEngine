@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The math module provides vector, matrix, and quaternion operations for transforms, cameras, graphics, and physics. It does not own scene transform or camera state; the `Transform` component and camera systems own that state, while the renderer consumes the resulting matrices. See [Transform](../components/TRANSFORM_README.md) and [Camera](../components/graphics/CAMERA_README.md) for context.
+The math module provides vector, matrix, quaternion, bounds, and vector-input validation operations for transforms, cameras, graphics, and physics. It does not own scene transform or camera state; the `Transform` component and camera systems own that state, while the renderer consumes the resulting matrices. See [Transform](../components/TRANSFORM_README.md) and [Camera](../components/graphics/CAMERA_README.md) for context.
 
 ## Main parts and responsibilities
 
@@ -18,6 +18,7 @@ The math module provides vector, matrix, and quaternion operations for transform
 | `Vector3.Dot()` / `Cross()` | Returns the dot product or 3D cross-product vector |
 | `Vector3.LengthSquared()` / `Length()` | Returns the squared or regular vector length |
 | `Vector3.Normalize()` | Returns a unit vector or the supplied fallback for a near-zero vector |
+| `ReadVector3()` / `ReadVector4()` | Validates vector arrays and returns copies |
 | `Matrix2.Identity()` | Writes a 2 by 2 identity matrix |
 | `Matrix2.Multiply()` | Multiplies two 2 by 2 matrices |
 | `Matrix2.TransformVector()` | Transforms a 2D vector without translation |
@@ -53,6 +54,9 @@ The math module provides vector, matrix, and quaternion operations for transform
 - `Vector3` values use three array entries: `[x, y, z]`.
 - `Quaternion` values use `[x, y, z, w]`.
 - `Bounds3` values use an object with `minimum` and `maximum` 3D vectors.
+- `ReadVector3()` requires a JavaScript array of exactly three finite values. Its `nonNegative` option also requires each value to be zero or greater.
+- `ReadVector4()` requires a JavaScript array of exactly four finite values.
+- Both readers return copies and throw `TypeError` for invalid inputs.
 - Matrices use column-major storage.
 - The default output for vectors, quaternions, `Matrix2`, and `Matrix3` is a JavaScript array.
 - `Matrix4` methods default to a 16-value `Float32Array`.
@@ -104,7 +108,8 @@ The math module provides vector, matrix, and quaternion operations for transform
 
 ## Current scope
 
-- There is no `Vector4` helper or general `Matrix4.Invert()` method.
+- There is no `Vector4` algebra class; `ReadVector4()` only validates and copies four-value input.
+- There is no general `Matrix4.Invert()` method.
 - The math methods do not manage scene entities, transforms, or camera settings.
 - Most input values are used directly; callers must provide correctly sized arrays and valid values.
 
@@ -117,3 +122,4 @@ The math module provides vector, matrix, and quaternion operations for transform
 - `src/math/matrix4.js`
 - `src/math/quaternion.js`
 - `src/math/bounds3.js`
+- `src/math/vector-input.js`

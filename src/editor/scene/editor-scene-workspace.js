@@ -1,6 +1,6 @@
 import { AstralLogger } from "../../diagnostics/logger.js";
 import { JsonFormat } from "../../serialization/json-format.js";
-import { GetAssetFileUrl } from "../asset-file-url.js";
+import { GetAssetFileUrl } from "../shared/asset-file-url.js";
 import { EditorDocumentSession } from "../documents/editor-document-session.js";
 
 function GetFileName(path) {
