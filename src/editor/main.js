@@ -234,13 +234,9 @@ async function MountRunningApplication(runningApplication) {
                         "Sprite animation asset failed to open.",
                         error,
                     );
-                    const documentStatus = root.querySelector(
-                        '[data-role="editor-document-status"]',
+                    editorDocumentWorkspace?.ShowStatusMessage(
+                        `Could not open sprite animation: ${error.message}`,
                     );
-                    if (documentStatus) {
-                        documentStatus.textContent =
-                            `Could not open sprite animation: ${error.message}`;
-                    }
                 });
         },
     });

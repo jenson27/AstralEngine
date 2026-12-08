@@ -117,6 +117,12 @@ export class EditorDocumentWorkspace {
         return this._activationIntent;
     }
 
+    ShowStatusMessage(message) {
+        if (this._status) {
+            this._status.textContent = message;
+        }
+    }
+
     async ActivateDocument(documentId, activationIntent = null) {
         if (this._isDisposed) {
             return false;
@@ -135,9 +141,7 @@ export class EditorDocumentWorkspace {
                 this._sceneWorkspace.ActivateDocument(documentId);
             } catch (error) {
                 AstralLogger.Warn("Editor document activation was blocked.", error);
-                if (this._status) {
-                    this._status.textContent = error.message;
-                }
+                this.ShowStatusMessage(error.message);
                 return false;
             }
         }

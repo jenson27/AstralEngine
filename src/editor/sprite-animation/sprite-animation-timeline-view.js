@@ -1,17 +1,7 @@
+import { CreateElement } from "../ui/dom-utils.js";
 import { DrawSpriteFrame } from "./sprite-animation-frame-renderer.js";
 import { GetFrameTriggers } from "./sprite-animation-editor-utils.js";
 import { SpriteAnimationPreviewPlayback } from "./sprite-animation-preview-playback.js";
-
-function CreateElement(tagName, className = "", text = "") {
-    const element = document.createElement(tagName);
-    if (className) {
-        element.className = className;
-    }
-    if (text) {
-        element.textContent = text;
-    }
-    return element;
-}
 
 function CreateButton(action, label, className = "") {
     const button = CreateElement("button", className, label);

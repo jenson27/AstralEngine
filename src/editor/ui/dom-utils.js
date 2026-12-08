@@ -1,8 +1,12 @@
-export function CreateElement(tagName, className = "") {
+export function CreateElement(tagName, className = "", text = "") {
     const element = document.createElement(tagName);
 
     if (className) {
         element.className = className;
+    }
+
+    if (text) {
+        element.textContent = text;
     }
 
     return element;

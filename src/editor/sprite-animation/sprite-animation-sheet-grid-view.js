@@ -1,19 +1,9 @@
+import { CreateElement } from "../ui/dom-utils.js";
 import { GetSpriteSheetGridRows } from "../../graphics/sprite-animation-asset.js";
 import { DrawSpriteFrame } from "./sprite-animation-frame-renderer.js";
 
 const SPRITE_SHEET_ROW_HEIGHT = 96;
 const SPRITE_SHEET_OVERSCAN_ROWS = 2;
-
-function CreateElement(tagName, className = "", text = "") {
-    const element = document.createElement(tagName);
-    if (className) {
-        element.className = className;
-    }
-    if (text) {
-        element.textContent = text;
-    }
-    return element;
-}
 
 function CreateButton(action, label, className = "") {
     const button = CreateElement("button", className, label);

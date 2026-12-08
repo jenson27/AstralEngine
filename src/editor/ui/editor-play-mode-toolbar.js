@@ -24,15 +24,12 @@ export class EditorPlayModeToolbar {
         this._restartButton = rootElement.querySelector(
             '[data-play-action="restart"]',
         );
-        this._documentStatus = rootElement.querySelector(
-            '[data-role="editor-document-status"]',
-        );
         this._unsubscribers = [];
         this._isMounted = false;
         this._isDisposed = false;
         this._onPlayModeChange = (_playMode, change) => {
-            if (change?.type === "error" && this._documentStatus) {
-                this._documentStatus.textContent = change.message;
+            if (change?.type === "error") {
+                this._documentWorkspace.ShowStatusMessage(change.message);
             }
             this._Render();
         };

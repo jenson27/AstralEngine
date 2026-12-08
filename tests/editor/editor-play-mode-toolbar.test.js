@@ -123,6 +123,9 @@ function CreateHarness(state = PlayModeState.Edit, documentKind = "scene") {
         ]),
     );
     const status = new FakeElement({ role: "editor-document-status" });
+    documentWorkspace.ShowStatusMessage = (message) => {
+        status.textContent = message;
+    };
     rootElement.append(buttons.play, buttons.pause, buttons.restart, status);
     const canvas = new FakeElement();
     const toolbar = new EditorPlayModeToolbar({

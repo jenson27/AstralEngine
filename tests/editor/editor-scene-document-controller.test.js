@@ -219,6 +219,9 @@ function CreateFixture(context, { isPlayModeActive = true, canChangeScene = () =
         documentWorkspace: {
             ActiveDocument: { ...sceneRecord, kind: "scene" },
             Subscribe: () => () => {},
+            ShowStatusMessage: (message) => {
+                documentStatus.textContent = message;
+            },
         },
         documentAdapter: { Serialize: () => ({}) },
         fileStore: {

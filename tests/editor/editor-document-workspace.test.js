@@ -205,6 +205,21 @@ test("blocked scene activation returns false when the status element is absent",
     assert.equal(await workspace.ActivateDocument("scene-1"), false);
 });
 
+test("ShowStatusMessage writes to the document status element", (context) => {
+    const { workspace, root } = CreateFixture(context);
+    const status = root.querySelector('[data-role="editor-document-status"]');
+
+    workspace.ShowStatusMessage("Could not open document.");
+
+    assert.equal(status.textContent, "Could not open document.");
+});
+
+test("ShowStatusMessage ignores a missing status element", (context) => {
+    const { workspace } = CreateFixture(context, { includeStatus: false });
+
+    assert.doesNotThrow(() => workspace.ShowStatusMessage("Ignored."));
+});
+
 test("sprite animation documents remain activatable when scene changes are blocked", async (context) => {
     const { workspace } = CreateFixture(context);
     const result = await workspace.ActivateDocument("animation-1");

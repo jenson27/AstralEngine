@@ -1,16 +1,6 @@
+import { CreateElement } from "../ui/dom-utils.js";
 import { GetClipNames, GetFrameTriggers } from "./sprite-animation-editor-utils.js";
 import { SpriteAnimationSheetGridView } from "./sprite-animation-sheet-grid-view.js";
-
-function CreateElement(tagName, className = "", text = "") {
-    const element = document.createElement(tagName);
-    if (className) {
-        element.className = className;
-    }
-    if (text) {
-        element.textContent = text;
-    }
-    return element;
-}
 
 function CreateButton(action, label, className = "") {
     const button = CreateElement("button", className, label);

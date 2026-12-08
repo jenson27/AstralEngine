@@ -46,6 +46,13 @@ function CreateSystemRegistrations({
     spriteActionRegistry,
     isSimulationEnabled,
 }) {
+    function GateSimulation(system) {
+        if (isSimulationEnabled === null) {
+            return system;
+        }
+        return CreateSimulationGatedSystem(system, isSimulationEnabled);
+    }
+
     const transformSnapshotSystem = new TransformSnapshotSystem();
     const angularVelocitySystem = new AngularVelocitySystem();
     const cameraControlSystem = new CameraControlSystem({ input: inputManager });
@@ -61,28 +68,37 @@ function CreateSystemRegistrations({
         },
         {
             phase: SystemPhase.FixedUpdate,
-            system: angularVelocitySystem,
+            system: GateSimulation(angularVelocitySystem),
         },
         {
             phase: SystemPhase.FixedUpdate,
             system: cameraControlSystem,
         },
-        ...gameSystems,
+        ...(isSimulationEnabled === null
+            ? gameSystems
+            : gameSystems.map((registration) =>
+                registration.phase === SystemPhase.FixedUpdate
+                    ? {
+                          ...registration,
+                          system: GateSimulation(registration.system),
+                      }
+                    : registration,
+            )),
         {
             phase: SystemPhase.FixedUpdate,
-            system: querySyncSystem,
+            system: GateSimulation(querySyncSystem),
         },
         {
             phase: SystemPhase.FixedUpdate,
-            system: characterControllerSystem,
+            system: GateSimulation(characterControllerSystem),
         },
         {
             phase: SystemPhase.FixedUpdate,
-            system: physicsSystem,
+            system: GateSimulation(physicsSystem),
         },
         {
             phase: SystemPhase.FixedUpdate,
-            system: spriteAnimationSystem,
+            system: GateSimulation(spriteAnimationSystem),
         },
         {
             phase: SystemPhase.PrepareRender,
@@ -94,32 +110,7 @@ function CreateSystemRegistrations({
         },
     ];
 
-    if (isSimulationEnabled === null) {
-        return registrations;
-    }
-
-    const simulationSystems = new Set([
-        angularVelocitySystem,
-        ...gameSystems
-            .filter(({ phase }) => phase === SystemPhase.FixedUpdate)
-            .map(({ system }) => system),
-        querySyncSystem,
-        characterControllerSystem,
-        physicsSystem,
-        spriteAnimationSystem,
-    ]);
-
-    return registrations.map((registration) =>
-        simulationSystems.has(registration.system)
-            ? {
-                  ...registration,
-                  system: CreateSimulationGatedSystem(
-                      registration.system,
-                      isSimulationEnabled,
-                  ),
-              }
-            : registration,
-    );
+    return registrations;
 }
 
 /**

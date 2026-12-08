@@ -575,7 +575,9 @@ export class EditorSceneDocumentController {
     }
 
     _SetDocumentMessage(message) {
-        if (this._documentStatus) {
+        if (this._documentWorkspace) {
+            this._documentWorkspace.ShowStatusMessage(message);
+        } else if (this._documentStatus) {
             this._documentStatus.textContent = message;
         }
     }
