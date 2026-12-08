@@ -4,5 +4,7 @@ CONTEXT.md
 node_modules/
 CLAUDE.MD
 .agents/*
+.kiro/*
 tmp/*
+/benchmark-results/physics/runs/
 

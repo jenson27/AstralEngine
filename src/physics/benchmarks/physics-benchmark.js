@@ -12,8 +12,6 @@ import {
     CreatePhysicsWorldForBenchmark,
 } from "../../physics/3d/physics-world-3d.js";
 import { PhysicsBroadphaseStrategy } from "../../physics/3d/collision/physics-broadphase-3d.js";
-import { HitPoints } from "./components/hit-points.js";
-import { PlayerControlled } from "./components/player-controlled.js";
 import { PhysicsSystem3D } from "../../systems/physics-system-3d.js";
 
 export const PhysicsBaselineBodyCounts = Object.freeze([16, 64, 256]);
@@ -108,7 +106,6 @@ function AddPhysicsBody(
         bodyType = PhysicsBodyType.Dynamic,
         position,
         shape,
-        controlled = false,
     },
 ) {
     entityId = scene.EntityManager.CreateEntity(entityId, name);
@@ -126,19 +123,6 @@ function AddPhysicsBody(
         ColliderSet3D,
         new ColliderSet3D([shape]),
     );
-
-    if (controlled) {
-        scene.EntityManager.AddComponent(
-            entityId,
-            PlayerControlled,
-            new PlayerControlled(),
-        );
-        scene.EntityManager.AddComponent(
-            entityId,
-            HitPoints,
-            new HitPoints(),
-        );
-    }
 
     return entityId;
 }
@@ -223,29 +207,6 @@ export function CreatePhysicsQueryBenchmarkHarnessFromDocument(
     return { scene, physicsAPI: physicsSystem.API };
 }
 
-export function CreateNeutrophilPhysicsCorrectnessScene() {
-    const { scene, groundEntityId } = CreateScene(
-        "neutrophil-physics-correctness",
-    );
-    const playerEntityId = AddPhysicsBody(scene, {
-        name: "Neutrophil",
-        position: [0, 3, 0],
-        shape: { shape: "sphere", radius: 0.5 },
-        controlled: true,
-    });
-
-    for (let layer = 0; layer < STACK_HEIGHT; layer += 1) {
-        AddPhysicsBody(scene, {
-            name: `Box ${layer + 1}`,
-            position: [3, 0.5 + layer * STACK_SPACING, 0],
-            shape: { shape: "box", halfExtents: [0.5, 0.5, 0.5] },
-        });
-    }
-
-    InitializePhysicsScene(scene);
-    return { scene, playerEntityId, groundEntityId };
-}
-
 function ValidatePhysicsBenchmarkLayout(bodyCount, layout) {
     if (!Number.isSafeInteger(bodyCount) || bodyCount <= 0) {
         throw new RangeError("Physics benchmark body count must be positive.");
@@ -303,7 +264,7 @@ function CreatePhysicsBenchmarkLayout(
     const groundHalfExtent =
         layout === "sparse" ? Math.max(20, columns * 8) : 20;
     const { scene } = CreateScene(
-        `neutrophil-physics-benchmark-${layout}`,
+        `physics-benchmark-${layout}`,
         groundHalfExtent,
         deterministicEntityIds ? CreatePhysicsBenchmarkEntityId(0) : undefined,
     );
@@ -347,7 +308,7 @@ function CreatePhysicsBenchmarkLayout(
     return scene;
 }
 
-export function CreateNeutrophilPhysicsBenchmarkScene(
+export function CreatePhysicsBenchmarkScene(
     bodyCount,
     {
         layout = "stack",
@@ -365,7 +326,7 @@ export function CreateNeutrophilPhysicsBenchmarkScene(
     ).scene;
 }
 
-export function CreateNeutrophilPhysicsQueryBenchmarkHarness(
+export function CreatePhysicsQueryBenchmarkHarness(
     bodyCount,
     {
         layout = "stack",

@@ -9,6 +9,9 @@ const {
     HandleProjectAssetTransactionRequest,
     HandleProjectJsonRequest,
 } = require("./server/project-json-api.cjs");
+const {
+    HandleBenchmarkResultRequest,
+} = require("./server/benchmark-result-api.cjs");
 
 const rootDirectory = process.cwd();
 const logDirectory = path.join(rootDirectory, "logs");
@@ -399,6 +402,15 @@ function HandleRequest(request, response) {
                 request,
                 response,
                 assetDirectory,
+            );
+            return;
+        }
+
+        if (requestUrl.pathname === "/api/benchmark-results") {
+            void HandleBenchmarkResultRequest(
+                request,
+                response,
+                rootDirectory,
             );
             return;
         }
