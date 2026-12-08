@@ -302,3 +302,10 @@ test("play mode blocks scene creation and asset opening with feedback", async (c
     assert.equal(fixture.workspaceCalls.open, 0);
     assert.equal(fixture.documentStatus.textContent, "Stop play mode to open another scene.");
 });
+
+test("play mode explains a blocked scene close", async (context) => {
+    const fixture = CreateFixture(context);
+    assert.equal(await fixture.controller.CloseDocument("scene-1"), false);
+    assert.equal(fixture.workspaceCalls.close, 0);
+    assert.equal(fixture.documentStatus.textContent, "Stop play mode to close this scene.");
+});
