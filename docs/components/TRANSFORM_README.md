@@ -73,4 +73,4 @@
 - `src/math/quaternion.js`
 - `src/systems/transform-snapshot-system.js`
 - `src/systems/transform-hierarchy-system.js`
-- `src/components/register-scene-components.js`
+- `src/components/registrations/core-component-registrations.js`

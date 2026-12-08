@@ -184,7 +184,7 @@ Character controller component data uses version `1`:
 - `src/components/physics-body-3d.js`
 - `src/components/collider-set-3d.js`
 - `src/components/character-controller-3d.js`
-- `src/components/register-scene-components.js`
+- `src/components/registrations/physics-component-registrations.js`
 - `src/physics/3d/physics-world-3d.js`
 - `src/physics/3d/physics-domain-3d.js`
 - `src/physics/3d/physics-body-rules-3d.js`

@@ -14,6 +14,7 @@ The serialization layer converts registered JavaScript objects to versioned reco
 | `EcsDocumentAdapter` | Serializes a live scene into a version 1 scene object |
 | `JsonFormat` | Parses JSON and encodes only values that JSON can represent without loss |
 | `CreateSceneComponentRegistry()` | Registers the engine's built-in scene component codecs |
+| `RegisterCoreComponents()` / `RegisterPhysicsComponents()` / `RegisterGraphicsComponents()` | Register the core, physics, and graphics codecs, called in that order |
 
 ## Ownership
 
@@ -119,4 +120,7 @@ The serialization layer converts registered JavaScript objects to versioned reco
 - `src/serialization/adapters/ecs-document-adapter.js`
 - `src/core/ecs/component-registry.js`
 - `src/components/register-scene-components.js`
+- `src/components/registrations/core-component-registrations.js`
+- `src/components/registrations/physics-component-registrations.js`
+- `src/components/registrations/graphics-component-registrations.js`
 - `src/core/scene/scene-loader.js`

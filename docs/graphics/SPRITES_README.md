@@ -147,7 +147,7 @@ The sprite systems load sprite-sheet animation data, advance animation clips, an
 - `src/systems/sprite-action-registry.js`
 - `src/games/neutrophil/systems/sprite-gameplay-input-system.js`
 - `src/systems/render-system.js`
-- `src/components/register-scene-components.js`
+- `src/components/registrations/graphics-component-registrations.js`
 - `src/core/scene-assets/scene-asset-references.js`
 - `src/editor/component-authoring/catalog.js`
 - `src/editor/component-authoring/sprite-animator-authoring.js`

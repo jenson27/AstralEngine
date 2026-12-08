@@ -9,7 +9,7 @@
 | Part | Responsibility |
 | --- | --- |
 | `DirectionalLight` | Stores a normalized direction, linear RGB color, and intensity |
-| `register-scene-components.js` | Serializes and deserializes `directionalLight` component data as version 1 |
+| `graphics-component-registrations.js` | Serializes and deserializes `directionalLight` component data as version 1 |
 | `DirectionalLightInspector` | Edits light direction, color, and intensity in the editor |
 | `RenderSystem.PrepareRender()` | Selects the first active light or uses default lighting |
 | `WebGPURenderer.SetRenderItems()` | Uploads the selected light data once for the frame |
@@ -43,7 +43,7 @@
 
 ## Flow
 
-1. Scene serialization creates the version 1 component through `register-scene-components.js`
+1. Scene serialization creates the version 1 component through `graphics-component-registrations.js`
 2. Editor changes call `DirectionalLight.SetSettings()`
 3. `RenderSystem.PrepareRender()` selects the first active light or the default
 4. `WebGPURenderer.SetRenderItems()` copies the light values into the frame uniform data once
@@ -58,7 +58,7 @@
 ## Source
 
 - `src/components/graphics/directional-light.js`
-- `src/components/register-scene-components.js`
+- `src/components/registrations/graphics-component-registrations.js`
 - `src/editor/component-authoring/catalog.js`
 - `src/editor/panels/inspector/components/directional-light-inspector.js`
 - `src/systems/render-system.js`

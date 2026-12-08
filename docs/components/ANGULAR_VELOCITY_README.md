@@ -33,4 +33,4 @@
 
 - `src/components/angular-velocity.js`
 - `src/systems/angular-velocity-system.js`
-- `src/components/register-scene-components.js`
+- `src/components/registrations/core-component-registrations.js`

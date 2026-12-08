@@ -116,7 +116,7 @@
 - `src/graphics/webgpu/webgpu-resource-cache.js`
 - `src/graphics/webgpu/webgpu-pipeline-builder.js`
 - `src/graphics/shaders/triangle.wgsl`
-- `src/components/register-scene-components.js`
+- `src/components/registrations/graphics-component-registrations.js`
 - `src/systems/render-system.js`
 - `src/graphics/webgpu/webgpu-renderer.js`
 - `src/editor/component-authoring/catalog.js`
