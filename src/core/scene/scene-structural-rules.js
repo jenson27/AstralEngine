@@ -19,10 +19,6 @@ export class SceneStructuralRules {
         this._activeCameraRules = activeCameraRules;
     }
 
-    Validate(change) {
-        this._ValidateStructuralChange(change);
-    }
-
     ValidateAllComponentTypeRequirements() {
         if (!this._componentRegistry) {
             return;
@@ -36,7 +32,7 @@ export class SceneStructuralRules {
         }
     }
 
-    _ValidateStructuralChange({
+    Validate({
         type,
         entityId,
         componentType,
@@ -131,7 +127,7 @@ export class SceneStructuralRules {
         }
     }
 
-    _ValidateParentNotPendingDestruction(
+    ValidateParentNotPendingDestruction(
         childEntityId,
         parentEntityId,
         commandBuffer,
@@ -199,7 +195,7 @@ export class SceneStructuralRules {
     _ValidateEntityActiveState(entityId, isActive) {
         if (
             isActive ||
-            !this._activeCameraRules._IsInActiveCameraHierarchy(entityId)
+            !this._activeCameraRules.IsInActiveCameraHierarchy(entityId)
         ) {
             return;
         }

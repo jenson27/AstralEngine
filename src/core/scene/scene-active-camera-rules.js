@@ -16,7 +16,7 @@ export class SceneActiveCameraRules {
         this._getActiveCameraEntityId = getActiveCameraEntityId;
     }
 
-    _ValidateCameraSelection(entityId) {
+    ValidateCameraSelection(entityId) {
         if (!IsEntityId(entityId)) {
             throw new TypeError(
                 "Active camera entity ID must be a lowercase UUID.",
@@ -50,7 +50,7 @@ export class SceneActiveCameraRules {
         }
     }
 
-    _ValidateActiveCameraHierarchy(parentByChildId) {
+    ValidateActiveCameraHierarchy(parentByChildId) {
         if (this._getActiveCameraEntityId() === null) {
             return;
         }
@@ -100,7 +100,7 @@ export class SceneActiveCameraRules {
         );
     }
 
-    _IsInActiveCameraHierarchy(entityId) {
+    IsInActiveCameraHierarchy(entityId) {
         let isInHierarchy = false;
         this._hierarchy.ForEachAncestor(
             this._getActiveCameraEntityId(),
@@ -114,7 +114,7 @@ export class SceneActiveCameraRules {
         return isInHierarchy;
     }
 
-    _ValidateHierarchyDestruction(entityIds) {
+    ValidateHierarchyDestruction(entityIds) {
         if (entityIds.includes(this._getActiveCameraEntityId())) {
             throw new Error(
                 "Switch to another camera before destroying its hierarchy.",
@@ -122,7 +122,7 @@ export class SceneActiveCameraRules {
         }
     }
 
-    _ValidateActiveCameraTransformScale(entityId, nextScale) {
+    ValidateActiveCameraTransformScale(entityId, nextScale) {
         if (
             this._FindActiveCameraScaleViolation({
                 scaleOverrideEntityId: entityId,

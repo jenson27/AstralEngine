@@ -76,7 +76,7 @@ export class Scene {
     }
 
     SetActiveCameraEntity(entityId) {
-        this._activeCameraRules._ValidateCameraSelection(entityId);
+        this._activeCameraRules.ValidateCameraSelection(entityId);
         this._activeCameraEntityId = entityId;
     }
 
@@ -134,7 +134,7 @@ export class Scene {
         const nextPosition = ReadVector3(position, "Transform position");
         const nextRotation = ReadVector3(rotation, "Transform rotation");
         const nextScale = ReadVector3(scale, "Transform scale");
-        this._activeCameraRules._ValidateActiveCameraTransformScale(
+        this._activeCameraRules.ValidateActiveCameraTransformScale(
             entityId,
             nextScale,
         );
@@ -162,7 +162,7 @@ export class Scene {
             this._hierarchy.RequireTransformEntity(parentEntityId);
         }
 
-        this._structuralRules._ValidateParentNotPendingDestruction(
+        this._structuralRules.ValidateParentNotPendingDestruction(
             childEntityId,
             parentEntityId,
             this._commandBuffer,
@@ -172,7 +172,7 @@ export class Scene {
             childEntityId,
             parentEntityId,
             (parentByChildId) =>
-                this._activeCameraRules._ValidateActiveCameraHierarchy(
+                this._activeCameraRules.ValidateActiveCameraHierarchy(
                     parentByChildId,
                 ),
         );
@@ -183,7 +183,7 @@ export class Scene {
         this._entityManager.GetEntityName(entityId);
 
         const entityIds = this._hierarchy.GetSubtreePostOrder(entityId);
-        this._activeCameraRules._ValidateHierarchyDestruction(entityIds);
+        this._activeCameraRules.ValidateHierarchyDestruction(entityIds);
 
         let rootQueued = false;
         for (const childOrRootId of entityIds) {
