@@ -224,3 +224,244 @@ test("combines built-in inspector metadata and Mesh Renderer asset references", 
         ["mesh:sphere", "material:wood"],
     );
 });
+
+test("applies built-in name and active fields through history", async () => {
+    const harness = CreateHarness(CreateEditableInspector());
+    let entityName = "Entity";
+    let isActive = true;
+    harness.scene.EntityManager.GetEntityName = () => entityName;
+    harness.scene.EntityManager.SetEntityName = (_entityId, value) => {
+        entityName = value.trim();
+        return entityName;
+    };
+    harness.scene.EntityManager.IsEntityActive = () => isActive;
+    harness.scene.SetEntityActive = (_entityId, value) => {
+        isActive = value;
+        return true;
+    };
+
+    const nameInput = {
+        ...harness.input,
+        dataset: { inspectorField: "entity.name" },
+        type: "text",
+        value: "  Player  ",
+    };
+    await harness.controller.ApplyInput(harness.scene, ENTITY_ID, nameInput);
+    assert.equal(entityName, "Player");
+    assert.equal(nameInput.value, "Player");
+    assert.equal(harness.history.UndoLabel, "Rename entity");
+    await harness.history.Undo();
+    assert.equal(entityName, "Entity");
+    await harness.history.Redo();
+    assert.equal(entityName, "Player");
+
+    const activeInput = {
+        ...harness.input,
+        dataset: { inspectorField: "entity.active" },
+        type: "checkbox",
+        checked: false,
+    };
+    await harness.controller.ApplyInput(harness.scene, ENTITY_ID, activeInput);
+    assert.equal(isActive, false);
+    assert.equal(harness.history.UndoLabel, "Change entity active state");
+    await harness.history.Undo();
+    assert.equal(isActive, true);
+    await harness.history.Redo();
+    assert.equal(isActive, false);
+
+    activeInput.checked = true;
+    harness.controller.RestoreRejectedInput(
+        harness.scene,
+        ENTITY_ID,
+        activeInput,
+        "entity.active",
+    );
+    assert.equal(activeInput.checked, false);
+});
+
+test("applies enabled toggles through history and restores rejected input", async () => {
+    const harness = CreateHarness(CreateEditableInspector());
+    let isEnabled = true;
+    harness.scene.EntityManager.IsComponentEnabled = (_entityId, componentType) => {
+        assert.equal(componentType, AssetComponent);
+        return isEnabled;
+    };
+    harness.scene.SetComponentEnabled = (_entityId, componentType, value) => {
+        assert.equal(componentType, AssetComponent);
+        isEnabled = value;
+    };
+    const input = {
+        ...harness.input,
+        dataset: { inspectorField: `component.enabled.${COMPONENT_KEY}` },
+        type: "checkbox",
+        checked: false,
+    };
+
+    await harness.controller.ApplyInput(harness.scene, ENTITY_ID, input);
+    assert.equal(isEnabled, false);
+    assert.equal(harness.history.UndoLabel, "Toggle AssetComponent");
+    await harness.history.Undo();
+    assert.equal(isEnabled, true);
+    await harness.history.Redo();
+    assert.equal(isEnabled, false);
+
+    input.checked = true;
+    harness.controller.RestoreRejectedInput(
+        harness.scene,
+        ENTITY_ID,
+        input,
+        `component.enabled.${COMPONENT_KEY}`,
+    );
+    assert.equal(input.checked, false);
+
+    const missingComponentInput = {
+        ...input,
+        dataset: { inspectorField: "component.enabled.missing" },
+    };
+    await assert.rejects(
+        harness.controller.ApplyInput(
+            harness.scene,
+            ENTITY_ID,
+            missingComponentInput,
+        ),
+        { message: "Inspector component is no longer available." },
+    );
+});
+
+test("restores component input and keeps validation errors visible", () => {
+    const harness = CreateHarness({
+        ...CreateEditableInspector(),
+        restoreInput: ({ component, input }) => {
+            input.value = component.assetId;
+        },
+    });
+    harness.input.value = "rejected value";
+    harness.controller.RestoreRejectedInput(
+        harness.scene,
+        ENTITY_ID,
+        harness.input,
+        "assetComponent.assetId",
+    );
+    assert.equal(harness.input.value, "mesh:old");
+
+    const failingHarness = CreateHarness({
+        ...CreateEditableInspector(),
+        restoreInput() {
+            throw new Error("The component was removed.");
+        },
+    });
+    assert.doesNotThrow(() =>
+        failingHarness.controller.RestoreRejectedInput(
+            failingHarness.scene,
+            ENTITY_ID,
+            failingHarness.input,
+            "assetComponent.assetId",
+        ),
+    );
+    failingHarness.input.isConnected = false;
+    failingHarness.input.value = "still rejected";
+    failingHarness.controller.RestoreRejectedInput(
+        failingHarness.scene,
+        ENTITY_ID,
+        failingHarness.input,
+        "assetComponent.assetId",
+    );
+    assert.equal(failingHarness.input.value, "still rejected");
+});
+
+test("keeps preparation validation and non-editable field errors", async () => {
+    const invalidPreparationHarness = CreateHarness({
+        ...CreateEditableInspector(),
+        apply: undefined,
+        prepareApply: () => null,
+    });
+    await assert.rejects(
+        invalidPreparationHarness.controller.ApplyInput(
+            invalidPreparationHarness.scene,
+            ENTITY_ID,
+            invalidPreparationHarness.input,
+        ),
+        {
+            name: "TypeError",
+            message: "Inspector preparation must return a Commit function.",
+        },
+    );
+
+    const nonEditableHarness = CreateHarness({
+        ...CreateEditableInspector(),
+        apply: undefined,
+    });
+    await assert.rejects(
+        nonEditableHarness.controller.ApplyInput(
+            nonEditableHarness.scene,
+            ENTITY_ID,
+            nonEditableHarness.input,
+        ),
+        { message: "This Inspector field cannot be edited." },
+    );
+});
+
+test("commits prepared inspector edits only when the component is still current", async () => {
+    let resolvePreparation;
+    let didCommit = false;
+    const preparation = new Promise((resolve) => {
+        resolvePreparation = resolve;
+    });
+    const preparedHarness = CreateHarness({
+        ...CreateEditableInspector(),
+        apply: undefined,
+        prepareApply: () => preparation,
+    });
+    const preparedApply = preparedHarness.controller.ApplyInput(
+        preparedHarness.scene,
+        ENTITY_ID,
+        preparedHarness.input,
+    );
+    resolvePreparation({
+        Commit() {
+            didCommit = true;
+            preparedHarness.component.assetId = preparedHarness.input.value;
+        },
+    });
+
+    await preparedApply;
+    assert.equal(didCommit, true);
+    assert.equal(preparedHarness.component.assetId, "mesh:new");
+    assert.equal(preparedHarness.history.UndoLabel, "Change asset");
+    await preparedHarness.history.Undo();
+    assert.equal(preparedHarness.component.assetId, "mesh:old");
+
+    let resolveStalePreparation;
+    let staleCommitCalled = false;
+    const stalePreparation = new Promise((resolve) => {
+        resolveStalePreparation = resolve;
+    });
+    const staleHarness = CreateHarness({
+        ...CreateEditableInspector(),
+        apply: undefined,
+        prepareApply: () => stalePreparation,
+    });
+    const getComponent = staleHarness.scene.EntityManager.GetComponent;
+    let isComponentChanged = false;
+    staleHarness.scene.EntityManager.GetComponent = (...args) =>
+        isComponentChanged
+            ? new AssetComponent("mesh:replacement")
+            : getComponent(...args);
+    const staleApply = staleHarness.controller.ApplyInput(
+        staleHarness.scene,
+        ENTITY_ID,
+        staleHarness.input,
+    );
+    isComponentChanged = true;
+    resolveStalePreparation({
+        Commit() {
+            staleCommitCalled = true;
+        },
+    });
+
+    await assert.rejects(
+        staleApply,
+        { message: "Inspector component changed before the edit completed." },
+    );
+    assert.equal(staleCommitCalled, false);
+});

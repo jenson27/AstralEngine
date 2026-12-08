@@ -89,6 +89,57 @@ function ValidateDependencies(
     }
 }
 
+const NO_AUTHORING_ACTION = Symbol("no-authoring-action");
+
+function AddComponentAction(panel, selection) {
+    const typeId = panel._root.querySelector(
+        '[data-role="component-type"]',
+    ).value;
+    if (!typeId) {
+        return NO_AUTHORING_ACTION;
+    }
+
+    const values = panel._ReadComponentCreationValues();
+    const addOperation = panel._authoringController.AddComponent(
+        selection.scene,
+        selection.entityId,
+        typeId,
+        values,
+    );
+    panel._UpdateHistoryControls();
+    return addOperation;
+}
+
+function RemoveComponentAction(panel, selection, button) {
+    panel._authoringController.RemoveComponent(
+        selection.scene,
+        selection.entityId,
+        button.dataset.componentTypeId,
+    );
+}
+
+function DeleteEntityAction(panel, selection) {
+    panel._authoringController.DeleteEntity(
+        selection.scene,
+        selection.entityId,
+    );
+}
+
+const AUTHORING_ACTIONS = Object.freeze({
+    "add-component": Object.freeze({
+        invoke: AddComponentAction,
+        awaitResult: true,
+    }),
+    "remove-component": Object.freeze({
+        invoke: RemoveComponentAction,
+        awaitResult: false,
+    }),
+    "delete-entity": Object.freeze({
+        invoke: DeleteEntityAction,
+        awaitResult: false,
+    }),
+});
+
 export class InspectorPanel {
     constructor(
         sceneManager,
@@ -268,10 +319,14 @@ export class InspectorPanel {
         this._StartRefreshTimer();
     }
 
+    _IsSelectionOnActiveScene(selection, scene) {
+        return selection?.scene === scene;
+    }
+
     _GetCurrentSelection() {
         const selection = this._selection.Current;
         const scene = this._sceneManager.ActiveScene;
-        if (!selection || selection.scene !== scene) {
+        if (!selection || !this._IsSelectionOnActiveScene(selection, scene)) {
             return null;
         }
 
@@ -352,42 +407,17 @@ export class InspectorPanel {
         );
         status.textContent = "";
         try {
-            if (button.dataset.authoringAction === "add-component") {
-                const typeId = this._root.querySelector(
-                    '[data-role="component-type"]',
-                ).value;
-                if (!typeId) {
-                    return;
-                }
-                const values = Object.fromEntries(
-                    [...this._root.querySelectorAll(
-                        "[data-component-create-field]",
-                    )].map((field) => [
-                        field.dataset.componentCreateField,
-                        field.value,
-                    ]),
-                );
-                const addOperation = this._authoringController.AddComponent(
-                    selection.scene,
-                    selection.entityId,
-                    typeId,
-                    values,
-                );
-                this._UpdateHistoryControls();
-                await addOperation;
-            } else if (button.dataset.authoringAction === "remove-component") {
-                this._authoringController.RemoveComponent(
-                    selection.scene,
-                    selection.entityId,
-                    button.dataset.componentTypeId,
-                );
-            } else if (button.dataset.authoringAction === "delete-entity") {
-                this._authoringController.DeleteEntity(
-                    selection.scene,
-                    selection.entityId,
-                );
-            } else {
+            const action = AUTHORING_ACTIONS[button.dataset.authoringAction];
+            if (!action) {
                 return;
+            }
+
+            const actionResult = action.invoke(this, selection, button);
+            if (actionResult === NO_AUTHORING_ACTION) {
+                return;
+            }
+            if (action.awaitResult) {
+                await actionResult;
             }
             this._Refresh(true);
         } catch (error) {
@@ -395,6 +425,17 @@ export class InspectorPanel {
         } finally {
             this._UpdateHistoryControls();
         }
+    }
+
+    _ReadComponentCreationValues() {
+        return Object.fromEntries(
+            [...this._root.querySelectorAll(
+                "[data-component-create-field]",
+            )].map((field) => [
+                field.dataset.componentCreateField,
+                field.value,
+            ]),
+        );
     }
 
     async _RunHistoryAction(action) {
@@ -437,7 +478,10 @@ export class InspectorPanel {
             this._editController.IsBusy || this._authoringController.IsBusy;
         const selection = this._selection.Current;
         const activeScene = this._sceneManager.ActiveScene;
-        let hasCurrentSelection = selection?.scene === activeScene;
+        let hasCurrentSelection = this._IsSelectionOnActiveScene(
+            selection,
+            activeScene,
+        );
         if (hasCurrentSelection) {
             try {
                 activeScene.EntityManager.GetEntityName(selection.entityId);
