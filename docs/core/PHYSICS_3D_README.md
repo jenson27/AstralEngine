@@ -164,6 +164,13 @@ Character controller component data uses version `1`:
 - A collider's `layer` selects one slot. Its `collisionMask` selects the layer slots it can interact with.
 - The editor provides collider cooking, layer settings, and component inspector panels.
 
+## Benchmark tools
+
+- `src/physics/benchmarks/collision-broadphase.html` compares collision broadphase strategies
+- `src/physics/benchmarks/query-broadphase.html` compares query-index strategies
+- The reports provide measurements and a broadphase recommendation; they do not change the engine's default strategy
+- See [Physics Benchmarks](PHYSICS_BENCHMARKS_README.md) for workloads, metrics, save behavior, and limits
+
 ## Current scope
 
 - Parent-child physics bodies are unsupported.
