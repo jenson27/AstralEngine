@@ -1,10 +1,9 @@
 import { AstralLogger } from "../../diagnostics/logger.js";
-import { GetAssetFileUrl } from "../shared/asset-file-url.js";
+import {
+    GetAssetFileUrl,
+    GetFileName,
+} from "../shared/asset-file-url.js";
 import { SpriteAnimationDocument } from "./sprite-animation-document.js";
-
-function GetFileName(path) {
-    return path.split("/").filter(Boolean).at(-1) ?? "Sprite Animation";
-}
 
 function ValidateDraftInputs(name, texturePath) {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(name ?? "")) {
@@ -245,7 +244,7 @@ export class SpriteAnimationWorkspace {
             isDraft: true,
             textureRegistration,
             id: `sprite-animation-document:draft:${globalThis.crypto.randomUUID()}`,
-            title: `${name}.sprite-animation.json`,
+            title: GetFileName(relativePath, "Sprite Animation"),
         });
         this._documents.set(document.Id, document);
         this._documentsByPath.set(relativePath, document);

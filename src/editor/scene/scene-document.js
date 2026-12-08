@@ -1,24 +1,13 @@
 import { EditorDocumentSession } from "../documents/editor-document-session.js";
+import {
+    GetAssetRelativePath,
+    GetFileName,
+} from "../shared/asset-file-url.js";
 
-export function GetSceneDocumentTitle(path) {
-    return path.split("/").filter(Boolean).at(-1) ?? "Scene";
-}
-
-export function GetSceneDocumentRelativePath(url) {
-    if (typeof url !== "string" || !url.startsWith("/assets/")) {
-        return null;
-    }
-
-    try {
-        return url
-            .slice("/assets/".length)
-            .split("/")
-            .map((segment) => decodeURIComponent(segment))
-            .join("/");
-    } catch {
-        return url.slice("/assets/".length);
-    }
-}
+export {
+    GetAssetRelativePath as GetSceneDocumentRelativePath,
+    GetFileName as GetSceneDocumentTitle,
+};
 
 export class SceneDocument {
     constructor({
@@ -107,13 +96,13 @@ export class SceneDocument {
             this._onPathIndexChange(this, this._relativePath, null);
         }
 
-        const relativePath = GetSceneDocumentRelativePath(sceneSession.Url);
+        const relativePath = GetAssetRelativePath(sceneSession.Url);
         this._sceneSession = sceneSession;
         this._relativePath = relativePath;
         this._fileHash = null;
         this._fileHashPromise = Promise.resolve();
         if (relativePath) {
-            this._title = GetSceneDocumentTitle(relativePath);
+            this._title = GetFileName(relativePath, "Scene");
             this._onPathIndexChange(this, null, relativePath);
             if (this._fileStore) {
                 this.StartFileHashLoad();
@@ -133,7 +122,7 @@ export class SceneDocument {
             this._onPathIndexChange(this, this._relativePath, null);
         }
         this._relativePath = relativePath;
-        this._title = GetSceneDocumentTitle(relativePath);
+        this._title = GetFileName(relativePath, "Scene");
         this._fileHash = fileHash;
         this._fileHashPromise = Promise.resolve();
         this._onPathIndexChange(this, null, relativePath);

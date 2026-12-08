@@ -1,12 +1,13 @@
 import { SHA256_HEX_PATTERN } from "../shared/project-constants.js";
 import { AstralLogger } from "../../diagnostics/logger.js";
 import { JsonFormat } from "../../serialization/json-format.js";
-import { GetAssetFileUrl } from "../shared/asset-file-url.js";
 import {
-    GetSceneDocumentRelativePath,
-    GetSceneDocumentTitle,
-    SceneDocument,
-} from "./scene-document.js";
+    GetAssetFileUrl,
+    GetAssetRelativePath,
+    GetFileName,
+} from "../shared/asset-file-url.js";
+import { CreateNewSceneData } from "./editor-new-scene-data.js";
+import { SceneDocument } from "./scene-document.js";
 
 const PLAY_MODE_SCENE_CHANGE_MESSAGE = "Stop play mode before changing scenes.";
 
@@ -97,12 +98,12 @@ export class EditorSceneWorkspace {
 
         const activeSession = sceneManager.ActiveSceneSession;
         if (activeSession) {
-            const relativePath = GetSceneDocumentRelativePath(activeSession.Url);
+            const relativePath = GetAssetRelativePath(activeSession.Url);
             const document = this._CreateDocument(
                 activeSession,
                 relativePath,
                 relativePath
-                    ? GetSceneDocumentTitle(relativePath)
+                    ? GetFileName(relativePath, "Scene")
                     : activeSession.Scene.Name,
             );
             if (relativePath && this._fileStore) {
@@ -199,7 +200,7 @@ export class EditorSceneWorkspace {
             }
             return this._RegisterAndActivate(sceneSession, {
                 relativePath,
-                title: GetSceneDocumentTitle(relativePath),
+                title: GetFileName(relativePath, "Scene"),
                 fileHash,
             });
         });
@@ -214,39 +215,7 @@ export class EditorSceneWorkspace {
             throw new Error("This browser cannot create a scene entity ID.");
         }
         const cameraId = globalThis.crypto.randomUUID();
-        const data = {
-            format: "astral-scene",
-            version: 1,
-            name: name.trim(),
-            assets: [],
-            activeCameraEntityId: cameraId,
-            entities: [
-                {
-                    name: "Main Camera",
-                    id: cameraId,
-                    components: [
-                        {
-                            typeId: "transform",
-                            version: 1,
-                            data: {
-                                position: [0, 0, 3],
-                                rotation: [0, 0, 0],
-                                scale: [1, 1, 1],
-                            },
-                        },
-                        {
-                            typeId: "camera",
-                            version: 1,
-                            data: {
-                                fieldOfView: Math.PI / 3,
-                                nearPlane: 0.1,
-                                farPlane: 100,
-                            },
-                        },
-                    ],
-                },
-            ],
-        };
+        const data = CreateNewSceneData(name, cameraId);
         return this.OpenImportedScene(data, `${data.name}.scene.json`).then(
             (document) => {
                 document.documentSession.MarkDirty(document.sceneSession.Scene);
@@ -327,7 +296,8 @@ export class EditorSceneWorkspace {
             return false;
         }
 
-        this._RequireSceneCanChange();
+        this._RequireNoPlaySession();
+        this._RequireNotBusy();
         this._sceneManager.ActivateSceneSession(document.sceneSession);
         return true;
     }
@@ -395,15 +365,13 @@ export class EditorSceneWorkspace {
         if (!document) {
             return false;
         }
-        if (this._playSession) {
-            this._RequireSceneCanChange();
-        }
+        this._RequireNoPlaySession();
         if (document.documentSession.IsDirty && !discardChanges) {
             throw new Error(
                 "Save or discard unsaved changes before closing this scene.",
             );
         }
-        this._RequireSceneCanChange();
+        this._RequireNotBusy();
 
         if (documentId === this._activeSceneDocumentId) {
             const documents = [...this._documents.values()];
@@ -520,7 +488,7 @@ export class EditorSceneWorkspace {
     }
 
     _GetUniqueImportedTitle(fileName) {
-        const normalizedName = GetSceneDocumentTitle(fileName.trim());
+        const normalizedName = GetFileName(fileName.trim(), "Scene");
         const existingTitles = new Set(
             [...this._documents.values()].map((document) => document.title),
         );
@@ -575,7 +543,7 @@ export class EditorSceneWorkspace {
             return document;
         }
 
-        const relativePath = GetSceneDocumentRelativePath(session.Url);
+        const relativePath = GetAssetRelativePath(session.Url);
         const existingDocument = relativePath
             ? this._documentsByPath.get(relativePath)
             : null;
@@ -588,7 +556,7 @@ export class EditorSceneWorkspace {
             session,
             relativePath,
             relativePath
-                ? GetSceneDocumentTitle(relativePath)
+                ? GetFileName(relativePath, "Scene")
                 : session.Scene.Name,
         );
         if (relativePath && this._fileStore) {
@@ -619,10 +587,13 @@ export class EditorSceneWorkspace {
         document.Dispose();
     }
 
-    _RequireSceneCanChange() {
+    _RequireNoPlaySession() {
         if (this._playSession) {
             throw new Error(PLAY_MODE_SCENE_CHANGE_MESSAGE);
         }
+    }
+
+    _RequireNotBusy() {
         if (this._history.IsBusy || !this._canChangeActiveScene()) {
             throw new Error("Wait for the current editor action to finish.");
         }
