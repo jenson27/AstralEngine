@@ -92,6 +92,9 @@ test("scene creation reports asynchronous workspace failures", async () => {
     const controller = Object.create(EditorSceneDocumentController.prototype);
     Object.assign(controller, {
         _isDisposed: false,
+        _sceneChangePolicy: {
+            GetPlayModeBlockMessage: () => null,
+        },
         _workspace: {
             async CreateScene() {
                 throw new Error("Scene loading failed.");

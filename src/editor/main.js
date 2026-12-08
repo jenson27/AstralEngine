@@ -13,6 +13,7 @@ import { EditorSelection } from "./state/editor-selection.js";
 import { EditorCommandHistory } from "./state/editor-command-history.js";
 import { EditorSceneAssetTracker } from "./scene/editor-scene-asset-tracker.js";
 import { EditorSceneWorkspace } from "./scene/editor-scene-workspace.js";
+import { EditorSceneChangePolicy } from "./scene/editor-scene-change-policy.js";
 import { EditorPlayModeController } from "./scene/editor-play-mode-controller.js";
 import { EditorPlayModeToolbar } from "./ui/editor-play-mode-toolbar.js";
 import { EditorEntityNameResolver } from "./scene/editor-entity-name-resolver.js";
@@ -59,6 +60,14 @@ let projectImagePicker = null;
 let physicsLayerSettingsController = null;
 let isDisposed = false;
 const startupAbortController = new AbortController();
+const editorSceneChangePolicy = new EditorSceneChangePolicy({
+    isHistoryBusy: () => editorCommandHistory.IsBusy,
+    isAuthoringBusy: () => editorSceneAuthoringController?.IsBusy ?? false,
+    isWorkspaceBusy: () => editorSceneWorkspace?.IsBusy ?? false,
+    isPlayModeActive: () => editorPlayModeController?.IsActive ?? false,
+    subscribeToPlayMode: (listener) =>
+        editorPlayModeController?.Subscribe(listener) ?? (() => {}),
+});
 
 function DisposeEditor() {
     if (isDisposed) {
@@ -129,9 +138,7 @@ async function MountRunningApplication(runningApplication) {
         commandHistory: editorCommandHistory,
         selection: editorSelection,
         fileStore,
-        canChangeActiveScene: () =>
-            !editorSceneAuthoringController?.IsBusy &&
-            !editorPlayModeController?.IsActive,
+        canChangeActiveScene: () => editorSceneChangePolicy.CanChangeScene(),
         logger: AstralLogger,
     });
     editorPlayModeController = new EditorPlayModeController({
@@ -139,10 +146,7 @@ async function MountRunningApplication(runningApplication) {
         sceneManager: runningApplication.SceneManager,
         documentAdapter: editorDocumentAdapter,
         selection: editorSelection,
-        canStart: () =>
-            !editorCommandHistory.IsBusy &&
-            !editorSceneAuthoringController?.IsBusy &&
-            !editorSceneWorkspace?.IsBusy,
+        canStart: () => editorSceneChangePolicy.CanStartPlayMode(),
         onExitPlayMode: () =>
             runningApplication.NotifyManifestReloadMayProceed(),
         logger: AstralLogger,
@@ -179,10 +183,7 @@ async function MountRunningApplication(runningApplication) {
         documentAdapter: editorDocumentAdapter,
         fileStore,
         onSceneSaved: () => runningApplication.NotifyManifestReloadMayProceed(),
-        canChangeScene: () =>
-            !editorSceneAuthoringController?.IsBusy &&
-            !editorPlayModeController?.IsActive,
-        playMode: editorPlayModeController,
+        sceneChangePolicy: editorSceneChangePolicy,
         logger: AstralLogger,
     });
     editorSceneDocumentController.Mount();
@@ -280,12 +281,12 @@ StartBrowserEditor({
     shouldDeferManifestReload: () =>
         Boolean(
             editorSceneWorkspace?.ActiveDocument?.documentSession.IsDirty ||
-                editorPlayModeController?.IsActive,
+                editorSceneChangePolicy.IsPlayModeActive,
         ),
     onManifestReloadDeferred: (isDeferred) => {
         const reloadStatus = root?.querySelector('[data-role="manifest-reload-status"]');
         if (reloadStatus) {
-            const deferredMessage = editorPlayModeController?.IsActive
+            const deferredMessage = editorSceneChangePolicy.IsPlayModeActive
                 ? "Asset refresh pending · stop play mode"
                 : "Asset refresh pending · save or discard the active scene";
             reloadStatus.textContent = isDeferred ? deferredMessage : "";

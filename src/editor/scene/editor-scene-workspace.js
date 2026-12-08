@@ -4,6 +4,8 @@ import { JsonFormat } from "../../serialization/json-format.js";
 import { GetAssetFileUrl } from "../shared/asset-file-url.js";
 import { EditorDocumentSession } from "../documents/editor-document-session.js";
 
+const PLAY_MODE_SCENE_CHANGE_MESSAGE = "Stop play mode before changing scenes.";
+
 function GetFileName(path) {
     return path.split("/").filter(Boolean).at(-1) ?? "Scene";
 }
@@ -158,7 +160,7 @@ export class EditorSceneWorkspace {
         this._RequireNotDisposed();
         if (this._playSession) {
             return Promise.reject(
-                new Error("Stop play mode before changing scenes."),
+                new Error(PLAY_MODE_SCENE_CHANGE_MESSAGE),
             );
         }
         if (
@@ -298,7 +300,7 @@ export class EditorSceneWorkspace {
         this._RequireNotDisposed();
         if (this._playSession) {
             return Promise.reject(
-                new Error("Stop play mode before changing scenes."),
+                new Error(PLAY_MODE_SCENE_CHANGE_MESSAGE),
             );
         }
         if (typeof fileName !== "string" || fileName.trim() === "") {
@@ -323,7 +325,7 @@ export class EditorSceneWorkspace {
             return false;
         }
         if (this._playSession) {
-            throw new Error("Stop play mode before changing scenes.");
+            throw new Error(PLAY_MODE_SCENE_CHANGE_MESSAGE);
         }
         const document = this._documents.get(documentId);
         if (!document) {
@@ -354,7 +356,7 @@ export class EditorSceneWorkspace {
             throw new Error("Play session is owned by a scene document.");
         }
         if (this._playSession && this._playSession.documentId !== documentId) {
-            throw new Error("Stop play mode before changing scenes.");
+            throw new Error(PLAY_MODE_SCENE_CHANGE_MESSAGE);
         }
         if (this._playSession?.session === playSession) {
             return Promise.resolve(true);
@@ -682,7 +684,7 @@ export class EditorSceneWorkspace {
 
     _RequireSceneCanChange() {
         if (this._playSession) {
-            throw new Error("Stop play mode before changing scenes.");
+            throw new Error(PLAY_MODE_SCENE_CHANGE_MESSAGE);
         }
         if (this._history.IsBusy || !this._canChangeActiveScene()) {
             throw new Error("Wait for the current editor action to finish.");

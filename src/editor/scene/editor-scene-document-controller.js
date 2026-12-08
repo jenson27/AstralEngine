@@ -4,6 +4,7 @@ import { AstralLogger } from "../../diagnostics/logger.js";
 import { JsonFormat } from "../../serialization/json-format.js";
 import { ProjectJsonConflictError } from "../documents/project-json-file-store.js";
 import { CloseOpenMenus } from "../ui/dom-utils.js";
+import { SceneAction } from "./editor-scene-change-policy.js";
 
 function SanitizeSceneName(sceneName) {
     return sceneName
@@ -34,9 +35,8 @@ export class EditorSceneDocumentController {
         documentWorkspace = null,
         documentAdapter,
         fileStore = null,
-        playMode = null,
+        sceneChangePolicy,
         onSceneSaved = () => {},
-        canChangeScene = () => true,
         logger = AstralLogger,
     }) {
         if (!(rootElement instanceof HTMLElement)) {
@@ -57,17 +57,16 @@ export class EditorSceneDocumentController {
                 "Editor scene document controller requires a document adapter.",
             );
         }
-        if (typeof canChangeScene !== "function") {
-            throw new TypeError(
-                "Editor scene document controller requires a scene change guard.",
-            );
-        }
         if (
-            playMode !== null &&
-            (!playMode || !("IsActive" in Object(playMode)) ||
-                typeof playMode.Subscribe !== "function")
+            !sceneChangePolicy ||
+            !("IsPlayModeActive" in Object(sceneChangePolicy)) ||
+            typeof sceneChangePolicy.CanChangeScene !== "function" ||
+            typeof sceneChangePolicy.GetPlayModeBlockMessage !== "function" ||
+            typeof sceneChangePolicy.Subscribe !== "function"
         ) {
-            throw new TypeError("Editor scene document controller requires a play mode controller.");
+            throw new TypeError(
+                "Editor scene document controller requires a scene change policy.",
+            );
         }
         if (
             fileStore !== null &&
@@ -85,9 +84,8 @@ export class EditorSceneDocumentController {
         this._documentWorkspace = documentWorkspace;
         this._documentAdapter = documentAdapter;
         this._fileStore = fileStore;
-        this._playMode = playMode;
+        this._sceneChangePolicy = sceneChangePolicy;
         this._onSceneSaved = onSceneSaved;
-        this._canChangeScene = canChangeScene;
         this._logger = logger;
         this._status = rootElement.querySelector("#engine-status");
         this._projectMenus = [
@@ -182,7 +180,7 @@ export class EditorSceneDocumentController {
         this._unsubscribeDocuments = this._documentWorkspace?.Subscribe(
             this._onWorkspaceChange,
         ) ?? null;
-        this._unsubscribePlayMode = this._playMode?.Subscribe(
+        this._unsubscribePlayMode = this._sceneChangePolicy.Subscribe(
             this._onWorkspaceChange,
         ) ?? null;
         this._UpdateEditorDocumentStatus();
@@ -192,8 +190,7 @@ export class EditorSceneDocumentController {
         if (this._isDisposed) {
             return;
         }
-        if (this._playMode?.IsActive) {
-            this._SetDocumentMessage("Stop play mode to open another scene.");
+        if (this._ShowPlayModeBlock(SceneAction.Open)) {
             return;
         }
 
@@ -246,7 +243,9 @@ export class EditorSceneDocumentController {
             this._documentWorkspace?.ActiveDocument ?? activeDocument;
         const isSceneActive =
             !activeEditorDocument || activeEditorDocument.kind === "scene";
-        const isPlayModeActive = Boolean(this._playMode?.IsActive);
+        const isPlayModeActive = Boolean(
+            this._sceneChangePolicy.IsPlayModeActive,
+        );
         if (this._saveButton) {
             this._saveButton.disabled =
                 !activeDocument || !isSceneActive || !this._fileStore || isPlayModeActive;
@@ -301,8 +300,7 @@ export class EditorSceneDocumentController {
         if (this._isDisposed) {
             return null;
         }
-        if (this._playMode?.IsActive) {
-            this._SetDocumentMessage("Stop play mode to create a scene.");
+        if (this._ShowPlayModeBlock(SceneAction.Create)) {
             return null;
         }
         try {
@@ -315,8 +313,7 @@ export class EditorSceneDocumentController {
     }
 
     async _SaveActiveScene() {
-        if (this._playMode?.IsActive) {
-            this._SetDocumentMessage("Stop play mode to save the scene.");
+        if (this._ShowPlayModeBlock(SceneAction.Save)) {
             return false;
         }
         const activeDocument = this._documentWorkspace?.ActiveDocument;
@@ -404,8 +401,7 @@ export class EditorSceneDocumentController {
         documentRecord = this._workspace.ActiveDocument,
         { suggestCopy = false } = {},
     ) {
-        if (this._playMode?.IsActive) {
-            this._SetDocumentMessage("Stop play mode to save the scene.");
+        if (this._ShowPlayModeBlock(SceneAction.Save)) {
             return;
         }
         if (!this._saveAsDialog || !documentRecord || !this._fileStore) {
@@ -433,8 +429,7 @@ export class EditorSceneDocumentController {
         if (button.dataset.sceneSaveAction !== "save") {
             return;
         }
-        if (this._playMode?.IsActive) {
-            this._SetDocumentMessage("Stop play mode to save the scene.");
+        if (this._ShowPlayModeBlock(SceneAction.Save)) {
             return;
         }
         const value = this._saveAsInput?.value.trim() ?? "";
@@ -505,10 +500,8 @@ export class EditorSceneDocumentController {
     }
 
     async _CloseEditorScene(documentId) {
-        if (!this._canChangeScene()) {
-            if (this._playMode?.IsActive) {
-                this._SetDocumentMessage("Stop play mode to close this scene.");
-            }
+        if (!this._sceneChangePolicy.CanChangeScene()) {
+            this._ShowPlayModeBlock(SceneAction.Close);
             return false;
         }
 
@@ -555,10 +548,8 @@ export class EditorSceneDocumentController {
     }
 
     _ActivateEditorScene(documentId) {
-        if (!this._canChangeScene()) {
-            if (this._playMode?.IsActive) {
-                this._SetDocumentMessage("Stop play mode to switch scenes.");
-            }
+        if (!this._sceneChangePolicy.CanChangeScene()) {
+            this._ShowPlayModeBlock(SceneAction.Switch);
             return;
         }
 
@@ -572,6 +563,16 @@ export class EditorSceneDocumentController {
             this._SetDocumentMessage(GetErrorMessage(error));
             this._LogError("Editor scene tab failed to activate.", error);
         }
+    }
+
+    _ShowPlayModeBlock(action) {
+        const message = this._sceneChangePolicy.GetPlayModeBlockMessage(action);
+        if (message === null) {
+            return false;
+        }
+
+        this._SetDocumentMessage(message);
+        return true;
     }
 
     _SetDocumentMessage(message) {

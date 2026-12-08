@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { EditorSceneChangePolicy } from "../../src/editor/scene/editor-scene-change-policy.js";
 import { EditorSceneDocumentController } from "../../src/editor/scene/editor-scene-document-controller.js";
 
 class FakeElement {
@@ -135,7 +136,7 @@ function InstallFakeDom() {
     };
 }
 
-function CreateFixture(context, { isPlayModeActive = true, canChangeScene = () => true } = {}) {
+function CreateFixture(context, { isPlayModeActive = true, isAuthoringBusy = false } = {}) {
     const restoreFakeDom = InstallFakeDom();
     const fakeWindow = globalThis.window;
     const documentStatus = new FakeElement("output");
@@ -212,6 +213,13 @@ function CreateFixture(context, { isPlayModeActive = true, canChangeScene = () =
             for (const listener of [...listeners]) listener();
         },
     };
+    const sceneChangePolicy = new EditorSceneChangePolicy({
+        isHistoryBusy: () => false,
+        isAuthoringBusy: () => isAuthoringBusy,
+        isWorkspaceBusy: () => false,
+        isPlayModeActive: () => playMode.IsActive,
+        subscribeToPlayMode: (listener) => playMode.Subscribe(listener),
+    });
     const saveCalls = { save: 0, create: 0 };
     const controller = new EditorSceneDocumentController({
         rootElement: root,
@@ -228,8 +236,7 @@ function CreateFixture(context, { isPlayModeActive = true, canChangeScene = () =
             Save() { saveCalls.save++; return { hash: "b".repeat(64) }; },
             Create() { saveCalls.create++; return { hash: "b".repeat(64) }; },
         },
-        canChangeScene,
-        playMode,
+        sceneChangePolicy,
         logger: { Error() {}, Warn() {} },
     });
     controller.Mount();
@@ -297,7 +304,7 @@ test("play mode blocks scene creation and asset opening with feedback", async (c
 });
 
 test("play mode explains blocked scene close and activation", async (context) => {
-    const fixture = CreateFixture(context, { canChangeScene: () => false });
+    const fixture = CreateFixture(context, { isAuthoringBusy: true });
     assert.equal(await fixture.controller.CloseDocument("scene-1"), false);
     assert.equal(fixture.workspaceCalls.close, 0);
     assert.equal(fixture.documentStatus.textContent, "Stop play mode to close this scene.");
