@@ -105,7 +105,7 @@ function InstallFakeDom(context) {
     });
 }
 
-function CreateFixture(context) {
+function CreateFixture(context, { includeStatus = true } = {}) {
     InstallFakeDom(context);
     const root = new FakeElement("main");
     for (const selector of [
@@ -117,6 +117,9 @@ function CreateFixture(context) {
         "#editor-save-scene-as",
         "#editor-file-menu",
     ]) root.selectors.set(selector, new FakeElement("div"));
+    if (!includeStatus) {
+        root.selectors.set('[data-role="editor-document-status"]', null);
+    }
 
     const sceneDocument = {
         id: "scene-1",
@@ -194,6 +197,12 @@ test("scene activation errors resolve false and preserve the active document", a
     assert.equal(loggerCalls.length, 1);
     assert.equal(loggerCalls[0][0], "Editor document activation was blocked.");
     assert.equal(loggerCalls[0][1].message, "Stop play mode to switch scenes.");
+});
+
+test("blocked scene activation returns false when the status element is absent", async (context) => {
+    const { workspace } = CreateFixture(context, { includeStatus: false });
+
+    assert.equal(await workspace.ActivateDocument("scene-1"), false);
 });
 
 test("sprite animation documents remain activatable when scene changes are blocked", async (context) => {

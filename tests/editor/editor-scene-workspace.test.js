@@ -239,6 +239,43 @@ test("attach and detach preserve authored dirty state and undo history", async (
     assert.equal(commandHistory.UndoLabel, authoredState.undoLabel);
 });
 
+test("detaching without its document disposes the play session and throws", async (context) => {
+    const { commandHistory, sceneManager, workspace } = CreateWorkspace();
+    context.after(() => workspace.Dispose());
+
+    const document = await workspace.OpenAssetScene(
+        "/assets/scenes/level.scene.json",
+        "scenes/level.scene.json",
+    );
+    const playSession = await sceneManager.LoadSceneDataSession({
+        name: "Level Play Copy",
+    });
+    await workspace.AttachPlaySession(document.id, playSession);
+    commandHistory.RecordApplied({
+        scene: playSession.Scene,
+        label: "Play edit",
+        undo: async () => {},
+        redo: async () => {},
+    });
+    workspace._documents.delete(document.id);
+
+    await assert.rejects(
+        async () => workspace.DetachPlaySession(),
+        {
+            name: "Error",
+            message: "Play mode document is no longer open.",
+        },
+    );
+
+    commandHistory.SetScene(playSession.Scene);
+    assert.equal(commandHistory.CanUndo, false);
+    assert.equal(workspace.PlaySession, null);
+    assert.throws(
+        () => sceneManager.ActivateSceneSession(playSession),
+        /Unknown scene session/,
+    );
+});
+
 test("play edits stay in the play copy and detach discards its history", async (context) => {
     const { commandHistory, sceneManager, workspace } = CreateWorkspace();
     context.after(() => workspace.Dispose());

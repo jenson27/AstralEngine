@@ -135,7 +135,9 @@ export class EditorDocumentWorkspace {
                 this._sceneWorkspace.ActivateDocument(documentId);
             } catch (error) {
                 AstralLogger.Warn("Editor document activation was blocked.", error);
-                this._status.textContent = error.message;
+                if (this._status) {
+                    this._status.textContent = error.message;
+                }
                 return false;
             }
         }

@@ -385,6 +385,13 @@ export class EditorSceneWorkspace {
 
         const document = this._documents.get(playSession.documentId);
         this._playSession = null;
+        if (!document) {
+            const playScene = playSession.session.Scene;
+            this._history.ForgetScene(playScene);
+            return this._sceneManager.DisposeSceneSession(playSession.session).then(() => {
+                throw new Error("Play mode document is no longer open.");
+            });
+        }
         this._sceneManager.ActivateSceneSession(document.sceneSession);
         this._history.ForgetScene(playSession.session.Scene);
         return this._sceneManager.DisposeSceneSession(playSession.session);
