@@ -2,6 +2,7 @@ import { AstralLogger } from "../../diagnostics/logger.js";
 import { AssetHandle } from "./asset-handle.js";
 import { AssetLease } from "./asset-lease.js";
 import { AssetDependencyResolver } from "./asset-dependency-resolver.js";
+import { CollectRejectedReasons } from "./asset-result-utils.js";
 
 function GetAssetMemoryDetails(asset) {
     if (Number.isSafeInteger(asset?.MemoryUsageBytes)) {
@@ -373,37 +374,9 @@ export class AssetManager {
     }
 
     async _CleanupStagedReload(transaction) {
-        const errors = [];
-
-        for (
-            let index = transaction.replacements.length - 1;
-            index >= 0;
-            index -= 1
-        ) {
-            const replacement = transaction.replacements[index];
-            const { entry, asset } = replacement;
-
-            try {
-                if (asset !== entry.asset && entry.loader.Release) {
-                    await entry.loader.Release(asset, entry.descriptor);
-                }
-            } catch (error) {
-                errors.push(error);
-            } finally {
-                this._memoryTracker?.ReleaseResource(
-                    replacement.memoryToken,
-                );
-            }
-        }
-
-        const leaseResults = await Promise.allSettled(
-            transaction.temporaryLeases.map((lease) => lease.Release()),
-        );
-
-        errors.push(
-            ...leaseResults
-                .filter((result) => result.status === "rejected")
-                .map((result) => result.reason),
+        const errors = await this._ReleaseReloadResources(
+            transaction,
+            false,
         );
 
         transaction.replacements.length = 0;
@@ -412,7 +385,7 @@ export class AssetManager {
         return errors;
     }
 
-    async _ReleaseCommittedReload(transaction) {
+    async _ReleaseReloadResources(transaction, isCommitted) {
         const errors = [];
 
         for (
@@ -421,22 +394,28 @@ export class AssetManager {
             index -= 1
         ) {
             const replacement = transaction.replacements[index];
+            const { entry } = replacement;
+            const asset = isCommitted
+                ? replacement.previousAsset
+                : replacement.asset;
+            const retainedAsset = isCommitted
+                ? replacement.asset
+                : entry.asset;
 
             try {
-                if (
-                    replacement.previousAsset !== replacement.asset &&
-                    replacement.entry.loader.Release
-                ) {
-                    await replacement.entry.loader.Release(
-                        replacement.previousAsset,
-                        replacement.entry.descriptor,
+                if (asset !== retainedAsset && entry.loader.Release) {
+                    await entry.loader.Release(
+                        asset,
+                        entry.descriptor,
                     );
                 }
             } catch (error) {
                 errors.push(error);
             } finally {
                 this._memoryTracker?.ReleaseResource(
-                    replacement.previousMemoryToken,
+                    isCommitted
+                        ? replacement.previousMemoryToken
+                        : replacement.memoryToken,
                 );
             }
         }
@@ -445,10 +424,15 @@ export class AssetManager {
             transaction.temporaryLeases.map((lease) => lease.Release()),
         );
 
-        errors.push(
-            ...leaseResults
-                .filter((result) => result.status === "rejected")
-                .map((result) => result.reason),
+        errors.push(...CollectRejectedReasons(leaseResults));
+
+        return errors;
+    }
+
+    async _ReleaseCommittedReload(transaction) {
+        const errors = await this._ReleaseReloadResources(
+            transaction,
+            true,
         );
 
         if (errors.length > 0) {
@@ -584,9 +568,7 @@ export class AssetManager {
             leases.map((lease) => lease.Release()),
         );
 
-        return results
-            .filter((result) => result.status === "rejected")
-            .map((result) => result.reason);
+        return CollectRejectedReasons(results);
     }
 
     _TrackAssetMemory(entry, asset) {

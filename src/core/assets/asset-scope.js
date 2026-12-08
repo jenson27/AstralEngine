@@ -1,3 +1,5 @@
+import { CollectRejectedReasons } from "./asset-result-utils.js";
+
 export class AssetScope {
     constructor(assetManager) {
         if (!assetManager || typeof assetManager.Acquire !== "function") {
@@ -155,9 +157,7 @@ export class AssetScope {
 
         this._state = "disposed";
 
-        const errors = releaseResults
-            .filter((result) => result.status === "rejected")
-            .map((result) => result.reason);
+        const errors = CollectRejectedReasons(releaseResults);
 
         if (errors.length > 0) {
             throw new AggregateError(
@@ -195,9 +195,7 @@ export class AssetScope {
             const releaseResults = await Promise.allSettled(
                 leasesToRelease.map((lease) => lease.Release()),
             );
-            const errors = releaseResults
-                .filter((result) => result.status === "rejected")
-                .map((result) => result.reason);
+            const errors = CollectRejectedReasons(releaseResults);
             if (errors.length > 0) {
                 throw new AggregateError(
                     errors,
