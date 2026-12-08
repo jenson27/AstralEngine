@@ -492,3 +492,21 @@ test("authoring errors are shown in the authoring status", (context) => {
         "The entity cannot be deleted.",
     );
 });
+
+test("unknown authoring actions do nothing, including inherited names", async (context) => {
+    const fixture = CreateFixture(context);
+    const unknownButton = new FakeElement("button");
+    unknownButton.dataset.authoringAction = "toString";
+    fixture.root.append(unknownButton);
+
+    fixture.root.Dispatch("click", { target: unknownButton });
+    await FlushAsyncHandler();
+
+    assert.deepEqual(fixture.calls.add, []);
+    assert.deepEqual(fixture.calls.remove, []);
+    assert.deepEqual(fixture.calls.delete, []);
+    assert.equal(
+        fixture.root.querySelector('[data-role="authoring-status"]').textContent,
+        "",
+    );
+});

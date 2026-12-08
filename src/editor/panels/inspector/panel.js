@@ -91,55 +91,6 @@ function ValidateDependencies(
 
 const NO_AUTHORING_ACTION = Symbol("no-authoring-action");
 
-function AddComponentAction(panel, selection) {
-    const typeId = panel._root.querySelector(
-        '[data-role="component-type"]',
-    ).value;
-    if (!typeId) {
-        return NO_AUTHORING_ACTION;
-    }
-
-    const values = panel._ReadComponentCreationValues();
-    const addOperation = panel._authoringController.AddComponent(
-        selection.scene,
-        selection.entityId,
-        typeId,
-        values,
-    );
-    panel._UpdateHistoryControls();
-    return addOperation;
-}
-
-function RemoveComponentAction(panel, selection, button) {
-    panel._authoringController.RemoveComponent(
-        selection.scene,
-        selection.entityId,
-        button.dataset.componentTypeId,
-    );
-}
-
-function DeleteEntityAction(panel, selection) {
-    panel._authoringController.DeleteEntity(
-        selection.scene,
-        selection.entityId,
-    );
-}
-
-const AUTHORING_ACTIONS = Object.freeze({
-    "add-component": Object.freeze({
-        invoke: AddComponentAction,
-        awaitResult: true,
-    }),
-    "remove-component": Object.freeze({
-        invoke: RemoveComponentAction,
-        awaitResult: false,
-    }),
-    "delete-entity": Object.freeze({
-        invoke: DeleteEntityAction,
-        awaitResult: false,
-    }),
-});
-
 export class InspectorPanel {
     constructor(
         sceneManager,
@@ -179,6 +130,22 @@ export class InspectorPanel {
         this._lastScene = null;
         this._lastEntityId = null;
         this._lastStructuralRevision = null;
+        // Only add-component is awaited; the other actions refresh in the same tick.
+        this._authoringActions = new Map([
+            ["add-component", {
+                invoke: (selection) => this._AddSelectedComponent(selection),
+                awaitResult: true,
+            }],
+            ["remove-component", {
+                invoke: (selection, button) =>
+                    this._RemoveComponent(selection, button),
+                awaitResult: false,
+            }],
+            ["delete-entity", {
+                invoke: (selection) => this._DeleteEntity(selection),
+                awaitResult: false,
+            }],
+        ]);
         this._editController = new InspectorEditController({
             sceneManager,
             selection,
@@ -319,24 +286,27 @@ export class InspectorPanel {
         this._StartRefreshTimer();
     }
 
-    _IsSelectionOnActiveScene(selection, scene) {
-        return selection?.scene === scene;
+    _EntityExists(scene, entityId) {
+        try {
+            scene.EntityManager.GetEntityName(entityId);
+            return true;
+        } catch {
+            return false;
+        }
     }
 
     _GetCurrentSelection() {
         const selection = this._selection.Current;
         const scene = this._sceneManager.ActiveScene;
-        if (!selection || !this._IsSelectionOnActiveScene(selection, scene)) {
+        if (!selection || selection.scene !== scene) {
             return null;
+        }
+        if (this._EntityExists(scene, selection.entityId)) {
+            return selection;
         }
 
-        try {
-            scene.EntityManager.GetEntityName(selection.entityId);
-            return selection;
-        } catch {
-            this._selection.Clear();
-            return null;
-        }
+        this._selection.Clear();
+        return null;
     }
 
     _Refresh(forceRebuild = false) {
@@ -407,12 +377,14 @@ export class InspectorPanel {
         );
         status.textContent = "";
         try {
-            const action = AUTHORING_ACTIONS[button.dataset.authoringAction];
+            const action = this._authoringActions.get(
+                button.dataset.authoringAction,
+            );
             if (!action) {
                 return;
             }
 
-            const actionResult = action.invoke(this, selection, button);
+            const actionResult = action.invoke(selection, button);
             if (actionResult === NO_AUTHORING_ACTION) {
                 return;
             }
@@ -425,6 +397,40 @@ export class InspectorPanel {
         } finally {
             this._UpdateHistoryControls();
         }
+    }
+
+    _AddSelectedComponent(selection) {
+        const typeId = this._root.querySelector(
+            '[data-role="component-type"]',
+        ).value;
+        if (!typeId) {
+            return NO_AUTHORING_ACTION;
+        }
+
+        const values = this._ReadComponentCreationValues();
+        const addOperation = this._authoringController.AddComponent(
+            selection.scene,
+            selection.entityId,
+            typeId,
+            values,
+        );
+        this._UpdateHistoryControls();
+        return addOperation;
+    }
+
+    _RemoveComponent(selection, button) {
+        this._authoringController.RemoveComponent(
+            selection.scene,
+            selection.entityId,
+            button.dataset.componentTypeId,
+        );
+    }
+
+    _DeleteEntity(selection) {
+        this._authoringController.DeleteEntity(
+            selection.scene,
+            selection.entityId,
+        );
     }
 
     _ReadComponentCreationValues() {
@@ -478,17 +484,9 @@ export class InspectorPanel {
             this._editController.IsBusy || this._authoringController.IsBusy;
         const selection = this._selection.Current;
         const activeScene = this._sceneManager.ActiveScene;
-        let hasCurrentSelection = this._IsSelectionOnActiveScene(
-            selection,
-            activeScene,
-        );
-        if (hasCurrentSelection) {
-            try {
-                activeScene.EntityManager.GetEntityName(selection.entityId);
-            } catch {
-                hasCurrentSelection = false;
-            }
-        }
+        const hasCurrentSelection =
+            selection?.scene === activeScene &&
+            this._EntityExists(activeScene, selection.entityId);
 
         undoButton.disabled = isBusy || !this._history.CanUndo;
         redoButton.disabled = isBusy || !this._history.CanRedo;
