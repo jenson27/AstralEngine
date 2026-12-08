@@ -18,6 +18,59 @@ async function RunCleanup(description, cleanup) {
     }
 }
 
+function ValidateBrowserRuntimeOptions({
+    platform,
+    renderer,
+    startSceneUrl,
+    createRuntimeModules,
+    createEngine,
+    createHotReloadClient,
+    shouldDeferManifestReload,
+    onManifestReloadDeferred,
+    onManifestReloaded,
+    signal,
+}) {
+    RequireMethod(platform, "Start", "a platform");
+    RequireMethod(platform, "Stop", "a platform");
+    RequireMethod(renderer, "Initialize", "a renderer");
+    RequireMethod(renderer, "Render", "a renderer");
+    RequireMethod(renderer, "Shutdown", "a renderer");
+
+    if (typeof startSceneUrl !== "string" || startSceneUrl.trim() === "") {
+        throw new TypeError("BrowserRuntime requires a start scene URL.");
+    }
+    if (typeof createRuntimeModules !== "function") {
+        throw new TypeError(
+            "BrowserRuntime requires a runtime modules factory.",
+        );
+    }
+    if (typeof createEngine !== "function") {
+        throw new TypeError("BrowserRuntime engine factory must be a function.");
+    }
+    if (typeof createHotReloadClient !== "function") {
+        throw new TypeError(
+            "BrowserRuntime hot-reload factory must be a function.",
+        );
+    }
+    if (typeof shouldDeferManifestReload !== "function") {
+        throw new TypeError("BrowserRuntime requires a manifest reload guard.");
+    }
+    if (typeof onManifestReloadDeferred !== "function") {
+        throw new TypeError("BrowserRuntime requires a deferred reload callback.");
+    }
+    if (typeof onManifestReloaded !== "function") {
+        throw new TypeError("BrowserRuntime requires a manifest reload callback.");
+    }
+    if (
+        signal !== null &&
+        (typeof signal.aborted !== "boolean" ||
+            typeof signal.addEventListener !== "function" ||
+            typeof signal.removeEventListener !== "function")
+    ) {
+        throw new TypeError("BrowserRuntime requires a valid abort signal.");
+    }
+}
+
 export class BrowserRuntime {
     constructor({
         platform,
@@ -35,45 +88,18 @@ export class BrowserRuntime {
         onManifestReloadDeferred = () => {},
         onManifestReloaded = () => {},
     }) {
-        RequireMethod(platform, "Start", "a platform");
-        RequireMethod(platform, "Stop", "a platform");
-        RequireMethod(renderer, "Initialize", "a renderer");
-        RequireMethod(renderer, "Render", "a renderer");
-        RequireMethod(renderer, "Shutdown", "a renderer");
-
-        if (typeof startSceneUrl !== "string" || startSceneUrl.trim() === "") {
-            throw new TypeError("BrowserRuntime requires a start scene URL.");
-        }
-        if (typeof createRuntimeModules !== "function") {
-            throw new TypeError(
-                "BrowserRuntime requires a runtime modules factory.",
-            );
-        }
-        if (typeof createEngine !== "function") {
-            throw new TypeError("BrowserRuntime engine factory must be a function.");
-        }
-        if (typeof createHotReloadClient !== "function") {
-            throw new TypeError(
-                "BrowserRuntime hot-reload factory must be a function.",
-            );
-        }
-        if (typeof shouldDeferManifestReload !== "function") {
-            throw new TypeError("BrowserRuntime requires a manifest reload guard.");
-        }
-        if (typeof onManifestReloadDeferred !== "function") {
-            throw new TypeError("BrowserRuntime requires a deferred reload callback.");
-        }
-        if (typeof onManifestReloaded !== "function") {
-            throw new TypeError("BrowserRuntime requires a manifest reload callback.");
-        }
-        if (
-            signal !== null &&
-            (typeof signal.aborted !== "boolean" ||
-                typeof signal.addEventListener !== "function" ||
-                typeof signal.removeEventListener !== "function")
-        ) {
-            throw new TypeError("BrowserRuntime requires a valid abort signal.");
-        }
+        ValidateBrowserRuntimeOptions({
+            platform,
+            renderer,
+            startSceneUrl,
+            createRuntimeModules,
+            createEngine,
+            createHotReloadClient,
+            shouldDeferManifestReload,
+            onManifestReloadDeferred,
+            onManifestReloaded,
+            signal,
+        });
 
         this._platform = platform;
         this._renderer = renderer;
@@ -195,45 +221,9 @@ export class BrowserRuntime {
             await this._sceneManager.LoadScene(this._startSceneUrl);
             this._RequireNotDisposed();
 
-            this._hotReloadClient = this._createHotReloadClient(
-                this._assetRuntime,
-                this._sceneManager,
-                {
-                    canReloadManifest: () =>
-                        !this._shouldDeferManifestReload(),
-                    onManifestReloadDeferred: (isDeferred) =>
-                        this._onManifestReloadDeferred(isDeferred),
-                    onManifestReloaded: () => this._onManifestReloaded(),
-                },
-            );
-            this._hotReloadClient.Connect();
+            this._CreateHotReloadClient();
             this._inputSource.Start();
-            this._engine = this._createEngine(
-                this._renderer,
-                (deltaTime, elapsedTime, diagnostics) => {
-                    this._inputManager.Update();
-                    this._sceneManager.FixedUpdate(
-                        deltaTime,
-                        elapsedTime,
-                        diagnostics,
-                    );
-                },
-                (interpolationAlpha, diagnostics) => {
-                    this._hotReloadClient.CommitAtFrameBoundary();
-
-                    if (this._sceneManager.ActiveScene) {
-                        this._sceneManager.PrepareRender(
-                            interpolationAlpha,
-                            this._platform.Canvas.width /
-                                this._platform.Canvas.height,
-                            diagnostics,
-                        );
-                    } else {
-                        this._renderer.ClearRenderItems();
-                    }
-                },
-                { profiler: this._profiler, memoryTracker: this._memoryTracker },
-            );
+            this._CreateEngine();
             this._engine.Start();
 
             AstralLogger.Info("Scene loaded and WebGPU ready.", {
@@ -251,6 +241,50 @@ export class BrowserRuntime {
             await this._CleanupResources();
             throw error;
         }
+    }
+
+    _CreateHotReloadClient() {
+        this._hotReloadClient = this._createHotReloadClient(
+            this._assetRuntime,
+            this._sceneManager,
+            {
+                canReloadManifest: () =>
+                    !this._shouldDeferManifestReload(),
+                onManifestReloadDeferred: (isDeferred) =>
+                    this._onManifestReloadDeferred(isDeferred),
+                onManifestReloaded: () => this._onManifestReloaded(),
+            },
+        );
+        this._hotReloadClient.Connect();
+    }
+
+    _CreateEngine() {
+        this._engine = this._createEngine(
+            this._renderer,
+            (deltaTime, elapsedTime, diagnostics) => {
+                this._inputManager.Update();
+                this._sceneManager.FixedUpdate(
+                    deltaTime,
+                    elapsedTime,
+                    diagnostics,
+                );
+            },
+            (interpolationAlpha, diagnostics) => {
+                this._hotReloadClient.CommitAtFrameBoundary();
+
+                if (this._sceneManager.ActiveScene) {
+                    this._sceneManager.PrepareRender(
+                        interpolationAlpha,
+                        this._platform.Canvas.width /
+                            this._platform.Canvas.height,
+                        diagnostics,
+                    );
+                } else {
+                    this._renderer.ClearRenderItems();
+                }
+            },
+            { profiler: this._profiler, memoryTracker: this._memoryTracker },
+        );
     }
 
     Dispose() {
