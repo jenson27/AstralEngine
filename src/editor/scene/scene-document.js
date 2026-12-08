@@ -4,11 +4,6 @@ import {
     GetFileName,
 } from "../shared/asset-file-url.js";
 
-export {
-    GetAssetRelativePath as GetSceneDocumentRelativePath,
-    GetFileName as GetSceneDocumentTitle,
-};
-
 export class SceneDocument {
     constructor({
         id,
@@ -68,8 +63,12 @@ export class SceneDocument {
         return this._documentSession;
     }
 
+    // The workspace calls this after indexing the document,
+    // because Subscribe notifies the listener immediately.
     SubscribeToDocumentChanges() {
-        this._SubscribeToDocumentChanges();
+        this._unsubscribeDocument = this._documentSession.Subscribe(
+            this._onDocumentChange,
+        );
     }
 
     StartFileHashLoad(fileStore = this._fileStore, logger = this._logger) {
@@ -114,7 +113,7 @@ export class SceneDocument {
             this._history,
             sceneSession.Scene,
         );
-        this._SubscribeToDocumentChanges();
+        this.SubscribeToDocumentChanges();
     }
 
     MarkSavedAt(relativePath, fileHash, savedRevision) {
@@ -136,12 +135,6 @@ export class SceneDocument {
         this._unsubscribeDocument?.();
         this._documentSession.Dispose();
         this._history.ForgetScene(this._sceneSession.Scene);
-    }
-
-    _SubscribeToDocumentChanges() {
-        this._unsubscribeDocument = this._documentSession.Subscribe(
-            this._onDocumentChange,
-        );
     }
 
     async _LoadFileHash(fileStore, logger) {

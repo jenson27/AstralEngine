@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-    GetSceneDocumentRelativePath,
-    GetSceneDocumentTitle,
-    SceneDocument,
-} from "../../src/editor/scene/scene-document.js";
+import { SceneDocument } from "../../src/editor/scene/scene-document.js";
 
 class FakeHistory {
     constructor(events) {
@@ -71,24 +67,6 @@ function CreateFixture({
         sceneSession,
     };
 }
-
-test("scene document path helpers preserve title and asset URL parsing", () => {
-    assert.equal(
-        GetSceneDocumentTitle("scenes/level.scene.json"),
-        "level.scene.json",
-    );
-    assert.equal(GetSceneDocumentTitle("scenes/"), "scenes");
-    assert.equal(GetSceneDocumentTitle(""), "Scene");
-    assert.equal(
-        GetSceneDocumentRelativePath(
-            "/assets/folder%20name/level.scene.json",
-        ),
-        "folder name/level.scene.json",
-    );
-    assert.equal(GetSceneDocumentRelativePath("/other/level.scene.json"), null);
-    assert.equal(GetSceneDocumentRelativePath(null), null);
-    assert.equal(GetSceneDocumentRelativePath("/assets/folder/%zz"), "folder/%zz");
-});
 
 test("SceneDocument exposes read-only document fields", () => {
     const { document, sceneSession } = CreateFixture();
