@@ -113,6 +113,8 @@ export class HotReloadClient {
         this._pendingAssetIds = new Set();
         this._pendingSceneUrls = new Set();
         this._pendingManifestReload = false;
+        // Busy covers asset staging, scene reloads, and manifest swaps.
+        // Ready waits for a frame-boundary commit; manifest reloading coalesces events.
         this._isReloadBusy = false;
         this._isManifestReloading = false;
         this._isManifestReloadDeferred = false;
@@ -378,9 +380,91 @@ export class HotReloadClient {
         this._ProcessPendingReloads();
     }
 
+    _RestoreAssetRuntime(catalog, manager) {
+        this._assetRuntime.catalog = catalog;
+        this._assetRuntime.manager = manager;
+    }
+
+    async _FetchCandidateCatalog() {
+        const response = await this._fetchFunction(
+            this._manifestUrl,
+            { cache: "no-store" },
+        );
+        if (!response?.ok) {
+            throw new Error(
+                `Could not fetch asset manifest. HTTP ${response?.status ?? "unknown"}.`,
+            );
+        }
+
+        const candidateCatalog = new AssetCatalog();
+        candidateCatalog.RegisterManifest(await response.json());
+        return candidateCatalog;
+    }
+
+    _HandleManifestSceneLoadFailure(
+        error,
+        previousScene,
+        previousCatalog,
+        previousManager,
+    ) {
+        if (this._sceneManager.ActiveScene === previousScene) {
+            this._RestoreAssetRuntime(previousCatalog, previousManager);
+            return false;
+        }
+
+        this._logger.Error(
+            "Manifest reload switched scenes, but previous scene cleanup failed.",
+            error,
+        );
+        return true;
+    }
+
+    _RestoreAssetRuntimeIfSceneUnchanged(
+        previousScene,
+        previousCatalog,
+        previousManager,
+    ) {
+        if (this._sceneManager.ActiveScene !== previousScene) {
+            return false;
+        }
+
+        this._RestoreAssetRuntime(previousCatalog, previousManager);
+        return true;
+    }
+
+    _HandleManifestReloadFailure(
+        error,
+        previousScene,
+        previousCatalog,
+        previousManager,
+        candidateRuntimeActive,
+    ) {
+        if (
+            candidateRuntimeActive &&
+            this._sceneManager.ActiveScene === previousScene
+        ) {
+            this._RestoreAssetRuntime(previousCatalog, previousManager);
+        }
+
+        this._logger.Error(
+            "Manifest hot reload failed. The current asset runtime remains active.",
+            error,
+        );
+    }
+
+    _NotifyManifestReloaded(sceneUrl) {
+        this._logger.Info?.("Asset manifest hot reloaded.", {
+            sceneUrl,
+        });
+        try {
+            this._onManifestReloaded();
+        } catch (callbackError) {
+            this._logger.Error("Manifest reload notification failed.", callbackError);
+        }
+    }
+
     async _ReloadPendingManifest() {
         const sceneUrl = this._sceneManager.ActiveSceneUrl;
-
         if (!sceneUrl) {
             return;
         }
@@ -388,30 +472,31 @@ export class HotReloadClient {
         const previousScene = this._sceneManager.ActiveScene;
         const previousCatalog = this._assetRuntime.catalog;
         const previousManager = this._assetRuntime.manager;
-        let candidateRuntimeActive = false;
         this._isReloadBusy = true;
         this._isManifestReloading = true;
+        return this._ReloadManifestScene(
+            sceneUrl,
+            previousScene,
+            previousCatalog,
+            previousManager,
+        );
+    }
+
+    async _ReloadManifestScene(
+        sceneUrl,
+        previousScene,
+        previousCatalog,
+        previousManager,
+    ) {
+        let candidateRuntimeActive = false;
 
         try {
-            const response = await this._fetchFunction(
-                this._manifestUrl,
-                { cache: "no-store" },
-            );
-
-            if (!response?.ok) {
-                throw new Error(
-                    `Could not fetch asset manifest. HTTP ${response?.status ?? "unknown"}.`,
-                );
-            }
-
-            const candidateCatalog = new AssetCatalog();
-            candidateCatalog.RegisterManifest(await response.json());
+            const candidateCatalog = await this._FetchCandidateCatalog();
             const candidateManager = new AssetManager(
                 candidateCatalog,
                 this._assetRuntime.loaderRegistry,
                 this._assetRuntime.memoryTracker,
             );
-
             this._assetRuntime.catalog = candidateCatalog;
             this._assetRuntime.manager = candidateManager;
             candidateRuntimeActive = true;
@@ -419,48 +504,40 @@ export class HotReloadClient {
             try {
                 await this._sceneManager.LoadScene(sceneUrl);
             } catch (error) {
-                if (this._sceneManager.ActiveScene === previousScene) {
-                    this._assetRuntime.catalog = previousCatalog;
-                    this._assetRuntime.manager = previousManager;
+                if (
+                    !this._HandleManifestSceneLoadFailure(
+                        error,
+                        previousScene,
+                        previousCatalog,
+                        previousManager,
+                    )
+                ) {
                     candidateRuntimeActive = false;
                     throw error;
                 }
-
-                this._logger.Error(
-                    "Manifest reload switched scenes, but previous scene cleanup failed.",
-                    error,
-                );
             }
 
-            if (this._sceneManager.ActiveScene === previousScene) {
-                this._assetRuntime.catalog = previousCatalog;
-                this._assetRuntime.manager = previousManager;
+            if (
+                this._RestoreAssetRuntimeIfSceneUnchanged(
+                    previousScene,
+                    previousCatalog,
+                    previousManager,
+                )
+            ) {
                 candidateRuntimeActive = false;
                 throw new Error(
                     "Manifest reload did not replace the active scene.",
                 );
             }
 
-            this._logger.Info?.("Asset manifest hot reloaded.", {
-                sceneUrl,
-            });
-            try {
-                this._onManifestReloaded();
-            } catch (callbackError) {
-                this._logger.Error("Manifest reload notification failed.", callbackError);
-            }
+            this._NotifyManifestReloaded(sceneUrl);
         } catch (error) {
-            if (
-                candidateRuntimeActive &&
-                this._sceneManager.ActiveScene === previousScene
-            ) {
-                this._assetRuntime.catalog = previousCatalog;
-                this._assetRuntime.manager = previousManager;
-            }
-
-            this._logger.Error(
-                "Manifest hot reload failed. The current asset runtime remains active.",
+            this._HandleManifestReloadFailure(
                 error,
+                previousScene,
+                previousCatalog,
+                previousManager,
+                candidateRuntimeActive,
             );
         } finally {
             this._isManifestReloading = false;
