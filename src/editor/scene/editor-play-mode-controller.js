@@ -93,9 +93,7 @@ export class EditorPlayModeController {
         this._onExitPlayMode = onExitPlayMode;
         this._logger = logger;
         this._state = PlayModeState.Edit;
-        this._playSession = null;
         this._playData = null;
-        this._documentId = null;
         this._listeners = new Set();
         this._isDisposed = false;
     }
@@ -111,7 +109,7 @@ export class EditorPlayModeController {
     IsSimulationEnabled(scene) {
         return (
             this._state === PlayModeState.Playing &&
-            scene === this._playSession?.Scene
+            scene === this._sceneWorkspace.PlaySession?.session.Scene
         );
     }
 
@@ -139,43 +137,24 @@ export class EditorPlayModeController {
         }
 
         const authoredScene = document.sceneSession.Scene;
-        const selectedEntityId =
-            this._selection.Current?.scene === authoredScene
-                ? this._selection.Current.entityId
-                : null;
+        const selectedEntityId = this._GetSelectedEntityId(authoredScene);
         this._SetState(PlayModeState.Starting);
 
         let session = null;
         try {
             this._playData = this._documentAdapter.Serialize(authoredScene);
-            this._documentId = document.id;
-            session = await this._sceneManager.LoadSceneDataSession(
-                this._playData,
-            );
-
-            if (this._isDisposed) {
-                await this._sceneManager.DisposeSceneSession(session);
-                return false;
-            }
-
-            await this._sceneWorkspace.AttachPlaySession(
+            return await this._LoadAndAttachCopy(
                 document.id,
-                session,
+                this._playData,
+                selectedEntityId,
+                (loadedSession) => {
+                    session = loadedSession;
+                },
             );
-            if (this._isDisposed) {
-                return false;
-            }
-
-            this._playSession = session;
-            this._RestoreSelection(session.Scene, selectedEntityId);
-            this._SetState(PlayModeState.Playing);
-            return true;
         } catch (error) {
             this._logger.Error("Play mode failed to start.", error);
             await this._DisposeUnattachedSession(session);
             this._playData = null;
-            this._documentId = null;
-            this._playSession = null;
             this._SetState(PlayModeState.Edit);
             this._Notify({
                 type: "error",
@@ -214,18 +193,13 @@ export class EditorPlayModeController {
             return false;
         }
 
-        const playScene = this._playSession?.Scene;
-        const selectedEntityId =
-            this._selection.Current?.scene === playScene
-                ? this._selection.Current.entityId
-                : null;
+        const playScene = this._sceneWorkspace.PlaySession?.session.Scene;
+        const selectedEntityId = this._GetSelectedEntityId(playScene);
         const authoredScene =
             this._sceneWorkspace.ActiveDocument?.sceneSession.Scene ?? null;
         const disposal = this._sceneWorkspace.DetachPlaySession();
 
-        this._playSession = null;
         this._playData = null;
-        this._documentId = null;
         if (authoredScene) {
             this._RestoreSelection(authoredScene, selectedEntityId);
         }
@@ -256,39 +230,25 @@ export class EditorPlayModeController {
         }
 
         const previousState = this._state;
-        const previousSession = this._playSession;
-        const selectedEntityId =
-            this._selection.Current?.scene === previousSession?.Scene
-                ? this._selection.Current.entityId
-                : null;
+        const playSession = this._sceneWorkspace.PlaySession;
+        const selectedEntityId = this._GetSelectedEntityId(
+            playSession?.session.Scene,
+        );
         this._SetState(PlayModeState.Starting);
 
         let session = null;
         try {
-            session = await this._sceneManager.LoadSceneDataSession(
+            return await this._LoadAndAttachCopy(
+                playSession.documentId,
                 this._playData,
+                selectedEntityId,
+                (loadedSession) => {
+                    session = loadedSession;
+                },
             );
-            if (this._isDisposed) {
-                await this._sceneManager.DisposeSceneSession(session);
-                return false;
-            }
-
-            await this._sceneWorkspace.AttachPlaySession(
-                this._documentId,
-                session,
-            );
-            if (this._isDisposed) {
-                return false;
-            }
-
-            this._playSession = session;
-            this._RestoreSelection(session.Scene, selectedEntityId);
-            this._SetState(PlayModeState.Playing);
-            return true;
         } catch (error) {
             this._logger.Error("Play mode failed to restart.", error);
             await this._DisposeUnattachedSession(session);
-            this._playSession = previousSession;
             this._SetState(previousState);
             this._Notify({
                 type: "error",
@@ -320,6 +280,30 @@ export class EditorPlayModeController {
                 this._logger.Error("Play mode listener failed.", error);
             }
         }
+    }
+
+    async _LoadAndAttachCopy(documentId, data, selectedEntityId, onSessionLoaded) {
+        const session = await this._sceneManager.LoadSceneDataSession(data);
+        onSessionLoaded(session);
+        if (this._isDisposed) {
+            await this._sceneManager.DisposeSceneSession(session);
+            return false;
+        }
+
+        await this._sceneWorkspace.AttachPlaySession(documentId, session);
+        if (this._isDisposed) {
+            return false;
+        }
+
+        this._RestoreSelection(session.Scene, selectedEntityId);
+        this._SetState(PlayModeState.Playing);
+        return true;
+    }
+
+    _GetSelectedEntityId(scene) {
+        return this._selection.Current?.scene === scene
+            ? this._selection.Current.entityId
+            : null;
     }
 
     _RestoreSelection(scene, entityId) {
