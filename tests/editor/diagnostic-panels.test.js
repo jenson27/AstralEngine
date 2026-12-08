@@ -521,6 +521,102 @@ test("memory panel shows dropped events and supports snapshot comparison", (cont
     );
 });
 
+function StubIntervals() {
+    const previousSetInterval = globalThis.setInterval;
+    const previousClearInterval = globalThis.clearInterval;
+    const started = [];
+    const cleared = [];
+    let nextId = 1;
+
+    globalThis.setInterval = (callback, interval) => {
+        const id = nextId++;
+        started.push({ id, callback, interval });
+        return id;
+    };
+    globalThis.clearInterval = (id) => cleared.push(id);
+
+    return {
+        started,
+        cleared,
+        restore() {
+            globalThis.setInterval = previousSetInterval;
+            globalThis.clearInterval = previousClearInterval;
+        },
+    };
+}
+
+function CreateHierarchyFixture(context, { hidden = false } = {}) {
+    InstallFakeDom(context);
+    const intervals = StubIntervals();
+    const scene = new Scene("Test Scene");
+    scene.EntityManager.CreateEntity("00000000-0000-4000-8000-000000000001", "Main Camera");
+    scene.Initialize();
+    const sceneManager = {
+        ActiveScene: scene,
+        LoadScene() {},
+        FixedUpdate() {},
+    };
+    const root = CreateRoot([
+        ['[data-role="scene-name"]'],
+        ['[data-role="entities"]'],
+        ['[data-role="empty"]'],
+        ['[data-action="create-entity"]'],
+    ]);
+    const host = new FakeElement("section");
+    host.hidden = hidden;
+    host.append(root);
+    const selection = new EditorSelection();
+    const authoringController = {
+        IsBusy: false,
+        CreateEntity() {},
+        DeleteEntity() {},
+    };
+    const panel = new SceneHierarchyPanel(
+        sceneManager,
+        selection,
+        root,
+        authoringController,
+    );
+    context.after(() => {
+        panel.Dispose();
+        intervals.restore();
+    });
+    return { host, intervals, panel, root };
+}
+
+test("hierarchy refresh starts when a hidden panel is shown", (context) => {
+    const { host, intervals, panel, root } = CreateHierarchyFixture(context, {
+        hidden: true,
+    });
+
+    assert.equal(intervals.started.length, 0);
+    panel.OnHide();
+    host.hidden = false;
+    panel.OnShow();
+
+    assert.equal(intervals.started.length, 1);
+    assert.equal(intervals.started[0].interval, 500);
+    assert.equal(root.querySelector('[data-role="scene-name"]').textContent, "Test Scene");
+});
+
+test("hierarchy panel stops polling when hidden", (context) => {
+    const { intervals, panel } = CreateHierarchyFixture(context);
+    const intervalId = intervals.started[0].id;
+
+    panel.OnHide();
+
+    assert.deepEqual(intervals.cleared, [intervalId]);
+});
+
+test("hierarchy panel clears its interval on dispose", (context) => {
+    const { intervals, panel } = CreateHierarchyFixture(context);
+    const intervalId = intervals.started[0].id;
+
+    panel.Dispose();
+
+    assert.deepEqual(intervals.cleared, [intervalId]);
+});
+
 test("hierarchy panel selects a real scene entity without a false disclosure control", async (context) => {
     InstallFakeDom(context);
     const entityId = "00000000-0000-4000-8000-000000000001";

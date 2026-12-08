@@ -42,6 +42,7 @@ export class SceneHierarchyPanel {
         this._root = rootElement;
         this._root.classList.add("hierarchy-panel");
         this._refreshTimer = null;
+        this._isVisible = true;
         this._lastScene = undefined;
         this._lastStructureRevision = null;
         this._lastEntityNameRevision = null;
@@ -70,14 +71,27 @@ export class SceneHierarchyPanel {
     }
 
     Dispose() {
-        if (this._refreshTimer !== null) {
-            globalThis.clearInterval(this._refreshTimer);
-            this._refreshTimer = null;
-        }
+        this._isVisible = false;
+        this._StopRefreshTimer();
 
         this._root.removeEventListener("click", this._onClick);
         this._unsubscribeSelection?.();
         this._unsubscribeSelection = null;
+    }
+
+    OnHide() {
+        this._isVisible = false;
+        this._StopRefreshTimer();
+    }
+
+    OnShow() {
+        if (this._isVisible) {
+            return;
+        }
+
+        this._isVisible = true;
+        this._Refresh();
+        this._StartRefreshTimer();
     }
 
     _CanPoll() {
@@ -85,15 +99,31 @@ export class SceneHierarchyPanel {
     }
 
     _UpdateRefreshTimer() {
-        if (this._CanPoll() && this._refreshTimer === null) {
-            this._refreshTimer = globalThis.setInterval(
-                () => this._Refresh(),
-                500,
-            );
-        } else if (!this._CanPoll() && this._refreshTimer !== null) {
-            globalThis.clearInterval(this._refreshTimer);
-            this._refreshTimer = null;
+        if (this._CanPoll()) {
+            this._StartRefreshTimer();
+        } else {
+            this._StopRefreshTimer();
         }
+    }
+
+    _StartRefreshTimer() {
+        if (this._refreshTimer !== null) {
+            return;
+        }
+
+        this._refreshTimer = globalThis.setInterval(
+            () => this._Refresh(),
+            500,
+        );
+    }
+
+    _StopRefreshTimer() {
+        if (this._refreshTimer === null) {
+            return;
+        }
+
+        globalThis.clearInterval(this._refreshTimer);
+        this._refreshTimer = null;
     }
 
     _HandleClick(event) {
