@@ -1,3 +1,4 @@
+import { PROJECT_ASSETS_CHANGED_EVENT } from "../../shared/project-constants.js";
 import { AstralLogger } from "../../../diagnostics/logger.js";
 import { GetAssetFileUrl } from "./asset-browser-model.js";
 import { AssetBrowserDirectoryState } from "./asset-browser-directory-state.js";
@@ -56,7 +57,7 @@ export class AssetBrowserPanel {
         });
         this._onProjectAssetsChanged = () => void this.Refresh();
         this._eventTarget?.addEventListener(
-            "astral:project-assets-changed",
+            PROJECT_ASSETS_CHANGED_EVENT,
             this._onProjectAssetsChanged,
         );
         this._directoryState = new AssetBrowserDirectoryState({
@@ -89,7 +90,7 @@ export class AssetBrowserPanel {
         this._isDisposed = true;
         this._refreshRevision += 1;
         this._eventTarget?.removeEventListener(
-            "astral:project-assets-changed",
+            PROJECT_ASSETS_CHANGED_EVENT,
             this._onProjectAssetsChanged,
         );
         this._directoryState.Dispose();

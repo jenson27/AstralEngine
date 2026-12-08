@@ -1,3 +1,4 @@
+import { PROJECT_ASSETS_CHANGED_EVENT } from "../shared/project-constants.js";
 import { AstralLogger } from "../../diagnostics/logger.js";
 import { ProjectJsonConflictError } from "../documents/project-json-file-store.js";
 import { CloseOpenMenus } from "../ui/dom-utils.js";
@@ -143,7 +144,7 @@ export class SpriteAnimationEditorDocumentController {
             }
             this._conflicts.delete(document.Id);
             globalThis.window?.dispatchEvent?.(
-                new Event("astral:project-assets-changed"),
+                new Event(PROJECT_ASSETS_CHANGED_EVENT),
             );
             this._setMessage(wasDraft ? "Created in project." : "Saved to project.");
             return true;

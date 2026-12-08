@@ -1,3 +1,4 @@
+import { SHA256_HEX_PATTERN } from "../shared/project-constants.js";
 import { AstralLogger } from "../../diagnostics/logger.js";
 import { JsonFormat } from "../../serialization/json-format.js";
 import { GetAssetFileUrl } from "../shared/asset-file-url.js";
@@ -263,7 +264,7 @@ export class EditorSceneWorkspace {
         if (
             typeof relativePath !== "string" ||
             relativePath.trim() === "" ||
-            !/^[a-f0-9]{64}$/.test(fileHash ?? "")
+            !SHA256_HEX_PATTERN.test(fileHash ?? "")
         ) {
             throw new TypeError("Saved scene path and hash are invalid.");
         }

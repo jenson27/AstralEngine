@@ -1,3 +1,4 @@
+import { GetErrorMessage } from "../../shared/error-message.js";
 import { CreateElement } from "../../ui/dom-utils.js";
 import { AstralLogger } from "../../../diagnostics/logger.js";
 import {
@@ -141,7 +142,7 @@ export class InspectorComponentView {
             const status = this._root.querySelector(
                 '[data-role="authoring-status"]',
             );
-            status.textContent = this._GetErrorMessage(error);
+            status.textContent = GetErrorMessage(error);
         }
     }
 
@@ -521,9 +522,5 @@ export class InspectorComponentView {
         } else {
             input.value = String(value);
         }
-    }
-
-    _GetErrorMessage(error) {
-        return error instanceof Error ? error.message : String(error);
     }
 }

@@ -1,3 +1,4 @@
+import { GetErrorMessage } from "../../shared/error-message.js";
 import { EditorCommandHistory } from "../../state/editor-command-history.js";
 import { InspectorEditController } from "./edit-controller.js";
 import { InspectorComponentView } from "./component-view.js";
@@ -390,7 +391,7 @@ export class InspectorPanel {
             }
             this._Refresh(true);
         } catch (error) {
-            status.textContent = this._GetErrorMessage(error);
+            status.textContent = GetErrorMessage(error);
         } finally {
             this._UpdateHistoryControls();
         }
@@ -420,7 +421,7 @@ export class InspectorPanel {
             }
             this._Refresh();
         } catch (error) {
-            status.textContent = this._GetErrorMessage(error);
+            status.textContent = GetErrorMessage(error);
         }
     }
 
@@ -534,7 +535,7 @@ export class InspectorPanel {
                 fieldId,
             );
             if (input.isConnected) {
-                this._SetFieldError(fieldId, this._GetErrorMessage(error));
+                this._SetFieldError(fieldId, GetErrorMessage(error));
             }
         }
     }
@@ -564,9 +565,5 @@ export class InspectorPanel {
 
     _SyncValues(scene, entityId) {
         this._componentView.SyncValues(scene, entityId);
-    }
-
-    _GetErrorMessage(error) {
-        return error instanceof Error ? error.message : String(error);
     }
 }

@@ -1,3 +1,4 @@
+import { GetErrorMessage } from "../shared/error-message.js";
 import { AstralLogger } from "../../diagnostics/logger.js";
 import { GlbModelLoader } from "../../graphics/assets/glb-model-loader.js";
 import { CookConvexCollider3D, CookStaticMeshCollider3D } from "../../physics/3d/shapes/physics-shape-cooker-3d.js";
@@ -183,7 +184,7 @@ export class PhysicsColliderCookerController {
                     definition: null,
                     fileHash: null,
                     stale: true,
-                    sourceError: error instanceof Error ? error.message : String(error),
+                    sourceError: GetErrorMessage(error),
                 };
             }
         }));
@@ -246,7 +247,7 @@ export class PhysicsColliderCookerController {
         } catch (error) {
             AstralLogger.Error("Physics collider source import failed.", {
                 sourceAssetId,
-                error: error instanceof Error ? error.message : String(error),
+                error: GetErrorMessage(error),
             });
             throw error;
         } finally {

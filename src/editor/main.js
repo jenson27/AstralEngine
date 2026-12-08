@@ -1,5 +1,8 @@
 // Starts the editor shell and mounts its registered panels.
 
+import { GetErrorMessage } from "./shared/error-message.js";
+import { PROJECT_ASSETS_CHANGED_EVENT } from "./shared/project-constants.js";
+
 import { StartBrowserEditor } from "../browser/browser-application.js";
 import { AstralLogger } from "../diagnostics/logger.js";
 import { MemoryTracker } from "../diagnostics/profiling/memory-tracker.js";
@@ -249,7 +252,7 @@ function HandleEditorStartupFailure(error) {
     }
 
     const message =
-        error instanceof Error ? error.message : String(error);
+        GetErrorMessage(error);
 
     DisposeEditor();
     AstralLogger.Error("Editor startup failed.", error);
@@ -293,7 +296,7 @@ StartBrowserEditor({
         }
     },
     onManifestReloaded: () =>
-        window.dispatchEvent(new Event("astral:project-assets-changed")),
+        window.dispatchEvent(new Event(PROJECT_ASSETS_CHANGED_EVENT)),
 })
     .then(MountRunningApplication)
     .catch(HandleEditorStartupFailure);

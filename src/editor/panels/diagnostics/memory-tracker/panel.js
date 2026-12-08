@@ -1,3 +1,4 @@
+import { GetErrorMessage } from "../../../shared/error-message.js";
 import {
     BuildFilterOptions,
     CreateEmptyMessage,
@@ -406,7 +407,7 @@ export class MemoryTrackerPanel {
             );
         } catch (error) {
             output.textContent =
-                error instanceof Error ? error.message : String(error);
+                GetErrorMessage(error);
         }
     }
 

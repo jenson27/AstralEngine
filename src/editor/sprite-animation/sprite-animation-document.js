@@ -1,3 +1,4 @@
+import { SHA256_HEX_PATTERN } from "../shared/project-constants.js";
 import { SpriteAnimationAsset } from "../../graphics/sprite-animation-asset.js";
 
 const MAX_HISTORY = 100;
@@ -470,7 +471,7 @@ export class SpriteAnimationDocument {
     }
 
     MarkSaved(hash, savedDefinition, manifestDescriptor = this._manifestDescriptor) {
-        if (!/^[a-f0-9]{64}$/.test(hash ?? "")) {
+        if (!SHA256_HEX_PATTERN.test(hash ?? "")) {
             throw new TypeError("Saved sprite animation hash is invalid.");
         }
         this._savedDefinition = CloneJson(savedDefinition);

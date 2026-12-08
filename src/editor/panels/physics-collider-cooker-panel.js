@@ -1,3 +1,5 @@
+import { GetErrorMessage } from "../shared/error-message.js";
+import { PROJECT_ASSETS_CHANGED_EVENT } from "../shared/project-constants.js";
 import { AstralLogger } from "../../diagnostics/logger.js";
 import { PhysicsColliderCookerController } from "../physics-collider/physics-collider-cooker-controller.js";
 
@@ -54,7 +56,7 @@ export class PhysicsColliderCookerPanel {
         this._onProjectAssetsChanged = () => void this.Refresh();
         this._Mount();
         this._eventTarget?.addEventListener(
-            "astral:project-assets-changed",
+            PROJECT_ASSETS_CHANGED_EVENT,
             this._onProjectAssetsChanged,
         );
     }
@@ -69,7 +71,7 @@ export class PhysicsColliderCookerPanel {
         this._root.removeEventListener("change", this._onChange);
         this._root.removeEventListener("input", this._onInput);
         this._eventTarget?.removeEventListener(
-            "astral:project-assets-changed",
+            PROJECT_ASSETS_CHANGED_EVENT,
             this._onProjectAssetsChanged,
         );
     }
@@ -164,7 +166,7 @@ export class PhysicsColliderCookerPanel {
             );
         } catch (error) {
             this._logger.Error("Physics collider status refresh failed.", error);
-            this._SetStatus(this._ErrorMessage(error), true);
+            this._SetStatus(GetErrorMessage(error), true);
         } finally {
             this._SetBusy(false);
         }
@@ -232,7 +234,7 @@ export class PhysicsColliderCookerPanel {
             this._SetStatus(`Loaded ${this._snapshot.primitives.length} GLB primitives.`);
         } catch (error) {
             this._logger.Error("Physics collider source load failed.", error);
-            this._SetStatus(this._ErrorMessage(error), true);
+            this._SetStatus(GetErrorMessage(error), true);
         } finally {
             this._SetBusy(false);
         }
@@ -264,7 +266,7 @@ export class PhysicsColliderCookerPanel {
             );
         } catch (error) {
             this._logger.Error("Physics collider recook source load failed.", error);
-            this._SetStatus(this._ErrorMessage(error), true);
+            this._SetStatus(GetErrorMessage(error), true);
         } finally {
             this._SetBusy(false);
         }
@@ -308,7 +310,7 @@ export class PhysicsColliderCookerPanel {
         } catch (error) {
             this._preview = null;
             this._logger.Error("Physics collider cook preview failed.", error);
-            this._SetStatus(this._ErrorMessage(error), true);
+            this._SetStatus(GetErrorMessage(error), true);
         }
         this._UpdateButtons();
     }
@@ -323,13 +325,13 @@ export class PhysicsColliderCookerPanel {
         this._SetStatus("Saving cooked geometry and asset manifest…");
         try {
             await this._controller.Save(preview, existingAssetId);
-            this._eventTarget?.dispatchEvent(new Event("astral:project-assets-changed"));
+            this._eventTarget?.dispatchEvent(new Event(PROJECT_ASSETS_CHANGED_EVENT));
             await this._onSaved();
             this._SetStatus(`Saved ${preview.descriptor.id} (${FormatByteSize(preview.byteSize)}).`);
             this._preview = null;
         } catch (error) {
             this._logger.Error("Physics collider asset save failed.", error);
-            this._SetStatus(this._ErrorMessage(error), true);
+            this._SetStatus(GetErrorMessage(error), true);
         } finally {
             this._SetBusy(false);
         }
@@ -360,9 +362,5 @@ export class PhysicsColliderCookerPanel {
         const status = this._root.querySelector('[data-role="cooker-status"]');
         status.textContent = message;
         status.dataset.error = String(isError);
-    }
-
-    _ErrorMessage(error) {
-        return error instanceof Error ? error.message : String(error);
     }
 }

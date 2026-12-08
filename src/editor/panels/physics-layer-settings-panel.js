@@ -1,3 +1,5 @@
+import { GetErrorMessage } from "../shared/error-message.js";
+
 export class PhysicsLayerSettingsPanel {
     constructor(rootElement, settingsController) {
         if (!(rootElement instanceof HTMLElement)) {
@@ -102,7 +104,7 @@ export class PhysicsLayerSettingsPanel {
             this._SetStatus("Physics layers saved.");
         } catch (error) {
             this._SetStatus(
-                error instanceof Error ? error.message : String(error),
+                GetErrorMessage(error),
                 true,
             );
         } finally {

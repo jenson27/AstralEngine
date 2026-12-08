@@ -1,3 +1,4 @@
+import { GetErrorMessage } from "../shared/error-message.js";
 import { AstralLogger } from "../../diagnostics/logger.js";
 
 export const PlayModeState = Object.freeze({
@@ -6,10 +7,6 @@ export const PlayModeState = Object.freeze({
     Playing: "playing",
     Paused: "paused",
 });
-
-function GetErrorMessage(error) {
-    return error instanceof Error ? error.message : String(error);
-}
 
 function ValidateDependencies({
     sceneWorkspace,

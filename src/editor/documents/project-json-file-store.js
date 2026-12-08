@@ -1,3 +1,5 @@
+import { SHA256_HEX_PATTERN } from "../shared/project-constants.js";
+
 export class ProjectJsonConflictError extends Error {
     constructor(message, currentHash) {
         super(message);
@@ -29,7 +31,7 @@ export class ProjectJsonFileStore {
         if (
             result?.path !== relativePath ||
             typeof result.content !== "string" ||
-            !/^[a-f0-9]{64}$/.test(result.hash ?? "")
+            !SHA256_HEX_PATTERN.test(result.hash ?? "")
         ) {
             throw new Error("Project JSON response is invalid.");
         }
@@ -91,7 +93,7 @@ export class ProjectJsonFileStore {
         }
         if (
             !Array.isArray(result.files) ||
-            !/^[a-f0-9]{64}$/.test(result.manifestHash ?? "")
+            !SHA256_HEX_PATTERN.test(result.manifestHash ?? "")
         ) {
             throw new Error("Project asset transaction response is invalid.");
         }
@@ -120,7 +122,7 @@ export class ProjectJsonFileStore {
         }
         if (
             result?.path !== payload.path ||
-            !/^[a-f0-9]{64}$/.test(result.hash ?? "")
+            !SHA256_HEX_PATTERN.test(result.hash ?? "")
         ) {
             throw new Error("Project JSON save response is invalid.");
         }

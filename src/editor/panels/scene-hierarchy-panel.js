@@ -1,3 +1,4 @@
+import { GetErrorMessage } from "../shared/error-message.js";
 import { Parent } from "../../components/parent.js";
 import { CreateElement } from "../ui/dom-utils.js";
 
@@ -160,7 +161,7 @@ export class SceneHierarchyPanel {
             this._Refresh();
         } catch (error) {
             status.textContent =
-                error instanceof Error ? error.message : String(error);
+                GetErrorMessage(error);
         }
     }
 

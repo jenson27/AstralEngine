@@ -1,11 +1,9 @@
+import { GetErrorMessage } from "../shared/error-message.js";
+import { PROJECT_ASSETS_CHANGED_EVENT, SHA256_HEX_PATTERN } from "../shared/project-constants.js";
 import { AstralLogger } from "../../diagnostics/logger.js";
 import { JsonFormat } from "../../serialization/json-format.js";
 import { ProjectJsonConflictError } from "../documents/project-json-file-store.js";
 import { CloseOpenMenus } from "../ui/dom-utils.js";
-
-function GetErrorMessage(error) {
-    return error instanceof Error ? error.message : String(error);
-}
 
 function SanitizeSceneName(sceneName) {
     return sceneName
@@ -336,7 +334,7 @@ export class EditorSceneDocumentController {
             await documentRecord.fileHashPromise;
             if (
                 documentRecord.relativePath &&
-                !/^[a-f0-9]{64}$/.test(documentRecord.fileHash ?? "")
+                !SHA256_HEX_PATTERN.test(documentRecord.fileHash ?? "")
             ) {
                 this._SetDocumentMessage(
                     "Could not verify the current scene file. Save As to a new path to keep your changes.",
@@ -367,7 +365,7 @@ export class EditorSceneDocumentController {
                 savedRevision,
             );
             this._saveAsDialog?.close();
-            window.dispatchEvent(new Event("astral:project-assets-changed"));
+            window.dispatchEvent(new Event(PROJECT_ASSETS_CHANGED_EVENT));
             this._onSceneSaved();
             this._SetDocumentMessage("Saved " + destination + ".");
             return true;

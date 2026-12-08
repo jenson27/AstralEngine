@@ -1,3 +1,4 @@
+import { PROJECT_ASSETS_CHANGED_EVENT } from "../shared/project-constants.js";
 import { GetAssetFileUrl } from "../shared/asset-file-url.js";
 
 function CreateElement(tagName, className = "", text = "") {
@@ -57,7 +58,7 @@ export class ProjectImagePicker {
         this._dialog.querySelector("[data-role='image-search']")
             .addEventListener("input", this._onInput);
         this._eventTarget?.addEventListener(
-            "astral:project-assets-changed",
+            PROJECT_ASSETS_CHANGED_EVENT,
             this._onAssetsChanged,
         );
         this._root.append(this._dialog);
@@ -101,7 +102,7 @@ export class ProjectImagePicker {
         this._dialog.querySelector("[data-role='image-search']")
             .removeEventListener("input", this._onInput);
         this._eventTarget?.removeEventListener(
-            "astral:project-assets-changed",
+            PROJECT_ASSETS_CHANGED_EVENT,
             this._onAssetsChanged,
         );
         this._dialog.remove();
