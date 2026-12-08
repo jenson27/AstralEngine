@@ -2,29 +2,13 @@ import { SHA256_HEX_PATTERN } from "../shared/project-constants.js";
 import { AstralLogger } from "../../diagnostics/logger.js";
 import { JsonFormat } from "../../serialization/json-format.js";
 import { GetAssetFileUrl } from "../shared/asset-file-url.js";
-import { EditorDocumentSession } from "../documents/editor-document-session.js";
+import {
+    GetSceneDocumentRelativePath,
+    GetSceneDocumentTitle,
+    SceneDocument,
+} from "./scene-document.js";
 
 const PLAY_MODE_SCENE_CHANGE_MESSAGE = "Stop play mode before changing scenes.";
-
-function GetFileName(path) {
-    return path.split("/").filter(Boolean).at(-1) ?? "Scene";
-}
-
-function GetAssetRelativePath(url) {
-    if (typeof url !== "string" || !url.startsWith("/assets/")) {
-        return null;
-    }
-
-    try {
-        return url
-            .slice("/assets/".length)
-            .split("/")
-            .map((segment) => decodeURIComponent(segment))
-            .join("/");
-    } catch {
-        return url.slice("/assets/".length);
-    }
-}
 
 function ValidateWorkspaceDependencies(
     sceneManager,
@@ -88,6 +72,18 @@ export class EditorSceneWorkspace {
         this._logger = logger;
         this._documents = new Map();
         this._documentsByPath = new Map();
+        this._onDocumentPathIndexChange = (
+            document,
+            previousPath,
+            nextPath,
+        ) => {
+            if (previousPath) {
+                this._documentsByPath.delete(previousPath);
+            }
+            if (nextPath) {
+                this._documentsByPath.set(nextPath, document);
+            }
+        };
         this._listeners = new Set();
         this._nextDocumentId = 1;
         this._activeSceneDocumentId = null;
@@ -101,14 +97,16 @@ export class EditorSceneWorkspace {
 
         const activeSession = sceneManager.ActiveSceneSession;
         if (activeSession) {
-            const relativePath = GetAssetRelativePath(activeSession.Url);
+            const relativePath = GetSceneDocumentRelativePath(activeSession.Url);
             const document = this._CreateDocument(
                 activeSession,
                 relativePath,
-                relativePath ? GetFileName(relativePath) : activeSession.Scene.Name,
+                relativePath
+                    ? GetSceneDocumentTitle(relativePath)
+                    : activeSession.Scene.Name,
             );
             if (relativePath && this._fileStore) {
-                document.fileHashPromise = this._LoadFileHash(document);
+                document.StartFileHashLoad();
             }
             this._activeSceneDocumentId = document.id;
             this._history.SetScene(activeSession.Scene);
@@ -201,7 +199,7 @@ export class EditorSceneWorkspace {
             }
             return this._RegisterAndActivate(sceneSession, {
                 relativePath,
-                title: GetFileName(relativePath),
+                title: GetSceneDocumentTitle(relativePath),
                 fileHash,
             });
         });
@@ -275,23 +273,14 @@ export class EditorSceneWorkspace {
             throw new Error("A scene document is already open at this path.");
         }
         if (typeof this._sceneManager.SetSceneSessionUrl === "function") {
-            document.sceneSession = this._sceneManager.SetSceneSessionUrl(
-                document.sceneSession,
-                GetAssetFileUrl(relativePath),
+            document.SetSessionUrl(
+                this._sceneManager.SetSceneSessionUrl(
+                    document.sceneSession,
+                    GetAssetFileUrl(relativePath),
+                ),
             );
         }
-        if (document.relativePath) {
-            this._documentsByPath.delete(document.relativePath);
-        }
-        document.relativePath = relativePath;
-        document.title = GetFileName(relativePath);
-        document.fileHash = fileHash;
-        document.fileHashPromise = Promise.resolve();
-        this._documentsByPath.set(relativePath, document);
-        document.documentSession.MarkSaved(
-            document.sceneSession.Scene,
-            savedRevision,
-        );
+        document.MarkSavedAt(relativePath, fileHash, savedRevision);
         this._Notify({ type: "document", documentId });
         return document;
     }
@@ -504,44 +493,34 @@ export class EditorSceneWorkspace {
     }
 
     _CreateDocument(sceneSession, relativePath, title, fileHash = null) {
-        const document = {
-            id: `scene-document-${this._nextDocumentId++}`,
+        const documentId = `scene-document-${this._nextDocumentId++}`;
+        const document = new SceneDocument({
+            id: documentId,
             title,
             relativePath,
             fileHash,
-            fileHashPromise: Promise.resolve(),
             sceneSession,
-            documentSession: new EditorDocumentSession(
-                this._history,
-                sceneSession.Scene,
-            ),
-            unsubscribeDocument: null,
-        };
+            history: this._history,
+            fileStore: this._fileStore,
+            logger: this._logger,
+            onDocumentChange: () =>
+                this._Notify({
+                    type: "document",
+                    documentId,
+                }),
+            onPathIndexChange: this._onDocumentPathIndexChange,
+        });
 
         this._documents.set(document.id, document);
         if (relativePath) {
             this._documentsByPath.set(relativePath, document);
         }
-        document.unsubscribeDocument = document.documentSession.Subscribe(() =>
-            this._Notify({
-                type: "document",
-                documentId: document.id,
-            }),
-        );
+        document.SubscribeToDocumentChanges();
         return document;
     }
 
-    async _LoadFileHash(document) {
-        try {
-            const fileData = await this._fileStore.Read(document.relativePath);
-            document.fileHash = fileData.hash;
-        } catch (error) {
-            this._logger?.Warn?.("Could not read the scene save hash.", error);
-        }
-    }
-
     _GetUniqueImportedTitle(fileName) {
-        const normalizedName = GetFileName(fileName.trim());
+        const normalizedName = GetSceneDocumentTitle(fileName.trim());
         const existingTitles = new Set(
             [...this._documents.values()].map((document) => document.title),
         );
@@ -589,19 +568,19 @@ export class EditorSceneWorkspace {
             previousDocument &&
             previousDocument.id === this._activeSceneDocumentId
         ) {
-            this._ReplaceDocumentSession(previousDocument, session);
+            previousDocument.ReplaceSession(session);
             return previousDocument;
         }
         if (!session || document) {
             return document;
         }
 
-        const relativePath = GetAssetRelativePath(session.Url);
+        const relativePath = GetSceneDocumentRelativePath(session.Url);
         const existingDocument = relativePath
             ? this._documentsByPath.get(relativePath)
             : null;
         if (existingDocument) {
-            this._ReplaceDocumentSession(existingDocument, session);
+            existingDocument.ReplaceSession(session);
             return existingDocument;
         }
 
@@ -609,53 +588,13 @@ export class EditorSceneWorkspace {
             session,
             relativePath,
             relativePath
-                ? GetFileName(relativePath)
+                ? GetSceneDocumentTitle(relativePath)
                 : session.Scene.Name,
         );
         if (relativePath && this._fileStore) {
-            document.fileHashPromise = this._LoadFileHash(document);
+            document.StartFileHashLoad();
         }
         return document;
-    }
-
-    _ReplaceDocumentSession(document, sceneSession) {
-        if (document.sceneSession.Scene === sceneSession.Scene) {
-            document.sceneSession = sceneSession;
-            return;
-        }
-        const previousScene = document.sceneSession.Scene;
-        document.unsubscribeDocument?.();
-        document.documentSession.Dispose();
-        this._history.ForgetScene(previousScene);
-
-        if (document.relativePath) {
-            this._documentsByPath.delete(document.relativePath);
-        }
-
-        const relativePath = GetAssetRelativePath(sceneSession.Url);
-        document.sceneSession = sceneSession;
-        document.relativePath = relativePath;
-        document.fileHash = null;
-        document.fileHashPromise = Promise.resolve();
-        if (relativePath) {
-            document.title = GetFileName(relativePath);
-            this._documentsByPath.set(relativePath, document);
-            if (this._fileStore) {
-                document.fileHashPromise = this._LoadFileHash(document);
-            }
-        } else {
-            document.title = sceneSession.Scene.Name;
-        }
-        document.documentSession = new EditorDocumentSession(
-            this._history,
-            sceneSession.Scene,
-        );
-        document.unsubscribeDocument = document.documentSession.Subscribe(() =>
-            this._Notify({
-                type: "document",
-                documentId: document.id,
-            }),
-        );
     }
 
     _FindDocumentBySession(sceneSession) {
@@ -677,9 +616,7 @@ export class EditorSceneWorkspace {
         ) {
             this._documentsByPath.delete(document.relativePath);
         }
-        document.unsubscribeDocument?.();
-        document.documentSession.Dispose();
-        this._history.ForgetScene(document.sceneSession.Scene);
+        document.Dispose();
     }
 
     _RequireSceneCanChange() {
