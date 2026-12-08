@@ -374,10 +374,24 @@ export class AssetManager {
     }
 
     async _CleanupStagedReload(transaction) {
-        const errors = await this._ReleaseReloadResources(
-            transaction,
-            false,
-        );
+        const errors = [];
+
+        // Staged cleanup releases the new assets and keeps the current ones.
+        for (
+            let index = transaction.replacements.length - 1;
+            index >= 0;
+            index -= 1
+        ) {
+            const replacement = transaction.replacements[index];
+            await this._ReleaseReplacedAsset(
+                replacement.entry,
+                replacement.asset,
+                replacement.entry.asset,
+                replacement.memoryToken,
+                errors,
+            );
+        }
+        errors.push(...(await this._ReleaseTemporaryLeases(transaction)));
 
         transaction.replacements.length = 0;
         transaction.temporaryLeases.length = 0;
@@ -385,55 +399,54 @@ export class AssetManager {
         return errors;
     }
 
-    async _ReleaseReloadResources(transaction, isCommitted) {
+    async _ReleaseReplacedAsset(
+        entry,
+        releasedAsset,
+        retainedAsset,
+        memoryToken,
+        errors,
+    ) {
+        try {
+            if (releasedAsset !== retainedAsset && entry.loader.Release) {
+                await entry.loader.Release(
+                    releasedAsset,
+                    entry.descriptor,
+                );
+            }
+        } catch (error) {
+            errors.push(error);
+        } finally {
+            this._memoryTracker?.ReleaseResource(memoryToken);
+        }
+    }
+
+    async _ReleaseTemporaryLeases(transaction) {
+        const leaseResults = await Promise.allSettled(
+            transaction.temporaryLeases.map((lease) => lease.Release()),
+        );
+
+        return CollectRejectedReasons(leaseResults);
+    }
+
+    async _ReleaseCommittedReload(transaction) {
         const errors = [];
 
+        // A committed reload releases the previous assets and keeps the new ones.
         for (
             let index = transaction.replacements.length - 1;
             index >= 0;
             index -= 1
         ) {
             const replacement = transaction.replacements[index];
-            const { entry } = replacement;
-            const asset = isCommitted
-                ? replacement.previousAsset
-                : replacement.asset;
-            const retainedAsset = isCommitted
-                ? replacement.asset
-                : entry.asset;
-
-            try {
-                if (asset !== retainedAsset && entry.loader.Release) {
-                    await entry.loader.Release(
-                        asset,
-                        entry.descriptor,
-                    );
-                }
-            } catch (error) {
-                errors.push(error);
-            } finally {
-                this._memoryTracker?.ReleaseResource(
-                    isCommitted
-                        ? replacement.previousMemoryToken
-                        : replacement.memoryToken,
-                );
-            }
+            await this._ReleaseReplacedAsset(
+                replacement.entry,
+                replacement.previousAsset,
+                replacement.asset,
+                replacement.previousMemoryToken,
+                errors,
+            );
         }
-
-        const leaseResults = await Promise.allSettled(
-            transaction.temporaryLeases.map((lease) => lease.Release()),
-        );
-
-        errors.push(...CollectRejectedReasons(leaseResults));
-
-        return errors;
-    }
-
-    async _ReleaseCommittedReload(transaction) {
-        const errors = await this._ReleaseReloadResources(
-            transaction,
-            true,
-        );
+        errors.push(...(await this._ReleaseTemporaryLeases(transaction)));
 
         if (errors.length > 0) {
             throw new AggregateError(
