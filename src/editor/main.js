@@ -27,6 +27,7 @@ import { SpriteAnimationEditorPanel } from "./sprite-animation/sprite-animation-
 import { CreateEditorComponentAuthoringCatalog } from "./component-authoring/catalog.js";
 import { EditorSceneAuthoringController } from "./scene/scene-authoring-controller.js";
 import { EditorShell } from "./ui/editor-shell.js";
+import { MountProjectMenuAutoClose } from "./ui/dom-utils.js";
 import { RegisterEditorPanels } from "./panels/register-editor-panels.js";
 import { NeutrophilGame } from "../games/neutrophil/game.js";
 
@@ -53,6 +54,7 @@ let editorPlayModeController = null;
 let editorPlayModeToolbar = null;
 let editorEntityNameResolver = null;
 let editorSceneDocumentController = null;
+let disposeProjectMenuAutoClose = null;
 let spriteAnimationWorkspace = null;
 let spriteAnimationEditorPanel = null;
 let editorDocumentWorkspace = null;
@@ -81,6 +83,8 @@ function DisposeEditor() {
     editorPlayModeController = null;
     editorSceneDocumentController?.Dispose();
     editorSceneDocumentController = null;
+    disposeProjectMenuAutoClose?.();
+    disposeProjectMenuAutoClose = null;
     editorEntityNameResolver?.Dispose();
     editorEntityNameResolver = null;
     spriteAnimationEditorPanel?.Dispose();
@@ -186,6 +190,7 @@ async function MountRunningApplication(runningApplication) {
         sceneChangePolicy: editorSceneChangePolicy,
         logger: AstralLogger,
     });
+    disposeProjectMenuAutoClose = MountProjectMenuAutoClose(root);
     editorSceneDocumentController.Mount();
     spriteAnimationEditorPanel = new SpriteAnimationEditorPanel({
         rootElement: root.querySelector("#editor-sprite-animation-workspace"),

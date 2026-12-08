@@ -4,7 +4,10 @@ import { AstralLogger } from "../../diagnostics/logger.js";
 import { JsonFormat } from "../../serialization/json-format.js";
 import { ProjectJsonConflictError } from "../documents/project-json-file-store.js";
 import { CloseOpenMenus } from "../ui/dom-utils.js";
+import { DownloadSceneJson } from "./scene-document-download.js";
 import { SceneAction } from "./editor-scene-change-policy.js";
+import { SceneSaveAsDialog } from "./scene-save-as-dialog.js";
+import { UnsavedSceneCloseDialog } from "./unsaved-scene-close-dialog.js";
 
 function SanitizeSceneName(sceneName) {
     return sceneName
@@ -28,6 +31,77 @@ function HasRequiredSceneWorkspaceMethods(workspace) {
     );
 }
 
+function ValidateControllerOptions(
+    rootElement,
+    workspace,
+    documentAdapter,
+    fileStore,
+    sceneChangePolicy,
+    onSceneSaved,
+) {
+    if (!(rootElement instanceof HTMLElement)) {
+        throw new TypeError(
+            "Editor scene document controller requires a root element.",
+        );
+    }
+    if (!HasRequiredSceneWorkspaceMethods(workspace)) {
+        throw new TypeError(
+            "Editor scene document controller requires a scene workspace.",
+        );
+    }
+    if (
+        !documentAdapter ||
+        typeof documentAdapter.Serialize !== "function"
+    ) {
+        throw new TypeError(
+            "Editor scene document controller requires a document adapter.",
+        );
+    }
+    if (
+        !sceneChangePolicy ||
+        !("IsPlayModeActive" in Object(sceneChangePolicy)) ||
+        typeof sceneChangePolicy.CanChangeScene !== "function" ||
+        typeof sceneChangePolicy.GetPlayModeBlockMessage !== "function" ||
+        typeof sceneChangePolicy.Subscribe !== "function"
+    ) {
+        throw new TypeError(
+            "Editor scene document controller requires a scene change policy.",
+        );
+    }
+    if (
+        fileStore !== null &&
+        (typeof fileStore.Save !== "function" ||
+            typeof fileStore.Create !== "function")
+    ) {
+        throw new TypeError("Editor scene document controller requires a project JSON file store.");
+    }
+    if (typeof onSceneSaved !== "function") {
+        throw new TypeError("Editor scene save notification must be a function.");
+    }
+}
+
+function InitializeEditorControls(controller, rootElement) {
+    controller._status = rootElement.querySelector("#engine-status");
+    controller._documentStatus = rootElement.querySelector(
+        '[data-role="editor-document-status"]',
+    );
+    controller._emptySceneState = rootElement.querySelector(
+        '[data-role="empty-scene"]',
+    );
+    controller._saveButton = rootElement.querySelector("#editor-save-scene");
+    controller._saveAsButton = rootElement.querySelector("#editor-save-scene-as");
+    controller._createSceneButton = rootElement.querySelector("#editor-create-scene");
+    controller._unsavedCloseDialog = new UnsavedSceneCloseDialog(rootElement);
+    controller._saveAsDialog = new SceneSaveAsDialog(rootElement, {
+        canSave: () => !controller._ShowPlayModeBlock(SceneAction.Save),
+        onSave: (relativePath) =>
+            void controller._SaveSceneDocument(
+                controller._workspace.ActiveDocument,
+                relativePath,
+            ),
+    });
+}
+
 export class EditorSceneDocumentController {
     constructor({
         rootElement,
@@ -39,45 +113,14 @@ export class EditorSceneDocumentController {
         onSceneSaved = () => {},
         logger = AstralLogger,
     }) {
-        if (!(rootElement instanceof HTMLElement)) {
-            throw new TypeError(
-                "Editor scene document controller requires a root element.",
-            );
-        }
-        if (!HasRequiredSceneWorkspaceMethods(workspace)) {
-            throw new TypeError(
-                "Editor scene document controller requires a scene workspace.",
-            );
-        }
-        if (
-            !documentAdapter ||
-            typeof documentAdapter.Serialize !== "function"
-        ) {
-            throw new TypeError(
-                "Editor scene document controller requires a document adapter.",
-            );
-        }
-        if (
-            !sceneChangePolicy ||
-            !("IsPlayModeActive" in Object(sceneChangePolicy)) ||
-            typeof sceneChangePolicy.CanChangeScene !== "function" ||
-            typeof sceneChangePolicy.GetPlayModeBlockMessage !== "function" ||
-            typeof sceneChangePolicy.Subscribe !== "function"
-        ) {
-            throw new TypeError(
-                "Editor scene document controller requires a scene change policy.",
-            );
-        }
-        if (
-            fileStore !== null &&
-            (typeof fileStore.Save !== "function" ||
-                typeof fileStore.Create !== "function")
-        ) {
-            throw new TypeError("Editor scene document controller requires a project JSON file store.");
-        }
-        if (typeof onSceneSaved !== "function") {
-            throw new TypeError("Editor scene save notification must be a function.");
-        }
+        ValidateControllerOptions(
+            rootElement,
+            workspace,
+            documentAdapter,
+            fileStore,
+            sceneChangePolicy,
+            onSceneSaved,
+        );
 
         this._root = rootElement;
         this._workspace = workspace;
@@ -87,65 +130,17 @@ export class EditorSceneDocumentController {
         this._sceneChangePolicy = sceneChangePolicy;
         this._onSceneSaved = onSceneSaved;
         this._logger = logger;
-        this._status = rootElement.querySelector("#engine-status");
-        this._projectMenus = [
-            ...rootElement.querySelectorAll(".editor-project-menus > .editor-menu"),
-        ];
-        this._documentStatus = rootElement.querySelector(
-            '[data-role="editor-document-status"]',
-        );
-        this._emptySceneState = rootElement.querySelector(
-            '[data-role="empty-scene"]',
-        );
-        this._saveButton = rootElement.querySelector("#editor-save-scene");
-        this._saveAsButton = rootElement.querySelector("#editor-save-scene-as");
-        this._createSceneButton = rootElement.querySelector("#editor-create-scene");
-        this._unsavedCloseDialog =
-            rootElement.ownerDocument.getElementById(
-                "editor-unsaved-close-dialog",
-            );
-        this._unsavedCloseMessage =
-            rootElement.ownerDocument.getElementById(
-                "editor-unsaved-close-message",
-            );
-        this._saveAsDialog = rootElement.ownerDocument.getElementById(
-            "editor-save-scene-as-dialog",
-        );
-        this._saveAsInput = this._saveAsDialog?.querySelector(
-            '[data-role="scene-save-path"]',
-        );
-        this._saveAsMessage = this._saveAsDialog?.querySelector(
-            '[data-role="scene-save-message"]',
-        );
+        InitializeEditorControls(this, rootElement);
         this._unsubscribeWorkspace = null;
         this._unsubscribeDocuments = null;
         this._unsubscribePlayMode = null;
         this._isMounted = false;
         this._isDisposed = false;
-        this._onSaveClick = () => {
-            CloseOpenMenus(this._root);
-            void this._SaveActiveScene();
-        };
-        this._onSaveAsClick = () => {
-            CloseOpenMenus(this._root);
-            this._OpenSaveAsDialog();
-        };
-        this._onCreateSceneClick = () => {
-            CloseOpenMenus(this._root);
-            void this.CreateScene();
-        };
-        this._onUnsavedCloseDialogClick = (event) =>
-            this._HandleUnsavedCloseDialogClick(event);
-        this._onWorkspaceChange = () =>
-            this._UpdateEditorDocumentStatus();
-        this._onSaveAsDialogClick = (event) =>
-            this._HandleSaveAsDialogClick(event);
-        this._onKeyDown = (event) => this._HandleKeyDown(event);
-        this._onProjectMenuPointerLeave = (event) => {
-            if (event.pointerType !== "touch") {
-                event.currentTarget.open = false;
-            }
-        };
+        this._onSaveClick = this._HandleSaveClick.bind(this);
+        this._onSaveAsClick = this._HandleSaveAsClick.bind(this);
+        this._onCreateSceneClick = this._HandleCreateSceneClick.bind(this);
+        this._onWorkspaceChange = this._UpdateEditorDocumentStatus.bind(this);
+        this._onKeyDown = this._HandleKeyDown.bind(this);
     }
 
     Mount() {
@@ -156,23 +151,11 @@ export class EditorSceneDocumentController {
         }
 
         this._isMounted = true;
-        for (const menu of this._projectMenus) {
-            menu.addEventListener(
-                "pointerleave",
-                this._onProjectMenuPointerLeave,
-            );
-        }
         this._saveButton?.addEventListener("click", this._onSaveClick);
         this._saveAsButton?.addEventListener("click", this._onSaveAsClick);
         this._createSceneButton?.addEventListener("click", this._onCreateSceneClick);
-        this._unsavedCloseDialog?.addEventListener(
-            "click",
-            this._onUnsavedCloseDialogClick,
-        );
-        this._saveAsDialog?.addEventListener(
-            "click",
-            this._onSaveAsDialogClick,
-        );
+        this._unsavedCloseDialog.Mount();
+        this._saveAsDialog.Mount();
         window.addEventListener("keydown", this._onKeyDown);
         this._unsubscribeWorkspace = this._workspace.Subscribe(
             this._onWorkspaceChange,
@@ -184,6 +167,21 @@ export class EditorSceneDocumentController {
             this._onWorkspaceChange,
         ) ?? null;
         this._UpdateEditorDocumentStatus();
+    }
+
+    _HandleSaveClick() {
+        CloseOpenMenus(this._root);
+        void this._SaveActiveScene();
+    }
+
+    _HandleSaveAsClick() {
+        CloseOpenMenus(this._root);
+        this._OpenSaveAsDialog();
+    }
+
+    _HandleCreateSceneClick() {
+        CloseOpenMenus(this._root);
+        void this.CreateScene();
     }
 
     async OpenAssetScene(url, relativePath) {
@@ -217,23 +215,11 @@ export class EditorSceneDocumentController {
         this._unsubscribeDocuments = null;
         this._unsubscribePlayMode?.();
         this._unsubscribePlayMode = null;
-        for (const menu of this._projectMenus) {
-            menu.removeEventListener(
-                "pointerleave",
-                this._onProjectMenuPointerLeave,
-            );
-        }
         this._saveButton?.removeEventListener("click", this._onSaveClick);
         this._saveAsButton?.removeEventListener("click", this._onSaveAsClick);
         this._createSceneButton?.removeEventListener("click", this._onCreateSceneClick);
-        this._unsavedCloseDialog?.removeEventListener(
-            "click",
-            this._onUnsavedCloseDialogClick,
-        );
-        this._saveAsDialog?.removeEventListener(
-            "click",
-            this._onSaveAsDialogClick,
-        );
+        this._unsavedCloseDialog.Dispose();
+        this._saveAsDialog.Dispose();
         window.removeEventListener("keydown", this._onKeyDown);
     }
 
@@ -275,17 +261,10 @@ export class EditorSceneDocumentController {
         const scene = documentRecord.sceneSession.Scene;
         try {
             const documentData = this._documentAdapter.Serialize(scene);
-            const json = JsonFormat.Stringify(documentData);
-            const blob = new Blob([json], { type: "application/json" });
-            const objectUrl = URL.createObjectURL(blob);
-            const downloadLink = document.createElement("a");
-            downloadLink.href = objectUrl;
-            downloadLink.download = CreateEditorSceneFileName(scene.Name);
-            downloadLink.hidden = true;
-            document.body.append(downloadLink);
-            downloadLink.click();
-            downloadLink.remove();
-            window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+            DownloadSceneJson(
+                documentData,
+                () => CreateEditorSceneFileName(scene.Name),
+            );
             return true;
         } catch (error) {
             this._SetDocumentMessage(
@@ -361,7 +340,7 @@ export class EditorSceneDocumentController {
                 result.hash,
                 savedRevision,
             );
-            this._saveAsDialog?.close();
+            this._saveAsDialog.Close();
             window.dispatchEvent(new Event(PROJECT_ASSETS_CHANGED_EVENT));
             this._onSceneSaved();
             this._SetDocumentMessage("Saved " + destination + ".");
@@ -381,17 +360,18 @@ export class EditorSceneDocumentController {
             const message =
                 "The project scene changed outside the editor. Save As can preserve your version as a new file.";
             statusMessage = message;
-            if (this._unsavedCloseDialog?.open) {
-                this._unsavedCloseMessage.textContent = message +
-                    " Cancel this close, then use File > Save As.";
+            if (this._unsavedCloseDialog.IsOpen) {
+                this._unsavedCloseDialog.ShowConflictMessage(
+                    message + " Cancel this close, then use File > Save As.",
+                );
             } else {
                 this._OpenSaveAsDialog(documentRecord, { suggestCopy: true });
-                if (this._saveAsMessage) {
-                    this._saveAsMessage.textContent = message;
+                if (this._saveAsDialog.HasMessage) {
+                    this._saveAsDialog.ShowMessage(message);
                 }
             }
-        } else if (this._saveAsMessage && this._saveAsDialog?.open) {
-            this._saveAsMessage.textContent = GetErrorMessage(error);
+        } else if (this._saveAsDialog.HasMessage && this._saveAsDialog.IsOpen) {
+            this._saveAsDialog.ShowMessage(GetErrorMessage(error));
         }
         this._SetDocumentMessage(statusMessage);
         this._LogError("Editor scene save failed.", error);
@@ -404,44 +384,11 @@ export class EditorSceneDocumentController {
         if (this._ShowPlayModeBlock(SceneAction.Save)) {
             return;
         }
-        if (!this._saveAsDialog || !documentRecord || !this._fileStore) {
+        if (!this._saveAsDialog.IsAvailable || !documentRecord || !this._fileStore) {
             return;
         }
         const sceneName = SanitizeSceneName(documentRecord.sceneSession.Scene.Name);
-        this._saveAsInput.value = `scenes/${sceneName}${suggestCopy ? "-copy" : ""}.scene.json`;
-        if (this._saveAsMessage) {
-            this._saveAsMessage.textContent = "Save under assets/scenes. Use a new file name to create a copy.";
-        }
-        if (!this._saveAsDialog.open) {
-            this._saveAsDialog.showModal();
-        }
-    }
-
-    _HandleSaveAsDialogClick(event) {
-        const button = event.target.closest("[data-scene-save-action]");
-        if (!button || !this._saveAsDialog?.contains(button)) {
-            return;
-        }
-        if (button.dataset.sceneSaveAction === "cancel") {
-            this._saveAsDialog.close();
-            return;
-        }
-        if (button.dataset.sceneSaveAction !== "save") {
-            return;
-        }
-        if (this._ShowPlayModeBlock(SceneAction.Save)) {
-            return;
-        }
-        const value = this._saveAsInput?.value.trim() ?? "";
-        const relativePath = value.startsWith("scenes/") ? value : `scenes/${value}`;
-        if (!relativePath.endsWith(".scene.json")) {
-            this._saveAsMessage.textContent = "Use a .scene.json file name.";
-            return;
-        }
-        void this._SaveSceneDocument(
-            this._workspace.ActiveDocument,
-            relativePath,
-        );
+        this._saveAsDialog.Open(sceneName, { suggestCopy });
     }
 
     _HandleKeyDown(event) {
@@ -464,39 +411,10 @@ export class EditorSceneDocumentController {
     }
 
     _ChooseUnsavedCloseAction(documentRecord) {
-        if (
-            !this._unsavedCloseDialog ||
-            typeof this._unsavedCloseDialog.showModal !== "function"
-        ) {
+        if (!this._unsavedCloseDialog.CanChoose) {
             return Promise.resolve("cancel");
         }
-
-        this._unsavedCloseMessage.textContent =
-            documentRecord.title +
-            " has unsaved changes. Save writes them to the project. Export Copy downloads a JSON copy and closes this tab without saving to the project.";
-        return new Promise((resolve) => {
-            this._unsavedCloseDialog.addEventListener(
-                "close",
-                () =>
-                    resolve(
-                        this._unsavedCloseDialog.returnValue || "cancel",
-                    ),
-                { once: true },
-            );
-            this._unsavedCloseDialog.showModal();
-        });
-    }
-
-    _HandleUnsavedCloseDialogClick(event) {
-        if (!this._unsavedCloseDialog) {
-            return;
-        }
-
-        const button = event.target.closest("[data-unsaved-action]");
-        if (!button || !this._unsavedCloseDialog.contains(button)) {
-            return;
-        }
-        this._unsavedCloseDialog.close(button.dataset.unsavedAction);
+        return this._unsavedCloseDialog.Choose(documentRecord.title);
     }
 
     async _CloseEditorScene(documentId) {
@@ -545,24 +463,6 @@ export class EditorSceneDocumentController {
 
     CloseDocument(documentId) {
         return this._CloseEditorScene(documentId);
-    }
-
-    _ActivateEditorScene(documentId) {
-        if (!this._sceneChangePolicy.CanChangeScene()) {
-            this._ShowPlayModeBlock(SceneAction.Switch);
-            return;
-        }
-
-        try {
-            if (this._documentWorkspace) {
-                void this._documentWorkspace.ActivateDocument(documentId);
-            } else {
-                this._workspace.ActivateDocument(documentId);
-            }
-        } catch (error) {
-            this._SetDocumentMessage(GetErrorMessage(error));
-            this._LogError("Editor scene tab failed to activate.", error);
-        }
     }
 
     _ShowPlayModeBlock(action) {

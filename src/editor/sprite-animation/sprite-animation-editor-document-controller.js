@@ -1,7 +1,7 @@
 import { PROJECT_ASSETS_CHANGED_EVENT } from "../shared/project-constants.js";
 import { AstralLogger } from "../../diagnostics/logger.js";
 import { ProjectJsonConflictError } from "../documents/project-json-file-store.js";
-import { CloseOpenMenus } from "../ui/dom-utils.js";
+import { CloseOpenMenus, ShowDialogForResult } from "../ui/dom-utils.js";
 
 const ACTION_NOT_HANDLED = null;
 
@@ -194,14 +194,7 @@ export class SpriteAnimationEditorDocumentController {
         if (message) {
             message.textContent = `${document.Title} has unsaved animation changes.`;
         }
-        return new Promise((resolve) => {
-            dialog.addEventListener(
-                "close",
-                () => resolve(dialog.returnValue || "cancel"),
-                { once: true },
-            );
-            dialog.showModal();
-        });
+        return ShowDialogForResult(dialog);
     }
 
     async _HandleCreateDialogClick(event) {

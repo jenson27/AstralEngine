@@ -17,3 +17,33 @@ export function CloseOpenMenus(rootElement) {
         menu.open = false;
     }
 }
+
+export function ShowDialogForResult(dialog) {
+    return new Promise((resolve) => {
+        dialog.addEventListener(
+            "close",
+            () => resolve(dialog.returnValue || "cancel"),
+            { once: true },
+        );
+        dialog.showModal();
+    });
+}
+
+export function MountProjectMenuAutoClose(root) {
+    const menus = [
+        ...root.querySelectorAll(".editor-project-menus > .editor-menu"),
+    ];
+    const onPointerLeave = (event) => {
+        if (event.pointerType !== "touch") {
+            event.currentTarget.open = false;
+        }
+    };
+    for (const menu of menus) {
+        menu.addEventListener("pointerleave", onPointerLeave);
+    }
+    return () => {
+        for (const menu of menus) {
+            menu.removeEventListener("pointerleave", onPointerLeave);
+        }
+    };
+}
