@@ -80,28 +80,6 @@ function ValidateControllerOptions(
     }
 }
 
-function InitializeEditorControls(controller, rootElement) {
-    controller._status = rootElement.querySelector("#engine-status");
-    controller._documentStatus = rootElement.querySelector(
-        '[data-role="editor-document-status"]',
-    );
-    controller._emptySceneState = rootElement.querySelector(
-        '[data-role="empty-scene"]',
-    );
-    controller._saveButton = rootElement.querySelector("#editor-save-scene");
-    controller._saveAsButton = rootElement.querySelector("#editor-save-scene-as");
-    controller._createSceneButton = rootElement.querySelector("#editor-create-scene");
-    controller._unsavedCloseDialog = new UnsavedSceneCloseDialog(rootElement);
-    controller._saveAsDialog = new SceneSaveAsDialog(rootElement, {
-        canSave: () => !controller._ShowPlayModeBlock(SceneAction.Save),
-        onSave: (relativePath) =>
-            void controller._SaveSceneDocument(
-                controller._workspace.ActiveDocument,
-                relativePath,
-            ),
-    });
-}
-
 export class EditorSceneDocumentController {
     constructor({
         rootElement,
@@ -130,7 +108,7 @@ export class EditorSceneDocumentController {
         this._sceneChangePolicy = sceneChangePolicy;
         this._onSceneSaved = onSceneSaved;
         this._logger = logger;
-        InitializeEditorControls(this, rootElement);
+        this._InitializeControls(rootElement);
         this._unsubscribeWorkspace = null;
         this._unsubscribeDocuments = null;
         this._unsubscribePlayMode = null;
@@ -141,6 +119,28 @@ export class EditorSceneDocumentController {
         this._onCreateSceneClick = this._HandleCreateSceneClick.bind(this);
         this._onWorkspaceChange = this._UpdateEditorDocumentStatus.bind(this);
         this._onKeyDown = this._HandleKeyDown.bind(this);
+    }
+
+    _InitializeControls(rootElement) {
+        this._status = rootElement.querySelector("#engine-status");
+        this._documentStatus = rootElement.querySelector(
+            '[data-role="editor-document-status"]',
+        );
+        this._emptySceneState = rootElement.querySelector(
+            '[data-role="empty-scene"]',
+        );
+        this._saveButton = rootElement.querySelector("#editor-save-scene");
+        this._saveAsButton = rootElement.querySelector("#editor-save-scene-as");
+        this._createSceneButton = rootElement.querySelector("#editor-create-scene");
+        this._unsavedCloseDialog = new UnsavedSceneCloseDialog(rootElement);
+        this._saveAsDialog = new SceneSaveAsDialog(rootElement, {
+            canSave: () => !this._ShowPlayModeBlock(SceneAction.Save),
+            onSave: (relativePath) =>
+                void this._SaveSceneDocument(
+                    this._workspace.ActiveDocument,
+                    relativePath,
+                ),
+        });
     }
 
     Mount() {
