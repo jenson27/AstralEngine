@@ -26,14 +26,14 @@ const BUILT_IN_EDIT_HANDLERS = new Map([
 ]);
 
 const BUILT_IN_FIELD_EDITOR = Object.freeze({
-    CaptureState(_controller, _scene, entityId, _input, fieldId, entityManager) {
+    CaptureState(_controller, { entityManager, entityId, fieldId }) {
         const handler = BUILT_IN_EDIT_HANDLERS.get(fieldId);
         return {
             kind: fieldId,
             value: handler.capture({ entityManager, entityId }),
         };
     },
-    ApplyInput(_controller, scene, entityId, input, fieldId, entityManager) {
+    ApplyInput(_controller, { scene, entityManager, entityId, input, fieldId }) {
         const handler = BUILT_IN_EDIT_HANDLERS.get(fieldId);
         const value = input.type === "checkbox" ? input.checked : input.value;
         const result = handler.apply({
@@ -46,29 +46,25 @@ const BUILT_IN_FIELD_EDITOR = Object.freeze({
             input.value = result;
         }
     },
-    ApplyState(_controller, scene, entityId, _input, _fieldId, state, entityManager) {
+    ApplyState(_controller, { scene, entityManager, entityId }, state) {
         const handler = BUILT_IN_EDIT_HANDLERS.get(state.kind);
         handler.apply({ scene, entityManager, entityId, value: state.value });
     },
-    RestoreRejectedInput(controller, scene, entityId, input, fieldId, entityManager) {
+    RestoreRejectedInput(controller, target) {
+        const { entityManager, entityId, input, fieldId } = target;
         if (fieldId === "entity.active") {
             input.checked = entityManager.IsEntityActive(entityId);
             return;
         }
 
         try {
-            const context = controller._CreateFieldContext(
-                scene,
-                entityId,
-                input,
-                fieldId,
-            );
+            const context = controller.CreateFieldContext(target);
             context.definition?.restoreInput?.(context);
         } catch {
             // Keep the validation message visible if the component disappeared.
         }
     },
-    GetEditLabel(_controller, _input, fieldId) {
+    GetEditLabel(_controller, { fieldId }) {
         return BUILT_IN_EDIT_HANDLERS.get(fieldId).label;
     },
     GetStateAssetIds() {
@@ -77,8 +73,8 @@ const BUILT_IN_FIELD_EDITOR = Object.freeze({
 });
 
 const ENABLED_FIELD_EDITOR = Object.freeze({
-    CaptureState(controller, _scene, entityId, _input, fieldId, entityManager) {
-        const { componentType } = controller._ResolveEnabledField(fieldId);
+    CaptureState(controller, { entityManager, entityId, fieldId }) {
+        const componentType = controller.GetEnabledComponentType(fieldId);
         if (!componentType) {
             throw new Error("Inspector component is no longer available.");
         }
@@ -88,18 +84,18 @@ const ENABLED_FIELD_EDITOR = Object.freeze({
             value: entityManager.IsComponentEnabled(entityId, componentType),
         };
     },
-    ApplyInput(controller, scene, entityId, input, fieldId) {
-        const { componentType } = controller._ResolveEnabledField(fieldId);
+    ApplyInput(controller, { scene, entityId, input, fieldId }) {
+        const componentType = controller.GetEnabledComponentType(fieldId);
         if (!componentType) {
             throw new Error("Inspector component is no longer available.");
         }
         scene.SetComponentEnabled(entityId, componentType, input.checked);
     },
-    ApplyState(_controller, scene, entityId, _input, _fieldId, state) {
+    ApplyState(_controller, { scene, entityId }, state) {
         scene.SetComponentEnabled(entityId, state.componentType, state.value);
     },
-    RestoreRejectedInput(controller, _scene, entityId, input, fieldId, entityManager) {
-        const { componentType } = controller._ResolveEnabledField(fieldId);
+    RestoreRejectedInput(controller, { entityManager, entityId, input, fieldId }) {
+        const componentType = controller.GetEnabledComponentType(fieldId);
         if (componentType) {
             input.checked = entityManager.IsComponentEnabled(
                 entityId,
@@ -107,8 +103,8 @@ const ENABLED_FIELD_EDITOR = Object.freeze({
             );
         }
     },
-    GetEditLabel(controller, _input, fieldId) {
-        const { componentType } = controller._ResolveEnabledField(fieldId);
+    GetEditLabel(controller, { fieldId }) {
+        const componentType = controller.GetEnabledComponentType(fieldId);
         return `Toggle ${componentType?.name ?? "component"}`;
     },
     GetStateAssetIds() {
@@ -117,13 +113,8 @@ const ENABLED_FIELD_EDITOR = Object.freeze({
 });
 
 const COMPONENT_FIELD_EDITOR = Object.freeze({
-    CaptureState(controller, scene, entityId, input, fieldId) {
-        const context = controller._CreateFieldContext(
-            scene,
-            entityId,
-            input,
-            fieldId,
-        );
+    CaptureState(controller, target) {
+        const context = controller.CreateFieldContext(target);
         if (!context.definition?.capture || !context.definition.restore) {
             return null;
         }
@@ -133,13 +124,8 @@ const COMPONENT_FIELD_EDITOR = Object.freeze({
             value: context.definition.capture(context),
         };
     },
-    async ApplyInput(controller, scene, entityId, input, fieldId) {
-        const context = controller._CreateFieldContext(
-            scene,
-            entityId,
-            input,
-            fieldId,
-        );
+    async ApplyInput(controller, target) {
+        const context = controller.CreateFieldContext(target);
         if (typeof context.definition?.prepareApply === "function") {
             const prepared = await context.definition.prepareApply(context);
             if (!prepared || typeof prepared.Commit !== "function") {
@@ -147,10 +133,8 @@ const COMPONENT_FIELD_EDITOR = Object.freeze({
                     "Inspector preparation must return a Commit function.",
                 );
             }
-            controller._RequireCurrentTarget(
-                scene,
-                entityId,
-                input,
+            controller.RequireCurrentTarget(
+                target,
                 context.componentType,
                 context.component,
             );
@@ -162,12 +146,9 @@ const COMPONENT_FIELD_EDITOR = Object.freeze({
         }
         await context.definition.apply(context);
     },
-    async ApplyState(controller, scene, entityId, _input, fieldId, state) {
-        const context = controller._CreateFieldContext(
-            scene,
-            entityId,
-            undefined,
-            fieldId,
+    async ApplyState(controller, target, state) {
+        const context = controller.CreateFieldContext(
+            target,
             state.componentType,
         );
         if (!context.definition?.restore) {
@@ -175,33 +156,26 @@ const COMPONENT_FIELD_EDITOR = Object.freeze({
         }
         await context.definition.restore({ ...context, value: state.value });
     },
-    RestoreRejectedInput(controller, scene, entityId, input, fieldId) {
+    RestoreRejectedInput(controller, target) {
         try {
-            const context = controller._CreateFieldContext(
-                scene,
-                entityId,
-                input,
-                fieldId,
-            );
+            const context = controller.CreateFieldContext(target);
             context.definition?.restoreInput?.(context);
         } catch {
             // Keep the validation message visible if the component disappeared.
         }
     },
-    GetEditLabel(controller, input, fieldId, scene, entityId) {
-        const context = controller._CreateFieldContext(
-            scene,
-            entityId,
-            input,
-            fieldId,
+    GetEditLabel(controller, target) {
+        const context = controller.CreateFieldContext(target);
+        return (
+            context.definition?.getEditLabel?.(target.fieldId) ??
+            `Edit ${target.fieldId}`
         );
-        return context.definition?.getEditLabel?.(fieldId) ?? `Edit ${fieldId}`;
     },
-    GetStateAssetIds(controller, state, scene, entityId) {
+    GetStateAssetIds(controller, { scene, entityId }, state) {
         if (state.kind !== "component") {
             return [];
         }
-        return controller._componentCatalog.GetAssetIdsForState(
+        return controller.ComponentCatalog.GetAssetIdsForState(
             state.componentType,
             state.value,
             { scene, entityId },
@@ -253,6 +227,60 @@ export class InspectorEditController {
         return this._componentCatalog.GetInspectorByType(componentType);
     }
 
+    get ComponentCatalog() {
+        return this._componentCatalog;
+    }
+
+    GetEnabledComponentType(fieldId) {
+        return this.GetComponentType(GetComponentEnabledKey(fieldId));
+    }
+
+    CreateFieldContext(target, componentType = null) {
+        const { scene, entityId, entityManager, input, fieldId } = target;
+        const resolved = componentType
+            ? { componentType, definition: this.GetDefinition(componentType) }
+            : this._GetDefinitionForField(input, fieldId);
+        return {
+            scene,
+            entityId,
+            entityManager,
+            componentType: resolved?.componentType,
+            definition: resolved?.definition,
+            component: resolved?.componentType
+                ? entityManager.GetComponent(entityId, resolved.componentType)
+                : null,
+            ...(input === undefined ? {} : { input }),
+            fieldId,
+            readNumber: (field) => this._ReadNumber(field),
+            assetAccess: this._assetAccess,
+        };
+    }
+
+    RequireCurrentTarget(target, componentType, component) {
+        const { scene, entityId, entityManager, input } = target;
+        const selection = this._selection.Current;
+        if (
+            this._sceneManager.ActiveScene !== scene ||
+            selection?.scene !== scene ||
+            selection.entityId !== entityId ||
+            !input.isConnected
+        ) {
+            throw new Error(
+                "Scene, selection, or Inspector field changed before the edit completed.",
+            );
+        }
+
+        try {
+            if (entityManager.GetComponent(entityId, componentType) === component) {
+                return;
+            }
+        } catch {
+            // Treat removed entities and components as stale edit targets.
+        }
+
+        throw new Error("Inspector component changed before the edit completed.");
+    }
+
     async ApplyInput(scene, entityId, input) {
         const fieldId = input.dataset.inspectorField;
         const definition = this._GetDefinitionForField(input, fieldId)?.definition;
@@ -290,14 +318,9 @@ export class InspectorEditController {
         if (!input.isConnected) {
             return;
         }
-        const entityManager = scene.EntityManager;
         this._ResolveFieldEditor(fieldId).RestoreRejectedInput(
             this,
-            scene,
-            entityId,
-            input,
-            fieldId,
-            entityManager,
+            this._CreateEditTarget(scene, entityId, input, fieldId),
         );
     }
 
@@ -306,54 +329,28 @@ export class InspectorEditController {
         this._onPendingChange(delta, this._pendingEdits);
     }
 
-    async _ApplyField(scene, entityId, input, fieldId) {
-        const entityManager = scene.EntityManager;
-        return this._ResolveFieldEditor(fieldId).ApplyInput(
-            this,
+    // One edit target per call: scene, entity, input and field, read once.
+    _CreateEditTarget(scene, entityId, input, fieldId) {
+        return {
             scene,
             entityId,
+            entityManager: scene.EntityManager,
             input,
             fieldId,
-            entityManager,
+        };
+    }
+
+    async _ApplyField(scene, entityId, input, fieldId) {
+        return this._ResolveFieldEditor(fieldId).ApplyInput(
+            this,
+            this._CreateEditTarget(scene, entityId, input, fieldId),
         );
     }
 
-    _RequireCurrentTarget(scene, entityId, input, componentType, component) {
-        const selection = this._selection.Current;
-        if (
-            this._sceneManager.ActiveScene !== scene ||
-            selection?.scene !== scene ||
-            selection.entityId !== entityId ||
-            !input.isConnected
-        ) {
-            throw new Error(
-                "Scene, selection, or Inspector field changed before the edit completed.",
-            );
-        }
-
-        try {
-            if (
-                scene.EntityManager.GetComponent(entityId, componentType) ===
-                component
-            ) {
-                return;
-            }
-        } catch {
-            // Treat removed entities and components as stale edit targets.
-        }
-
-        throw new Error("Inspector component changed before the edit completed.");
-    }
-
     _CaptureState(scene, entityId, input, fieldId) {
-        const entityManager = scene.EntityManager;
         return this._ResolveFieldEditor(fieldId).CaptureState(
             this,
-            scene,
-            entityId,
-            input,
-            fieldId,
-            entityManager,
+            this._CreateEditTarget(scene, entityId, input, fieldId),
         );
     }
 
@@ -398,9 +395,8 @@ export class InspectorEditController {
     _GetStateAssetIds(state, scene, entityId) {
         return this._ResolveStateEditor(state).GetStateAssetIds(
             this,
+            this._CreateEditTarget(scene, entityId, undefined, undefined),
             state,
-            scene,
-            entityId,
         );
     }
 
@@ -409,15 +405,10 @@ export class InspectorEditController {
             throw new Error("Cannot apply history to an inactive scene.");
         }
 
-        const entityManager = scene.EntityManager;
         return this._ResolveStateEditor(state).ApplyState(
             this,
-            scene,
-            entityId,
-            undefined,
-            fieldId,
+            this._CreateEditTarget(scene, entityId, undefined, fieldId),
             state,
-            entityManager,
         );
     }
 
@@ -438,10 +429,7 @@ export class InspectorEditController {
     _GetEditLabel(input, fieldId, scene, entityId) {
         return this._ResolveFieldEditor(fieldId).GetEditLabel(
             this,
-            input,
-            fieldId,
-            scene,
-            entityId,
+            this._CreateEditTarget(scene, entityId, input, fieldId),
         );
     }
 
@@ -463,15 +451,6 @@ export class InspectorEditController {
             : COMPONENT_FIELD_EDITOR;
     }
 
-    _ResolveEnabledField(fieldId) {
-        const componentKey = GetComponentEnabledKey(fieldId);
-        return componentKey === null
-            ? null
-            : {
-                  componentType: this.GetComponentType(componentKey),
-              };
-    }
-
     _GetDefinitionForField(input, fieldId) {
         const section = input?.closest("[data-component-key]");
         const componentType = this.GetComponentType(
@@ -487,27 +466,6 @@ export class InspectorEditController {
             return null;
         }
         return { componentType, definition };
-    }
-
-    _CreateFieldContext(scene, entityId, input, fieldId, componentType = null) {
-        const entityManager = scene.EntityManager;
-        const resolved = componentType
-            ? { componentType, definition: this.GetDefinition(componentType) }
-            : this._GetDefinitionForField(input, fieldId);
-        return {
-            scene,
-            entityId,
-            entityManager,
-            componentType: resolved?.componentType,
-            definition: resolved?.definition,
-            component: resolved?.componentType
-                ? entityManager.GetComponent(entityId, resolved.componentType)
-                : null,
-            ...(input === undefined ? {} : { input }),
-            fieldId,
-            readNumber: (field) => this._ReadNumber(field),
-            assetAccess: this._assetAccess,
-        };
     }
 
     _ReadNumber(input) {
