@@ -8,6 +8,52 @@ function RequirePositiveInteger(value, name) {
     }
 }
 
+function RequireNonEmptyResourceText(value, message) {
+    if (typeof value !== "string" || value.trim() === "") {
+        throw new TypeError(message);
+    }
+}
+
+function ValidateResourceInput({
+    label,
+    resourceType,
+    category,
+    bytes,
+    owner,
+    estimated,
+}) {
+    RequireNonEmptyResourceText(
+        label,
+        "Memory resource label must be non-empty.",
+    );
+    RequireNonEmptyResourceText(
+        resourceType,
+        "Memory resource type must be non-empty.",
+    );
+    RequireNonEmptyResourceText(
+        category,
+        "Memory resource category must be non-empty.",
+    );
+
+    if (!Number.isSafeInteger(bytes) || bytes < 0) {
+        throw new TypeError(
+            "Memory resource bytes must be a non-negative integer.",
+        );
+    }
+
+    if (owner !== null && (typeof owner !== "string" || owner.trim() === "")) {
+        throw new TypeError(
+            "Memory resource owner must be a non-empty string or null.",
+        );
+    }
+
+    if (typeof estimated !== "boolean") {
+        throw new TypeError(
+            "Memory resource estimated flag must be a boolean.",
+        );
+    }
+}
+
 function GetTotalBytes(bytesByOwner) {
     let totalBytes = 0;
 
@@ -265,32 +311,14 @@ export class MemoryTracker {
         owner = null,
         estimated = false,
     }) {
-        if (typeof label !== "string" || label.trim() === "") {
-            throw new TypeError("Memory resource label must be non-empty.");
-        }
-
-        if (
-            typeof resourceType !== "string" ||
-            resourceType.trim() === ""
-        ) {
-            throw new TypeError("Memory resource type must be non-empty.");
-        }
-
-        if (typeof category !== "string" || category.trim() === "") {
-            throw new TypeError("Memory resource category must be non-empty.");
-        }
-
-        if (!Number.isSafeInteger(bytes) || bytes < 0) {
-            throw new TypeError("Memory resource bytes must be a non-negative integer.");
-        }
-
-        if (owner !== null && (typeof owner !== "string" || owner.trim() === "")) {
-            throw new TypeError("Memory resource owner must be a non-empty string or null.");
-        }
-
-        if (typeof estimated !== "boolean") {
-            throw new TypeError("Memory resource estimated flag must be a boolean.");
-        }
+        ValidateResourceInput({
+            label,
+            resourceType,
+            category,
+            bytes,
+            owner,
+            estimated,
+        });
 
         const resourceId = this._nextResourceId;
         this._nextResourceId += 1;

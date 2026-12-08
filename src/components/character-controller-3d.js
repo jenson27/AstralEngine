@@ -9,6 +9,46 @@ const DEFAULT_SETTINGS = Object.freeze({
     maxPushImpulse: 5,
 });
 
+function GetShapeSettingsError(normalized) {
+    if (!Number.isFinite(normalized.radius) || normalized.radius <= 0) {
+        return "Character controller radius must be positive.";
+    }
+    if (
+        !Number.isFinite(normalized.height) ||
+        normalized.height < normalized.radius * 2
+    ) {
+        return "Character controller height must be at least twice its radius.";
+    }
+    if (
+        !Number.isFinite(normalized.skin) ||
+        normalized.skin < 0 ||
+        normalized.skin >= normalized.radius
+    ) {
+        return "Character controller skin must be non-negative and smaller than its radius.";
+    }
+    return null;
+}
+
+function GetMovementSettingsError(normalized) {
+    if (!Number.isFinite(normalized.stepHeight) || normalized.stepHeight < 0) {
+        return "Character controller step height must be non-negative.";
+    }
+    if (
+        !Number.isFinite(normalized.maxSlopeDegrees) ||
+        normalized.maxSlopeDegrees < 0 ||
+        normalized.maxSlopeDegrees >= 90
+    ) {
+        return "Character controller maximum slope must be from zero to less than 90 degrees.";
+    }
+    if (
+        !Number.isFinite(normalized.maxPushImpulse) ||
+        normalized.maxPushImpulse < 0
+    ) {
+        return "Character controller maximum push impulse must be non-negative.";
+    }
+    return null;
+}
+
 function NormalizeSettings(settings) {
     if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
         throw new TypeError("Character controller settings must be an object.");
@@ -23,47 +63,11 @@ function NormalizeSettings(settings) {
         maxPushImpulse:
             settings.maxPushImpulse ?? DEFAULT_SETTINGS.maxPushImpulse,
     };
-    if (!Number.isFinite(normalized.radius) || normalized.radius <= 0) {
-        throw new RangeError("Character controller radius must be positive.");
-    }
-    if (
-        !Number.isFinite(normalized.height) ||
-        normalized.height < normalized.radius * 2
-    ) {
-        throw new RangeError(
-            "Character controller height must be at least twice its radius.",
-        );
-    }
-    if (
-        !Number.isFinite(normalized.skin) ||
-        normalized.skin < 0 ||
-        normalized.skin >= normalized.radius
-    ) {
-        throw new RangeError(
-            "Character controller skin must be non-negative and smaller than its radius.",
-        );
-    }
-    if (!Number.isFinite(normalized.stepHeight) || normalized.stepHeight < 0) {
-        throw new RangeError(
-            "Character controller step height must be non-negative.",
-        );
-    }
-    if (
-        !Number.isFinite(normalized.maxSlopeDegrees) ||
-        normalized.maxSlopeDegrees < 0 ||
-        normalized.maxSlopeDegrees >= 90
-    ) {
-        throw new RangeError(
-            "Character controller maximum slope must be from zero to less than 90 degrees.",
-        );
-    }
-    if (
-        !Number.isFinite(normalized.maxPushImpulse) ||
-        normalized.maxPushImpulse < 0
-    ) {
-        throw new RangeError(
-            "Character controller maximum push impulse must be non-negative.",
-        );
+    const validationError =
+        GetShapeSettingsError(normalized) ??
+        GetMovementSettingsError(normalized);
+    if (validationError !== null) {
+        throw new RangeError(validationError);
     }
     return normalized;
 }

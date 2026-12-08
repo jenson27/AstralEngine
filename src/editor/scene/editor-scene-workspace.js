@@ -23,6 +23,44 @@ function GetAssetRelativePath(url) {
     }
 }
 
+function ValidateWorkspaceDependencies(
+    sceneManager,
+    commandHistory,
+    selection,
+    canChangeActiveScene,
+) {
+    if (
+        !sceneManager ||
+        typeof sceneManager.LoadSceneSession !== "function" ||
+        typeof sceneManager.LoadSceneDataSession !== "function" ||
+        typeof sceneManager.ActivateSceneSession !== "function" ||
+        typeof sceneManager.DisposeSceneSession !== "function" ||
+        typeof sceneManager.Subscribe !== "function"
+    ) {
+        throw new TypeError(
+            "Editor scene workspace requires scene session management.",
+        );
+    }
+    if (
+        !commandHistory ||
+        typeof commandHistory.SetScene !== "function" ||
+        typeof commandHistory.ForgetScene !== "function" ||
+        typeof commandHistory.IsBusy !== "boolean"
+    ) {
+        throw new TypeError(
+            "Editor scene workspace requires editor command history.",
+        );
+    }
+    if (!selection || typeof selection.Clear !== "function") {
+        throw new TypeError("Editor scene workspace requires selection.");
+    }
+    if (typeof canChangeActiveScene !== "function") {
+        throw new TypeError(
+            "Editor scene workspace requires an active-scene guard.",
+        );
+    }
+}
+
 export class EditorSceneWorkspace {
     constructor({
         sceneManager,
@@ -32,39 +70,12 @@ export class EditorSceneWorkspace {
         canChangeActiveScene = () => true,
         logger = AstralLogger,
     }) {
-        if (
-            !sceneManager ||
-            typeof sceneManager.LoadSceneSession !== "function" ||
-            typeof sceneManager.LoadSceneDataSession !== "function" ||
-            typeof sceneManager.ActivateSceneSession !== "function" ||
-            typeof sceneManager.DisposeSceneSession !== "function" ||
-            typeof sceneManager.Subscribe !== "function"
-        ) {
-            throw new TypeError(
-                "Editor scene workspace requires scene session management.",
-            );
-        }
-        if (
-            !commandHistory ||
-            typeof commandHistory.SetScene !== "function" ||
-            typeof commandHistory.ForgetScene !== "function" ||
-            typeof commandHistory.IsBusy !== "boolean"
-        ) {
-            throw new TypeError(
-                "Editor scene workspace requires editor command history.",
-            );
-        }
-        if (
-            !selection ||
-            typeof selection.Clear !== "function"
-        ) {
-            throw new TypeError("Editor scene workspace requires selection.");
-        }
-        if (typeof canChangeActiveScene !== "function") {
-            throw new TypeError(
-                "Editor scene workspace requires an active-scene guard.",
-            );
-        }
+        ValidateWorkspaceDependencies(
+            sceneManager,
+            commandHistory,
+            selection,
+            canChangeActiveScene,
+        );
 
         this._sceneManager = sceneManager;
         this._history = commandHistory;
@@ -460,6 +471,20 @@ export class EditorSceneWorkspace {
         }
 
         const { previousSession, session } = change;
+        const document = this._ResolveDocumentForSessionChange(
+            session,
+            previousSession,
+        );
+
+        if (previousSession?.Scene !== session?.Scene) {
+            this._selection.Clear();
+        }
+        this._activeSceneDocumentId = document?.id ?? null;
+        this._history.SetScene(session?.Scene ?? null);
+        this._Notify({ type: "active" });
+    }
+
+    _ResolveDocumentForSessionChange(session, previousSession) {
         let document = this._FindDocumentBySession(session);
         const previousDocument = this._FindDocumentBySession(previousSession);
 
@@ -470,35 +495,32 @@ export class EditorSceneWorkspace {
             previousDocument.id === this._activeSceneDocumentId
         ) {
             this._ReplaceDocumentSession(previousDocument, session);
-            document = previousDocument;
-        } else if (session && !document) {
-            const relativePath = GetAssetRelativePath(session.Url);
-            const existingDocument = relativePath
-                ? this._documentsByPath.get(relativePath)
-                : null;
-            if (existingDocument) {
-                this._ReplaceDocumentSession(existingDocument, session);
-                document = existingDocument;
-            } else {
-                document = this._CreateDocument(
-                    session,
-                    relativePath,
-                    relativePath
-                        ? GetFileName(relativePath)
-                        : session.Scene.Name,
-                );
-                if (relativePath && this._fileStore) {
-                    document.fileHashPromise = this._LoadFileHash(document);
-                }
-            }
+            return previousDocument;
+        }
+        if (!session || document) {
+            return document;
         }
 
-        if (previousSession?.Scene !== session?.Scene) {
-            this._selection.Clear();
+        const relativePath = GetAssetRelativePath(session.Url);
+        const existingDocument = relativePath
+            ? this._documentsByPath.get(relativePath)
+            : null;
+        if (existingDocument) {
+            this._ReplaceDocumentSession(existingDocument, session);
+            return existingDocument;
         }
-        this._activeSceneDocumentId = document?.id ?? null;
-        this._history.SetScene(session?.Scene ?? null);
-        this._Notify({ type: "active" });
+
+        document = this._CreateDocument(
+            session,
+            relativePath,
+            relativePath
+                ? GetFileName(relativePath)
+                : session.Scene.Name,
+        );
+        if (relativePath && this._fileStore) {
+            document.fileHashPromise = this._LoadFileHash(document);
+        }
+        return document;
     }
 
     _ReplaceDocumentSession(document, sceneSession) {

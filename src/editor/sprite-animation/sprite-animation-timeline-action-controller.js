@@ -250,16 +250,12 @@ export class SpriteAnimationTimelineActionController {
             const clipName = this._GetSelectedClipName();
             const fromIndex = dragged.stepIndex;
             const toIndex = Number(target.dataset.stepIndex);
-            const edit = this._invalidDurationEdit;
-            if (edit?.documentId === this._activeDocument.Id && edit.clipName === clipName) {
-                if (edit.stepIndex === fromIndex) {
-                    edit.stepIndex = toIndex;
-                } else if (fromIndex < toIndex && edit.stepIndex > fromIndex && edit.stepIndex <= toIndex) {
-                    edit.stepIndex -= 1;
-                } else if (fromIndex > toIndex && edit.stepIndex >= toIndex && edit.stepIndex < fromIndex) {
-                    edit.stepIndex += 1;
-                }
-            }
+            this._AdjustInvalidDurationEditStepForMove(
+                this._activeDocument.Id,
+                clipName,
+                fromIndex,
+                toIndex,
+            );
             this._timelineView.PausePreview();
             this._activeDocument.MoveFrame(
                 clipName,
@@ -270,6 +266,19 @@ export class SpriteAnimationTimelineActionController {
             this._onRender();
         } catch (error) {
             this._handleError(error);
+        }
+    }
+
+    _AdjustInvalidDurationEditStepForMove(documentId, clipName, fromIndex, toIndex) {
+        const edit = this._invalidDurationEdit;
+        if (edit?.documentId === documentId && edit.clipName === clipName) {
+            if (edit.stepIndex === fromIndex) {
+                edit.stepIndex = toIndex;
+            } else if (fromIndex < toIndex && edit.stepIndex > fromIndex && edit.stepIndex <= toIndex) {
+                edit.stepIndex -= 1;
+            } else if (fromIndex > toIndex && edit.stepIndex >= toIndex && edit.stepIndex < fromIndex) {
+                edit.stepIndex += 1;
+            }
         }
     }
 
@@ -427,40 +436,43 @@ export class SpriteAnimationTimelineActionController {
                 }
                 return true;
             }
-            case "delete-clip": {
-                const frames = document.GetFrameSequence(clipName);
-                const hasTriggers = frames.some(
-                    (frame) => GetFrameTriggers(frame).length > 0,
-                );
-                if (
-                    hasTriggers &&
-                    !globalThis.confirm(
-                        "This clip contains gameplay actions. Delete the clip and its actions?",
-                    )
-                ) {
-                    return false;
-                }
-                if (
-                    this._invalidDurationEdit?.documentId === document.Id &&
-                    this._invalidDurationEdit.clipName === clipName
-                ) {
-                    this._invalidDurationEdit = null;
-                }
-                this._timelineView.SetDurationEditValidity(
-                    this._invalidDurationEdit?.documentId === document.Id,
-                );
-                document.DeleteClip(clipName);
-                const definition = document.GetSnapshot().definition;
-                this._selectedClipById.set(
-                    document.Id,
-                    definition.defaultClip ?? GetClipNames(definition)[0] ?? null,
-                );
-                this._selectedStepById.set(document.Id, 0);
-                return true;
-            }
+            case "delete-clip":
+                return this._DeleteClip(document, clipName);
             default:
                 return ACTION_NOT_HANDLED;
         }
+    }
+
+    _DeleteClip(document, clipName) {
+        const frames = document.GetFrameSequence(clipName);
+        const hasTriggers = frames.some(
+            (frame) => GetFrameTriggers(frame).length > 0,
+        );
+        if (
+            hasTriggers &&
+            !globalThis.confirm(
+                "This clip contains gameplay actions. Delete the clip and its actions?",
+            )
+        ) {
+            return false;
+        }
+        if (
+            this._invalidDurationEdit?.documentId === document.Id &&
+            this._invalidDurationEdit.clipName === clipName
+        ) {
+            this._invalidDurationEdit = null;
+        }
+        this._timelineView.SetDurationEditValidity(
+            this._invalidDurationEdit?.documentId === document.Id,
+        );
+        document.DeleteClip(clipName);
+        const definition = document.GetSnapshot().definition;
+        this._selectedClipById.set(
+            document.Id,
+            definition.defaultClip ?? GetClipNames(definition)[0] ?? null,
+        );
+        this._selectedStepById.set(document.Id, 0);
+        return true;
     }
 
     _RunFrameAction(action, button, document, clipName) {

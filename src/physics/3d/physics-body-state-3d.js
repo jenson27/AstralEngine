@@ -50,7 +50,7 @@ function HaveColliderAssetGeometriesChanged(colliders, normalizedColliders) {
     return false;
 }
 
-export function CreateBodyDescriptor(body, currentBody = null) {
+function ValidateBodyDescriptorInput(body) {
     if (!body || typeof body !== "object") {
         throw new TypeError("Physics bodies must be objects.");
     }
@@ -71,6 +71,23 @@ export function CreateBodyDescriptor(body, currentBody = null) {
     if (!Array.isArray(body.colliders) || body.colliders.length === 0) {
         throw new TypeError("Physics bodies must have at least one collider.");
     }
+}
+
+function HasColliderDataChanged(colliderDefinitions, currentBody) {
+    return (
+        !currentBody ||
+        !IsColliderSetSnapshot(colliderDefinitions) ||
+        currentBody.colliderDefinitions !== colliderDefinitions ||
+        HaveColliderAssetGeometriesChanged(
+            colliderDefinitions,
+            currentBody.colliders,
+        )
+    );
+}
+
+export function CreateBodyDescriptor(body, currentBody = null) {
+    ValidateBodyDescriptorInput(body);
+
     const ccdEnabled = body.ccdEnabled ?? false;
     const allowSleep = body.allowSleep ?? true;
     if (typeof ccdEnabled !== "boolean") {
@@ -81,14 +98,10 @@ export function CreateBodyDescriptor(body, currentBody = null) {
     }
 
     const colliderDefinitions = body.colliders;
-    const colliderDataChanged =
-        !currentBody ||
-        !IsColliderSetSnapshot(colliderDefinitions) ||
-        currentBody.colliderDefinitions !== colliderDefinitions ||
-        HaveColliderAssetGeometriesChanged(
-            colliderDefinitions,
-            currentBody.colliders,
-        );
+    const colliderDataChanged = HasColliderDataChanged(
+        colliderDefinitions,
+        currentBody,
+    );
     const colliders = colliderDataChanged
         ? body.colliders.map(NormalizeCollider)
         : currentBody.colliders;

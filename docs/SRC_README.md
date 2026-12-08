@@ -42,6 +42,7 @@
 - [Editor Panels](editor/PANELS_README.md) - Panel registration, lifecycle, and built-in editor views
 - [Inspector](editor/INSPECTOR_README.md) - Selected entity editing, component authoring, and undo/redo
 - [Asset Browser](editor/ASSET_BROWSER_README.md) - Browses asset files and displays catalog metadata
+- [Sprite Animation Editor](editor/SPRITE_ANIMATION_EDITOR_README.md) - Creates sprite animation assets and edits clips, frames, and timing
 
 ## Diagnostics
 

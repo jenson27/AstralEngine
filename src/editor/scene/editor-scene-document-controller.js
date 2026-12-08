@@ -18,6 +18,17 @@ function CreateEditorSceneFileName(sceneName) {
     return SanitizeSceneName(sceneName) + ".editor-scene.json";
 }
 
+function HasRequiredSceneWorkspaceMethods(workspace) {
+    return (
+        !!workspace &&
+        typeof workspace.OpenAssetScene === "function" &&
+        typeof workspace.GetDocument === "function" &&
+        typeof workspace.CloseDocument === "function" &&
+        typeof workspace.ActivateDocument === "function" &&
+        typeof workspace.Subscribe === "function"
+    );
+}
+
 export class EditorSceneDocumentController {
     constructor({
         rootElement,
@@ -34,14 +45,7 @@ export class EditorSceneDocumentController {
                 "Editor scene document controller requires a root element.",
             );
         }
-        if (
-            !workspace ||
-            typeof workspace.OpenAssetScene !== "function" ||
-            typeof workspace.GetDocument !== "function" ||
-            typeof workspace.CloseDocument !== "function" ||
-            typeof workspace.ActivateDocument !== "function" ||
-            typeof workspace.Subscribe !== "function"
-        ) {
+        if (!HasRequiredSceneWorkspaceMethods(workspace)) {
             throw new TypeError(
                 "Editor scene document controller requires a scene workspace.",
             );
@@ -334,30 +338,34 @@ export class EditorSceneDocumentController {
             this._SetDocumentMessage("Saved " + destination + ".");
             return true;
         } catch (error) {
-            let statusMessage = "Scene save failed: " + GetErrorMessage(error);
-            if (
-                error instanceof ProjectJsonConflictError &&
-                documentRecord.relativePath === relativePath
-            ) {
-                const message =
-                    "The project scene changed outside the editor. Save As can preserve your version as a new file.";
-                statusMessage = message;
-                if (this._unsavedCloseDialog?.open) {
-                    this._unsavedCloseMessage.textContent = message +
-                        " Cancel this close, then use File > Save As.";
-                } else {
-                    this._OpenSaveAsDialog(documentRecord, { suggestCopy: true });
-                    if (this._saveAsMessage) {
-                        this._saveAsMessage.textContent = message;
-                    }
-                }
-            } else if (this._saveAsMessage && this._saveAsDialog?.open) {
-                this._saveAsMessage.textContent = GetErrorMessage(error);
-            }
-            this._SetDocumentMessage(statusMessage);
-            this._LogError("Editor scene save failed.", error);
+            this._HandleSceneSaveError(documentRecord, relativePath, error);
             return false;
         }
+    }
+
+    _HandleSceneSaveError(documentRecord, relativePath, error) {
+        let statusMessage = "Scene save failed: " + GetErrorMessage(error);
+        if (
+            error instanceof ProjectJsonConflictError &&
+            documentRecord.relativePath === relativePath
+        ) {
+            const message =
+                "The project scene changed outside the editor. Save As can preserve your version as a new file.";
+            statusMessage = message;
+            if (this._unsavedCloseDialog?.open) {
+                this._unsavedCloseMessage.textContent = message +
+                    " Cancel this close, then use File > Save As.";
+            } else {
+                this._OpenSaveAsDialog(documentRecord, { suggestCopy: true });
+                if (this._saveAsMessage) {
+                    this._saveAsMessage.textContent = message;
+                }
+            }
+        } else if (this._saveAsMessage && this._saveAsDialog?.open) {
+            this._saveAsMessage.textContent = GetErrorMessage(error);
+        }
+        this._SetDocumentMessage(statusMessage);
+        this._LogError("Editor scene save failed.", error);
     }
 
     _OpenSaveAsDialog(

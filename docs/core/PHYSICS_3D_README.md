@@ -10,6 +10,7 @@
 | --- | --- |
 | `PhysicsBody3D` | Stores body type, mass, linear and angular velocity, CCD, and sleep settings |
 | `ColliderSet3D` | Stores one or more validated sphere, box, convex, or static mesh colliders |
+| `CharacterController3D` | Stores capsule movement settings and accepts planar velocity and jump requests |
 | `ValidatePhysicsBody3DSettings()` / `ValidateColliderShape3D()` | Validates body settings and collider shape data |
 | `physics-domain-3d.js` | Re-exports shared body types and physics validation rules |
 | `PhysicsWorld3D` | Owns runtime body state, integrates motion, detects and solves contacts, answers queries, and creates events |
@@ -21,6 +22,7 @@
 | `PhysicsSystem3D` | Synchronizes ECS bodies with the world and exposes the game-facing physics API |
 | `PhysicsSystem3D.CreateQuerySyncSystem()` | Refreshes body and query state before controller systems run |
 | `CharacterControllerSystem3D` | Uses physics queries to move character bodies |
+| `CharacterController3DInspector` | Edits character capsule and movement settings |
 | `PhysicsColliderLoader` | Loads and validates cooked collider assets |
 | `PhysicsColliderCookerController` | Creates cooked collider assets from GLB model assets |
 | `PhysicsLayerSettingsController` | Loads and saves the project's named physics layers |
@@ -96,6 +98,36 @@ Collider component data uses version `1`:
 }
 ```
 
+Character controller component data uses version `1`:
+
+```json
+{
+  "typeId": "characterController3D",
+  "version": 1,
+  "data": {
+    "radius": 0.5,
+    "height": 2,
+    "skin": 0.02,
+    "stepHeight": 0.3,
+    "maxSlopeDegrees": 45,
+    "maxPushImpulse": 5
+  }
+}
+```
+
+## Character controller
+
+- A controller entity needs `Transform` and `CharacterController3D`.
+- A controller entity cannot have `PhysicsBody3D` or `Parent`.
+- `SetDesiredPlanarVelocity()` sets horizontal velocity on the X and Z axes. The system calculates vertical motion from gravity and jump requests.
+- `RequestJump(speed)` requests an upward jump. The system applies it only when the controller was grounded at the start of that fixed update.
+- `IsGrounded` and `GroundNormal` report the result of the latest ground probe.
+- `CharacterControllerSystem3D` uses capsule shape casts and overlap queries to move, slide along surfaces, try steps, and probe for ground.
+- `maxSlopeDegrees` sets the steepest walkable ground angle. `skin` keeps the capsule slightly clear of hit surfaces.
+- The controller can apply one push impulse per contacted dynamic entity in a fixed update, up to `maxPushImpulse`.
+- Defaults are radius `0.5`, height `2`, skin `0.02`, step height `0.3`, maximum slope `45` degrees, and maximum push impulse `5`.
+- Radius must be positive; height must be at least twice the radius; skin must be non-negative and smaller than the radius. Step height and maximum push impulse must be non-negative. Maximum slope must be from `0` to less than `90` degrees.
+
 ## Fixed update and game API
 
 - The scene schedule runs game systems, physics query synchronization, `CharacterControllerSystem3D`, `PhysicsSystem3D`, then `SpriteAnimationSystem`.
@@ -144,6 +176,7 @@ Collider component data uses version `1`:
 
 - `src/components/physics-body-3d.js`
 - `src/components/collider-set-3d.js`
+- `src/components/character-controller-3d.js`
 - `src/components/register-scene-components.js`
 - `src/physics/3d/physics-world-3d.js`
 - `src/physics/3d/physics-domain-3d.js`
@@ -182,4 +215,5 @@ Collider component data uses version `1`:
 - `src/editor/panels/physics-layer-settings-panel.js`
 - `src/editor/panels/inspector/components/physics-body-3d-inspector.js`
 - `src/editor/panels/inspector/components/collider-set-3d-inspector.js`
+- `src/editor/panels/inspector/components/character-controller-3d-inspector.js`
 - `assets/settings/physics-layers.json`

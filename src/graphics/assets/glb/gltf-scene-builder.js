@@ -131,7 +131,7 @@ async function ReadTexture(context, textureInfo, label, materialIndex) {
     };
 }
 
-function ValidateMaterial(materialDefinition, materialIndex) {
+function ValidateAlphaSettings(materialDefinition, materialIndex) {
     const alphaMode = materialDefinition.alphaMode ?? "OPAQUE";
     if (alphaMode === "BLEND") {
         throw new Error(`Material ${materialIndex} uses BLEND alpha, which is not supported by the static renderer.`);
@@ -143,8 +143,10 @@ function ValidateMaterial(materialDefinition, materialIndex) {
     if (!Number.isFinite(alphaCutoff) || alphaCutoff < 0 || alphaCutoff > 1) {
         throw new RangeError(`Material ${materialIndex} alphaCutoff must be from 0 to 1.`);
     }
-    const pbr = materialDefinition.pbrMetallicRoughness ?? {};
-    RequireObject(pbr, `Material ${materialIndex} PBR data`);
+    return { alphaMode, alphaCutoff };
+}
+
+function ValidatePbrFactors(pbr, materialIndex) {
     const baseColorFactor = ValidateVector(pbr.baseColorFactor, 4, [1, 1, 1, 1], `Material ${materialIndex} baseColorFactor`);
     if (baseColorFactor.some((value) => value < 0 || value > 1)) {
         throw new RangeError(`Material ${materialIndex} baseColorFactor values must be from 0 to 1.`);
@@ -157,6 +159,15 @@ function ValidateMaterial(materialDefinition, materialIndex) {
     if (!Number.isFinite(roughnessFactor) || roughnessFactor < 0 || roughnessFactor > 1) {
         throw new RangeError(`Material ${materialIndex} roughnessFactor must be from 0 to 1.`);
     }
+    return { baseColorFactor, metallicFactor, roughnessFactor };
+}
+
+function ValidateMaterial(materialDefinition, materialIndex) {
+    const { alphaMode, alphaCutoff } = ValidateAlphaSettings(materialDefinition, materialIndex);
+    const pbr = materialDefinition.pbrMetallicRoughness ?? {};
+    RequireObject(pbr, `Material ${materialIndex} PBR data`);
+    const { baseColorFactor, metallicFactor, roughnessFactor } =
+        ValidatePbrFactors(pbr, materialIndex);
     const extensions = materialDefinition.extensions ?? {};
     RequireObject(extensions, `Material ${materialIndex} extensions`);
     return {
@@ -369,7 +380,7 @@ async function VisitNode(context, nodeIndex, parentTransform) {
     context.activeNodes.delete(index);
 }
 
-export function ValidateGlbDocument(document, onWarning = () => {}) {
+function ValidateAnimations(document, onWarning) {
     if (document.animations !== undefined && !Array.isArray(document.animations)) {
         throw new TypeError("GLB animations must be an array.");
     }
@@ -378,6 +389,9 @@ export function ValidateGlbDocument(document, onWarning = () => {}) {
             animationCount: document.animations.length,
         });
     }
+}
+
+function ValidateExtensions(document, onWarning) {
     const requiredExtensions = document.extensionsRequired ?? [];
     if (!Array.isArray(requiredExtensions)) {
         throw new TypeError("GLB extensionsRequired must be an array.");
@@ -397,12 +411,21 @@ export function ValidateGlbDocument(document, onWarning = () => {}) {
             onWarning(`Ignoring unsupported optional GLB extension "${extension}".`, { extension });
         }
     }
+}
+
+function ValidateSceneDefinitions(document) {
     if (!Array.isArray(document.scenes) || document.scenes.length === 0) {
         throw new Error("GLB must define at least one scene.");
     }
     if (!Array.isArray(document.nodes) || document.nodes.length === 0) {
         throw new Error("GLB scene must define at least one node.");
     }
+}
+
+export function ValidateGlbDocument(document, onWarning = () => {}) {
+    ValidateAnimations(document, onWarning);
+    ValidateExtensions(document, onWarning);
+    ValidateSceneDefinitions(document);
 }
 
 export async function BuildGlbScene({ document, buffers, loadImage, onWarning = () => {}, importScale = 1 }) {

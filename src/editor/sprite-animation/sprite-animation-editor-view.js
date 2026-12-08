@@ -36,7 +36,27 @@ export class SpriteAnimationEditorView {
         this._root.replaceChildren();
         const editor = CreateElement("section", "sprite-animation-editor");
         editor.setAttribute("aria-label", "Sprite animation editor");
+        editor.append(this._RenderToolbar(state, snapshot));
 
+        if (!snapshot) {
+            editor.append(CreateElement("p", "sprite-animation-empty", "Double-click a registered sprite animation in Asset Browser to edit it."));
+            this._root.append(editor);
+            return;
+        }
+
+        this._RenderNotices(editor, state, snapshot);
+        if (this._RenderLoadError(editor, snapshot)) {
+            this._root.append(editor);
+            return;
+        }
+
+        this._RenderAnimationLayout(editor, state, snapshot, center);
+        this._root.append(editor);
+        this._sheetGridView.AfterRender();
+        this._timelineView.AfterRender();
+    }
+
+    _RenderToolbar(state, snapshot) {
         const toolbar = CreateElement("header", "sprite-animation-toolbar");
         const heading = CreateElement("h1", "sprite-animation-title", snapshot?.title ?? "Sprite Animation");
         if (snapshot?.isDraft) {
@@ -60,14 +80,10 @@ export class SpriteAnimationEditorView {
         status.textContent = state.message || snapshot?.validationError ||
             (snapshot?.isDirty ? "Unsaved changes" : "Saved");
         toolbar.append(heading, undo, redo, save, status);
-        editor.append(toolbar);
+        return toolbar;
+    }
 
-        if (!snapshot) {
-            editor.append(CreateElement("p", "sprite-animation-empty", "Double-click a registered sprite animation in Asset Browser to edit it."));
-            this._root.append(editor);
-            return;
-        }
-
+    _RenderNotices(editor, state, snapshot) {
         if (state.conflict) {
             const conflictPanel = CreateElement("section", "sprite-animation-conflict");
             conflictPanel.append(CreateElement(
@@ -91,7 +107,9 @@ export class SpriteAnimationEditorView {
                 "This is a new draft. Create Asset writes the animation file and registers it in the project.",
             ));
         }
+    }
 
+    _RenderLoadError(editor, snapshot) {
         if (snapshot.parseError || !snapshot.definition) {
             const errorPanel = CreateElement("section", "sprite-animation-error");
             errorPanel.append(
@@ -100,10 +118,12 @@ export class SpriteAnimationEditorView {
                 CreateButton("reload-latest", "Reload file"),
             );
             editor.append(errorPanel);
-            this._root.append(editor);
-            return;
+            return true;
         }
+        return false;
+    }
 
+    _RenderAnimationLayout(editor, state, snapshot, center) {
         const definition = snapshot.definition;
         const { clipName, frames, selectedStep, texture, selectedSheetFrames } = state;
         const selectedClip = Object.hasOwn(
@@ -136,9 +156,6 @@ export class SpriteAnimationEditorView {
         );
         layout.append(left, center, inspector);
         editor.append(layout);
-        this._root.append(editor);
-        this._sheetGridView.AfterRender();
-        this._timelineView.AfterRender();
     }
 
     UpdateSheetFrameSelection(selectedSheetFrames) {
@@ -391,40 +408,47 @@ export class SpriteAnimationEditorView {
             return CreateElement("p", "sprite-animation-muted", "No payload.");
         }
 
-        const isSimple = entries.length > 0 && entries.length <= 4 && entries.every(
+        if (!this._IsSimpleActionPayload(entries)) {
+            const details = CreateElement("details", "sprite-animation-payload-details");
+            details.append(CreateElement("summary", "", "Payload details"));
+            details.append(CreateElement("pre", "", JSON.stringify(payload, null, 2)));
+            return details;
+        }
+
+        return this._RenderSimpleActionPayload(entries);
+    }
+
+    _IsSimpleActionPayload(entries) {
+        return entries.length > 0 && entries.length <= 4 && entries.every(
             ([, value]) =>
                 value === null ||
                 typeof value === "number" ||
                 typeof value === "boolean" ||
                 (typeof value === "string" && value.length <= 64),
         );
-        if (isSimple) {
-            const list = CreateElement("dl", "sprite-animation-action-payload");
-            for (const [key, value] of entries) {
-                const label = key
-                    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-                    .replace(/[_-]+/g, " ")
-                    .replace(/\b\w/g, (letter) => letter.toUpperCase())
-                    .replace(/\bId\b/g, "ID");
-                let displayValue = value === null ? "null" : String(value);
-                if (/EntityId$/i.test(key) && typeof value === "string") {
-                    const entityName = this._resolveEntityName?.(value);
-                    if (entityName) {
-                        displayValue = `${entityName} (${value})`;
-                    }
-                }
-                list.append(
-                    CreateElement("dt", "", label),
-                    CreateElement("dd", "", displayValue),
-                );
-            }
-            return list;
-        }
+    }
 
-        const details = CreateElement("details", "sprite-animation-payload-details");
-        details.append(CreateElement("summary", "", "Payload details"));
-        details.append(CreateElement("pre", "", JSON.stringify(payload, null, 2)));
-        return details;
+    _RenderSimpleActionPayload(entries) {
+        const list = CreateElement("dl", "sprite-animation-action-payload");
+        for (const [key, value] of entries) {
+            const label = key
+                .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+                .replace(/[_-]+/g, " ")
+                .replace(/\b\w/g, (letter) => letter.toUpperCase())
+                .replace(/\bId\b/g, "ID");
+            let displayValue = value === null ? "null" : String(value);
+            if (/EntityId$/i.test(key) && typeof value === "string") {
+                const entityName = this._resolveEntityName?.(value);
+                if (entityName) {
+                    displayValue = `${entityName} (${value})`;
+                }
+            }
+            list.append(
+                CreateElement("dt", "", label),
+                CreateElement("dd", "", displayValue),
+            );
+        }
+        return list;
     }
 
 

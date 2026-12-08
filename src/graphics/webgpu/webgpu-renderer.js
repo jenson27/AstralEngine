@@ -289,6 +289,40 @@ export class WebGPURenderer {
 
         this._RequireMatrix(viewMatrix, "View matrix");
         this._RequireMatrix(projectionMatrix, "Projection matrix");
+        const frameLighting = this._ReadFrameLighting(lighting);
+        this._EnsureTransformCapacity(renderItems.length);
+        this._drawItems.length = 0;
+        const activeResources = {
+            meshes: new Set(),
+            materials: new Set(),
+        };
+
+        const floatsPerDraw =
+            this._uniformStride / Float32Array.BYTES_PER_ELEMENT;
+
+        this._frameData.set(viewMatrix, 0);
+        this._frameData.set(projectionMatrix, 16);
+        this._frameData.set(frameLighting.lightDirection, 32);
+        this._frameData[35] = 0;
+        this._frameData.set(frameLighting.lightColor, 36);
+        this._frameData[39] = frameLighting.lightIntensity;
+        this._frameData.set(frameLighting.cameraPosition, 40);
+        this._frameData[43] = 1;
+
+        this._BuildDrawItems(renderItems, floatsPerDraw, activeResources);
+        this._WriteFrameBuffers(renderItems.length, floatsPerDraw);
+        this._SetSpriteRenderItems(
+            spriteRenderItems,
+            viewMatrix,
+            projectionMatrix,
+        );
+        this._PruneRenderResources(
+            activeResources.meshes,
+            activeResources.materials,
+        );
+    }
+
+    _ReadFrameLighting(lighting) {
         const lightDirection = this._ReadVector3(
             lighting.direction ?? [0.4, 0.8, 0.45],
             "Light direction",
@@ -308,23 +342,16 @@ export class WebGPURenderer {
         if (!Number.isFinite(lightIntensity) || lightIntensity < 0) {
             throw new RangeError("Light intensity must be non-negative.");
         }
-        this._EnsureTransformCapacity(renderItems.length);
-        this._drawItems.length = 0;
-        const activeMeshes = new Set();
-        const activeMaterials = new Set();
 
-        const floatsPerDraw =
-            this._uniformStride / Float32Array.BYTES_PER_ELEMENT;
+        return {
+            lightDirection,
+            lightColor,
+            cameraPosition,
+            lightIntensity,
+        };
+    }
 
-        this._frameData.set(viewMatrix, 0);
-        this._frameData.set(projectionMatrix, 16);
-        this._frameData.set(lightDirection, 32);
-        this._frameData[35] = 0;
-        this._frameData.set(lightColor, 36);
-        this._frameData[39] = lightIntensity;
-        this._frameData.set(cameraPosition, 40);
-        this._frameData[43] = 1;
-
+    _BuildDrawItems(renderItems, floatsPerDraw, activeResources) {
         for (let index = 0; index < renderItems.length; index += 1) {
             const renderItem = renderItems[index];
 
@@ -335,7 +362,7 @@ export class WebGPURenderer {
             this._RequireMatrix(renderItem.modelMatrix, "Model matrix");
 
             const mesh = renderItem.mesh;
-            activeMeshes.add(mesh);
+            activeResources.meshes.add(mesh);
             const meshResource =
                 this._gpuResourceCache.GetMeshResource(mesh);
             const transformOffset = index * this._uniformStride;
@@ -356,7 +383,7 @@ export class WebGPURenderer {
                     );
                 }
 
-                activeMaterials.add(material);
+                activeResources.materials.add(material);
                 this._drawItems.push({
                     vertexBuffer: meshResource.vertexBuffer,
                     indexBuffer: meshResource.indexBuffer,
@@ -378,35 +405,35 @@ export class WebGPURenderer {
                 matrixOffset + 16,
             );
         }
+    }
 
+    _WriteFrameBuffers(renderItemCount, floatsPerDraw) {
         this._device.queue.writeBuffer(
             this._frameBuffer,
             0,
             this._frameData,
         );
 
-        if (renderItems.length > 0) {
-            const usedFloatCount = floatsPerDraw * renderItems.length;
+        if (renderItemCount > 0) {
+            const usedFloatCount = floatsPerDraw * renderItemCount;
             this._device.queue.writeBuffer(
                 this._transformBuffer,
                 0,
                 this._matrixData.subarray(0, usedFloatCount),
             );
         }
+    }
 
+    _SetSpriteRenderItems(spriteRenderItems, viewMatrix, projectionMatrix) {
         if (this._spriteRenderer) {
             this._spriteRenderer.SetRenderItems(
                 spriteRenderItems,
                 viewMatrix,
                 projectionMatrix,
             );
-        } else {
-            if (spriteRenderItems.length > 0) {
-                throw new Error("Sprite renderer is not initialized.");
-            }
+        } else if (spriteRenderItems.length > 0) {
+            throw new Error("Sprite renderer is not initialized.");
         }
-
-        this._PruneRenderResources(activeMeshes, activeMaterials);
     }
 
     ClearRenderItems() {

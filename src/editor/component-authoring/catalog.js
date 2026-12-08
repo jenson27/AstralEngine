@@ -52,6 +52,52 @@ function ValidateAssetIds(assetIds) {
     return [...new Set(assetIds)];
 }
 
+function ValidateAuthoringDefinitionOptions(title, create, renderAddFields) {
+    if (typeof title !== "string" || title.trim() === "") {
+        throw new TypeError("Component authoring title is required.");
+    }
+    if (create !== null && typeof create !== "function") {
+        throw new TypeError("Component factory must be a function.");
+    }
+    if (
+        renderAddFields !== null &&
+        typeof renderAddFields !== "function"
+    ) {
+        throw new TypeError("Component authoring fields must be a function.");
+    }
+}
+
+function ValidateAuthoringPolicyOptions(canRemove, canAdd) {
+    if (
+        typeof canRemove !== "boolean" &&
+        typeof canRemove !== "function"
+    ) {
+        throw new TypeError("Component removal policy is invalid.");
+    }
+    if (canAdd !== null && typeof canAdd !== "function") {
+        throw new TypeError("Component addition policy is invalid.");
+    }
+}
+
+function ValidateRequiredComponentTypes(requiredComponentTypes) {
+    if (
+        !Array.isArray(requiredComponentTypes) ||
+        !requiredComponentTypes.every(
+            (requiredType) =>
+                typeof requiredType === "function" &&
+                requiredType.prototype,
+        )
+    ) {
+        throw new TypeError("Required component types must be classes.");
+    }
+}
+
+function ValidateAssetIdProvider(getAssetIds) {
+    if (getAssetIds !== null && typeof getAssetIds !== "function") {
+        throw new TypeError("Component asset reference provider must be a function.");
+    }
+}
+
 export class EditorComponentAuthoringCatalog {
     constructor() {
         this._definitionsById = new Map();
@@ -78,40 +124,11 @@ export class EditorComponentAuthoringCatalog {
         const canAdd = options.canAdd ?? null;
         const inspector = options.inspector ?? null;
         const getAssetIds = options.getAssetIds ?? null;
-        if (typeof title !== "string" || title.trim() === "") {
-            throw new TypeError("Component authoring title is required.");
-        }
-        if (create !== null && typeof create !== "function") {
-            throw new TypeError("Component factory must be a function.");
-        }
-        if (
-            renderAddFields !== null &&
-            typeof renderAddFields !== "function"
-        ) {
-            throw new TypeError("Component authoring fields must be a function.");
-        }
-        if (
-            typeof canRemove !== "boolean" &&
-            typeof canRemove !== "function"
-        ) {
-            throw new TypeError("Component removal policy is invalid.");
-        }
-        if (canAdd !== null && typeof canAdd !== "function") {
-            throw new TypeError("Component addition policy is invalid.");
-        }
-        if (
-            !Array.isArray(requiredComponentTypes) ||
-            !requiredComponentTypes.every(
-                (requiredType) =>
-                    typeof requiredType === "function" &&
-                    requiredType.prototype,
-            )
-        ) {
-            throw new TypeError("Required component types must be classes.");
-        }
-        if (getAssetIds !== null && typeof getAssetIds !== "function") {
-            throw new TypeError("Component asset reference provider must be a function.");
-        }
+        ValidateAuthoringDefinitionOptions(title, create, renderAddFields);
+        ValidateAuthoringPolicyOptions(canRemove, canAdd);
+        ValidateRequiredComponentTypes(requiredComponentTypes);
+        ValidateAssetIdProvider(getAssetIds);
+
         if (
             this._definitionsById.has(normalizedTypeId) ||
             this._definitionsByType.has(componentType)

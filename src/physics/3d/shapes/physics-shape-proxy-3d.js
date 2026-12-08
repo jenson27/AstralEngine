@@ -375,36 +375,52 @@ export function UpdatePhysicsShapeProxyRecord(
     proxy.cookedGeometry = null;
 
     if (collider.shape === "sphere") {
-        const radius = collider.radius;
-        for (let axis = 0; axis < 3; axis += 1) {
-            proxy.minimum[axis] = proxy.center[axis] - radius;
-            proxy.maximum[axis] = proxy.center[axis] + radius;
-        }
-        return proxy;
+        return UpdateSphereProxyRecord(proxy, collider);
     }
 
     if (collider.shape === "convex") {
-        const cookedGeometry =
-            collider.cookedGeometry ?? GetCookedColliderGeometry(collider);
-        proxy.cookedGeometry = cookedGeometry;
-        proxy.polyFaces = cookedGeometry.faces;
-        WriteConvexVertices(proxy, cookedGeometry.vertices);
-        WriteBoundsFromVertices(
-            proxy.polyVertices,
-            proxy.minimum,
-            proxy.maximum,
-        );
-        return proxy;
+        return UpdateConvexProxyRecord(proxy, collider);
     }
 
     if (collider.shape === "staticMesh") {
-        const cookedGeometry =
-            collider.cookedGeometry ?? GetCookedColliderGeometry(collider);
-        proxy.cookedGeometry = cookedGeometry;
-        WriteStaticMeshBounds(proxy, cookedGeometry.bounds);
-        return proxy;
+        return UpdateStaticMeshProxyRecord(proxy, collider);
     }
 
+    return UpdateBoxProxyRecord(proxy, collider);
+}
+
+function UpdateSphereProxyRecord(proxy, collider) {
+    const radius = collider.radius;
+    for (let axis = 0; axis < 3; axis += 1) {
+        proxy.minimum[axis] = proxy.center[axis] - radius;
+        proxy.maximum[axis] = proxy.center[axis] + radius;
+    }
+    return proxy;
+}
+
+function UpdateConvexProxyRecord(proxy, collider) {
+    const cookedGeometry =
+        collider.cookedGeometry ?? GetCookedColliderGeometry(collider);
+    proxy.cookedGeometry = cookedGeometry;
+    proxy.polyFaces = cookedGeometry.faces;
+    WriteConvexVertices(proxy, cookedGeometry.vertices);
+    WriteBoundsFromVertices(
+        proxy.polyVertices,
+        proxy.minimum,
+        proxy.maximum,
+    );
+    return proxy;
+}
+
+function UpdateStaticMeshProxyRecord(proxy, collider) {
+    const cookedGeometry =
+        collider.cookedGeometry ?? GetCookedColliderGeometry(collider);
+    proxy.cookedGeometry = cookedGeometry;
+    WriteStaticMeshBounds(proxy, cookedGeometry.bounds);
+    return proxy;
+}
+
+function UpdateBoxProxyRecord(proxy, collider) {
     proxy.halfExtents = collider.halfExtents;
     proxy.axes = proxy._axesBuffers;
     for (let axis = 0; axis < 3; axis += 1) {

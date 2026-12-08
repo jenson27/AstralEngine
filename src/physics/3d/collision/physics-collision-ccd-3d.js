@@ -115,6 +115,49 @@ function SweepSphereAgainstFeatures(sphere, displacement, features) {
     return null;
 }
 
+function IsEligibleStaticSphereTarget(
+    body,
+    sourceCollider,
+    targetBody,
+    targetCollider,
+) {
+    return (
+        targetBody !== body &&
+        targetBody.bodyType === PhysicsBodyType.Static &&
+        !targetCollider.isTrigger &&
+        PassesPhysicsCollisionFilter(sourceCollider, targetCollider)
+    );
+}
+
+function IsEarlierStaticSphereImpact(candidate, earliestImpact, bodies) {
+    if (
+        !earliestImpact ||
+        candidate.impact.fraction < earliestImpact.impact.fraction
+    ) {
+        return true;
+    }
+    if (candidate.impact.fraction !== earliestImpact.impact.fraction) {
+        return false;
+    }
+    if (
+        candidate.sourceColliderIndex !==
+        earliestImpact.sourceColliderIndex
+    ) {
+        return (
+            candidate.sourceColliderIndex <
+            earliestImpact.sourceColliderIndex
+        );
+    }
+
+    const targetBodyIndex = bodies.indexOf(candidate.targetBody);
+    const earliestBodyIndex = bodies.indexOf(earliestImpact.targetBody);
+    return (
+        targetBodyIndex < earliestBodyIndex ||
+        (targetBodyIndex === earliestBodyIndex &&
+            candidate.target.colliderIndex < earliestImpact.targetColliderIndex)
+    );
+}
+
 export function FindEarliestStaticSphereImpact(
     body,
     bodies,
@@ -124,9 +167,6 @@ export function FindEarliestStaticSphereImpact(
     collidersValidated = false,
 ) {
     let earliestImpact = null;
-    let earliestSourceColliderIndex = Infinity;
-    let earliestTargetBody = null;
-    let earliestTargetColliderIndex = Infinity;
     for (const [colliderIndex, collider] of body.colliders.entries()) {
         if (collider.shape !== "sphere" || collider.isTrigger) {
             continue;
@@ -156,12 +196,7 @@ export function FindEarliestStaticSphereImpact(
         for (const target of candidates) {
             const targetBody = target.body;
             const targetCollider = target.collider;
-            if (
-                targetBody === body ||
-                targetBody.bodyType !== PhysicsBodyType.Static ||
-                targetCollider.isTrigger ||
-                !PassesPhysicsCollisionFilter(collider, targetCollider)
-            ) {
+            if (!IsEligibleStaticSphereTarget(body, collider, targetBody, targetCollider)) {
                 continue;
             }
             if (metrics) {
@@ -181,30 +216,17 @@ export function FindEarliestStaticSphereImpact(
                 continue;
             }
 
-            let isEarlierImpact =
-                !earliestImpact || impact.fraction < earliestImpact.fraction;
-            if (
-                earliestImpact &&
-                impact.fraction === earliestImpact.fraction
-            ) {
-                if (colliderIndex < earliestSourceColliderIndex) {
-                    isEarlierImpact = true;
-                } else if (colliderIndex === earliestSourceColliderIndex) {
-                    const targetBodyIndex = bodies.indexOf(targetBody);
-                    const earliestBodyIndex = bodies.indexOf(earliestTargetBody);
-                    isEarlierImpact =
-                        targetBodyIndex < earliestBodyIndex ||
-                        (targetBodyIndex === earliestBodyIndex &&
-                            target.colliderIndex < earliestTargetColliderIndex);
-                }
-            }
-            if (isEarlierImpact) {
-                earliestImpact = impact;
-                earliestSourceColliderIndex = colliderIndex;
-                earliestTargetBody = targetBody;
-                earliestTargetColliderIndex = target.colliderIndex;
+            const candidate = {
+                impact,
+                sourceColliderIndex: colliderIndex,
+                target,
+                targetBody,
+            };
+            if (IsEarlierStaticSphereImpact(candidate, earliestImpact, bodies)) {
+                candidate.targetColliderIndex = target.colliderIndex;
+                earliestImpact = candidate;
             }
         }
     }
-    return earliestImpact;
+    return earliestImpact?.impact ?? null;
 }

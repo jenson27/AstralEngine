@@ -7,6 +7,18 @@ function CloneJson(value) {
     return JSON.parse(JSON.stringify(value));
 }
 
+function ValidateTextureImage(texture) {
+    if (
+        !texture?.bitmap ||
+        !Number.isSafeInteger(texture.width) ||
+        texture.width <= 0 ||
+        !Number.isSafeInteger(texture.height) ||
+        texture.height <= 0
+    ) {
+        throw new TypeError("Sprite texture image is invalid.");
+    }
+}
+
 function GetObjectRecord(value) {
     return value && typeof value === "object" && !Array.isArray(value)
         ? value
@@ -15,6 +27,21 @@ function GetObjectRecord(value) {
 
 function GetFrameTriggers(frame) {
     return Array.isArray(frame?.triggers) ? frame.triggers : EMPTY_TRIGGERS;
+}
+
+function AddFrameTriggers(frames, triggers) {
+    for (const trigger of triggers) {
+        if (
+            Number.isSafeInteger(trigger?.step) &&
+            trigger.step >= 0 &&
+            trigger.step < frames.length
+        ) {
+            frames[trigger.step].triggers.push({
+                action: trigger.action,
+                payload: CloneJson(trigger.payload ?? {}),
+            });
+        }
+    }
 }
 
 function GetFrameSequence(definition, clipName) {
@@ -46,18 +73,7 @@ function GetFrameSequence(definition, clipName) {
         }),
     );
     if (Array.isArray(clip.triggers)) {
-        for (const trigger of clip.triggers) {
-            if (
-                Number.isSafeInteger(trigger?.step) &&
-                trigger.step >= 0 &&
-                trigger.step < frames.length
-            ) {
-                frames[trigger.step].triggers.push({
-                    action: trigger.action,
-                    payload: CloneJson(trigger.payload ?? {}),
-                });
-            }
-        }
+        AddFrameTriggers(frames, clip.triggers);
     }
     return frames;
 }
@@ -309,15 +325,7 @@ export class SpriteAnimationDocument {
         if (typeof assetId !== "string" || assetId.trim() === "") {
             throw new TypeError("Sprite texture asset ID must be a non-empty string.");
         }
-        if (
-            !texture?.bitmap ||
-            !Number.isSafeInteger(texture.width) ||
-            texture.width <= 0 ||
-            !Number.isSafeInteger(texture.height) ||
-            texture.height <= 0
-        ) {
-            throw new TypeError("Sprite texture image is invalid.");
-        }
+        ValidateTextureImage(texture);
         if (!this._definition) {
             throw new Error("Sprite animation JSON must be valid before editing.");
         }

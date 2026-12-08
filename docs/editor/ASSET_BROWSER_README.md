@@ -72,7 +72,8 @@
 - A single click in the grid selects a file or folder
 - A double-click or Enter on a grid folder opens that folder
 - A double-click or Enter on a scene file opens it in an editor scene tab
-- Opening a scene file that already has a tab activates that tab instead of loading a duplicate document
+- A double-click or Enter on a registered sprite animation opens it in the Sprite Animation Editor
+- Opening a scene or sprite animation that already has a tab activates that document instead of opening a duplicate
 - The tree disclosure button expands or collapses a folder
 - Name search matches file and folder names in the selected folder without case sensitivity
 - The type filter applies to files; folders remain visible

@@ -59,6 +59,10 @@ export class GlbImageDecoder {
             throw new Error(`Image ${imageIndex} has an unsupported MIME type.`);
         }
 
+        return this._DecodeBitmap(bytes, mimeType, imageIndex);
+    }
+
+    async _DecodeBitmap(bytes, mimeType, imageIndex) {
         let bitmap;
         try {
             bitmap = await this._bitmapDecoder(

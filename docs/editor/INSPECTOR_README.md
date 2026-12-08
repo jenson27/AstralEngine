@@ -30,6 +30,7 @@
 | `SpriteAnimatorInspector` | Selects a sprite animation asset and initial clip |
 | `PhysicsBody3DInspector` | Edits body type, mass, and linear velocity |
 | `ColliderSet3DInspector` | Edits collider count, shape, offset, and dimensions |
+| `CharacterController3DInspector` | Edits capsule size, movement limits, and push impulse |
 | `field-controls.js` | Creates inspector inputs, vector groups, read-only fields, and validation messages |
 
 ## Selection and refresh
@@ -58,6 +59,7 @@
 - If no sprite-animation asset options are available, `SpriteAnimatorInspector` shows the current asset ID as read-only
 - `PhysicsBody3DInspector` edits static or dynamic body type, positive mass, and linear velocity
 - `ColliderSet3DInspector` edits sphere and axis-aligned box shapes; the Inspector allows up to 32 shapes
+- `CharacterController3DInspector` edits radius, height, skin, step height, maximum slope, and maximum push impulse
 - The camera component on the active camera entity cannot be disabled or removed
 - `Transform` and `Parent` cannot be disabled or removed
 - A component without a registered inspector definition still has a component section, but no custom fields
@@ -92,7 +94,7 @@
 
 ## Current scope
 
-- Built-in inspector definitions exist for Transform, Parent, Angular Velocity, Physics Body 3D, Collider Set 3D, Camera, Camera Controller, Mesh Renderer, Model Renderer, Sprite Renderer, and Sprite Animator
+- Built-in inspector definitions exist for Transform, Parent, Angular Velocity, Physics Body 3D, Collider Set 3D, Character Controller 3D, Camera, Camera Controller, Mesh Renderer, Model Renderer, Sprite Renderer, and Sprite Animator
 - Components need a registered inspector definition to display editable fields
 - Asset-bearing components expose references through `GetSceneAssetReferences()` or a catalog `getAssetIds` function so the tracker can retain their handles
 - The inspector does not import or export scene documents; the editor document adapter does that
@@ -120,6 +122,7 @@
 - `src/editor/panels/inspector/components/sprite-animator-inspector.js`
 - `src/editor/panels/inspector/components/physics-body-3d-inspector.js`
 - `src/editor/panels/inspector/components/collider-set-3d-inspector.js`
+- `src/editor/panels/inspector/components/character-controller-3d-inspector.js`
 - `src/editor/component-authoring/sprite-animator-authoring.js`
 - `src/editor/state/editor-selection.js`
 - `src/editor/state/editor-command-history.js`

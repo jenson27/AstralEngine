@@ -20,24 +20,7 @@ export function RequireIndex(value, length, label) {
     return value;
 }
 
-export function ReadGlbContainer(arrayBuffer) {
-    if (!(arrayBuffer instanceof ArrayBuffer) || arrayBuffer.byteLength < 20) {
-        throw new TypeError("GLB file is too short to contain a header and JSON chunk.");
-    }
-
-    const dataView = new DataView(arrayBuffer);
-    if (dataView.getUint32(0, true) !== GLB_MAGIC) {
-        throw new Error("GLB header has an invalid magic value.");
-    }
-    if (dataView.getUint32(4, true) !== GLB_VERSION) {
-        throw new Error("Only GLB container version 2 is supported.");
-    }
-
-    const declaredLength = dataView.getUint32(8, true);
-    if (declaredLength !== arrayBuffer.byteLength) {
-        throw new RangeError("GLB header length does not match the file size.");
-    }
-
+function ReadGlbChunks(arrayBuffer, dataView, declaredLength) {
     let offset = 12;
     let jsonChunk = null;
     let binaryChunk = null;
@@ -77,6 +60,33 @@ export function ReadGlbContainer(arrayBuffer) {
         offset = chunkEnd;
         chunkIndex += 1;
     }
+
+    return { jsonChunk, binaryChunk };
+}
+
+export function ReadGlbContainer(arrayBuffer) {
+    if (!(arrayBuffer instanceof ArrayBuffer) || arrayBuffer.byteLength < 20) {
+        throw new TypeError("GLB file is too short to contain a header and JSON chunk.");
+    }
+
+    const dataView = new DataView(arrayBuffer);
+    if (dataView.getUint32(0, true) !== GLB_MAGIC) {
+        throw new Error("GLB header has an invalid magic value.");
+    }
+    if (dataView.getUint32(4, true) !== GLB_VERSION) {
+        throw new Error("Only GLB container version 2 is supported.");
+    }
+
+    const declaredLength = dataView.getUint32(8, true);
+    if (declaredLength !== arrayBuffer.byteLength) {
+        throw new RangeError("GLB header length does not match the file size.");
+    }
+
+    const { jsonChunk, binaryChunk } = ReadGlbChunks(
+        arrayBuffer,
+        dataView,
+        declaredLength,
+    );
 
     if (!jsonChunk) {
         throw new Error("GLB does not contain a JSON chunk.");

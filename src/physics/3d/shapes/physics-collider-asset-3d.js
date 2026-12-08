@@ -130,7 +130,7 @@ function ValidateStaticMesh(mesh, index) {
     }
 }
 
-export function ValidatePhysicsColliderAsset3D(asset) {
+function ValidatePhysicsColliderAssetFields(asset) {
     if (
         !asset ||
         typeof asset !== "object" ||
@@ -154,22 +154,25 @@ export function ValidatePhysicsColliderAsset3D(asset) {
     if (asset.convexHulls.length + asset.staticMeshes.length === 0) {
         throw new TypeError("Physics collider asset must contain cooked geometry.");
     }
+}
+
+function ValidateColliderGeometryCollection(geometries, validateGeometry, primitiveIndices) {
+    for (const [index, geometry] of geometries.entries()) {
+        validateGeometry(geometry, index);
+        if (primitiveIndices.has(geometry.sourcePrimitiveIndex)) {
+            throw new TypeError("A GLB primitive can produce only one cooked collider shape.");
+        }
+        primitiveIndices.add(geometry.sourcePrimitiveIndex);
+    }
+}
+
+export function ValidatePhysicsColliderAsset3D(asset) {
+    ValidatePhysicsColliderAssetFields(asset);
 
     const primitiveIndices = new Set();
-    for (const [index, hull] of asset.convexHulls.entries()) {
-        ValidateConvexHull(hull, index);
-        if (primitiveIndices.has(hull.sourcePrimitiveIndex)) {
-            throw new TypeError("A GLB primitive can produce only one cooked collider shape.");
-        }
-        primitiveIndices.add(hull.sourcePrimitiveIndex);
-    }
-    for (const [index, mesh] of asset.staticMeshes.entries()) {
-        ValidateStaticMesh(mesh, index);
-        if (primitiveIndices.has(mesh.sourcePrimitiveIndex)) {
-            throw new TypeError("A GLB primitive can produce only one cooked collider shape.");
-        }
-        primitiveIndices.add(mesh.sourcePrimitiveIndex);
-    }
+    ValidateColliderGeometryCollection(asset.convexHulls, ValidateConvexHull, primitiveIndices);
+    ValidateColliderGeometryCollection(asset.staticMeshes, ValidateStaticMesh, primitiveIndices);
+
     return asset;
 }
 

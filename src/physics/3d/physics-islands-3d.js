@@ -276,7 +276,7 @@ export function CreatePhysicsIslandManager3D() {
         return keep;
     }
 
-    function SplitIsland(island) {
+    function FindIslandComponents(island) {
         const adjacency = new Map(
             [...island.members].map((body) => [body, new Set()]),
         );
@@ -312,7 +312,11 @@ export function CreatePhysicsIslandManager3D() {
             }
             components.push(component);
         }
+        return components;
+    }
 
+    function SplitIsland(island) {
+        const components = FindIslandComponents(island);
         if (components.length === 1 && components[0].length > 1) {
             return [island];
         }
@@ -393,6 +397,141 @@ export function CreatePhysicsIslandManager3D() {
         }
     }
 
+    function ProcessStaticContact(contact, leftIsStatic, rightIsStatic) {
+        if (!leftIsStatic && !rightIsStatic) {
+            return false;
+        }
+        if (leftIsStatic && rightIsStatic) {
+            return true;
+        }
+
+        const record = GetPairRecordForContact(contact);
+        if (record) {
+            record.seenGeneration = contactGeneration;
+        } else {
+            const staticBody = leftIsStatic
+                ? contact.left
+                : contact.right;
+            const neighbor = leftIsStatic
+                ? contact.right
+                : contact.left;
+            TrackPair({
+                left: contact.left,
+                right: contact.right,
+                staticBody,
+                neighbor,
+                seenGeneration: contactGeneration,
+            }, contact.key);
+        }
+        return true;
+    }
+
+    function ProcessIslandContact(contact) {
+        if (!IsIslandBody(contact.left) || !IsIslandBody(contact.right)) {
+            return;
+        }
+        const existingPair = GetPairRecordForContact(contact);
+        if (existingPair) {
+            existingPair.seenGeneration = contactGeneration;
+            return;
+        }
+        const record = {
+            left: contact.left,
+            right: contact.right,
+            staticBody: null,
+            neighbor: null,
+            seenGeneration: contactGeneration,
+            island: null,
+            dormant: false,
+        };
+        TrackPair(record, contact.key);
+        const island = MergeIslands(
+            GetOrCreateIsland(contact.left),
+            GetOrCreateIsland(contact.right),
+        );
+        record.island = island;
+        island.pairs.add(record);
+        if (
+            IsContactWakeSource(contact.left) ||
+            IsContactWakeSource(contact.right)
+        ) {
+            WakeIsland(island);
+        } else if (island.sleeping) {
+            SetIslandPairsDormant(island, true);
+        }
+    }
+
+    function ProcessContact(contact) {
+        if (contact.isTrigger || contact.left === contact.right) {
+            return;
+        }
+        if (seenContactKeys.has(contact.key)) {
+            return;
+        }
+        seenContactKeys.add(contact.key);
+        if (
+            contact.left.sleeping &&
+            IsContactWakeSource(contact.right)
+        ) {
+            WakeBodyOrIsland(contact.left);
+        }
+        if (
+            contact.right.sleeping &&
+            IsContactWakeSource(contact.left)
+        ) {
+            WakeBodyOrIsland(contact.right);
+        }
+        const leftIsStatic =
+            contact.left.bodyType === PhysicsBodyType.Static;
+        const rightIsStatic =
+            contact.right.bodyType === PhysicsBodyType.Static;
+        if (ProcessStaticContact(contact, leftIsStatic, rightIsStatic)) {
+            return;
+        }
+        ProcessIslandContact(contact);
+    }
+
+    function RemoveUnseenPairRecords() {
+        for (const record of activePairRecords) {
+            if (record.seenGeneration === contactGeneration) {
+                continue;
+            }
+            if (!record.staticBody) {
+                const island =
+                    islandByBody.get(record.left) ??
+                    islandByBody.get(record.right);
+                if (island) {
+                    dirtyIslands.add(island);
+                }
+            }
+            RemovePairRecord(record);
+        }
+    }
+
+    function UpdateIslandSleepState(island, deltaTime) {
+        let canSleep = true;
+        for (const body of island.dynamicBodies) {
+            if (!body.allowSleep) {
+                body.sleepTimer = 0;
+                WakeIsland(island);
+                return false;
+            }
+            if (
+                Vector3.Length(body.linearVelocity) > SLEEP_LINEAR_SPEED ||
+                Vector3.Length(body.angularVelocity) > SLEEP_ANGULAR_SPEED
+            ) {
+                body.sleepTimer = 0;
+                canSleep = false;
+                continue;
+            }
+            body.sleepTimer += deltaTime;
+            if (body.sleepTimer < SLEEP_DELAY) {
+                canSleep = false;
+            }
+        }
+        return canSleep;
+    }
+
     return {
         Synchronize(bodies, contacts) {
             splitProcessedThisStep = false;
@@ -401,105 +540,13 @@ export function CreatePhysicsIslandManager3D() {
             currentBodies = bodies;
             contactGeneration += 1;
             for (const contact of contacts) {
-                if (contact.isTrigger || contact.left === contact.right) {
-                    continue;
-                }
-                if (seenContactKeys.has(contact.key)) {
-                    continue;
-                }
-                seenContactKeys.add(contact.key);
-                if (
-                    contact.left.sleeping &&
-                    IsContactWakeSource(contact.right)
-                ) {
-                    WakeBodyOrIsland(contact.left);
-                }
-                if (
-                    contact.right.sleeping &&
-                    IsContactWakeSource(contact.left)
-                ) {
-                    WakeBodyOrIsland(contact.right);
-                }
-                const leftIsStatic =
-                    contact.left.bodyType === PhysicsBodyType.Static;
-                const rightIsStatic =
-                    contact.right.bodyType === PhysicsBodyType.Static;
-                if (leftIsStatic || rightIsStatic) {
-                    if (leftIsStatic && rightIsStatic) {
-                        continue;
-                    }
-                    const record = GetPairRecordForContact(contact);
-                    if (record) {
-                        record.seenGeneration = contactGeneration;
-                    } else {
-                        const staticBody = leftIsStatic
-                            ? contact.left
-                            : contact.right;
-                        const neighbor = leftIsStatic
-                            ? contact.right
-                            : contact.left;
-                        TrackPair({
-                            left: contact.left,
-                            right: contact.right,
-                            staticBody,
-                            neighbor,
-                            seenGeneration: contactGeneration,
-                        }, contact.key);
-                    }
-                    continue;
-                }
-                if (!IsIslandBody(contact.left) || !IsIslandBody(contact.right)) {
-                    continue;
-                }
-                const existingPair = GetPairRecordForContact(contact);
-                if (existingPair) {
-                    existingPair.seenGeneration = contactGeneration;
-                    continue;
-                }
-                const record = {
-                    left: contact.left,
-                    right: contact.right,
-                    staticBody: null,
-                    neighbor: null,
-                    seenGeneration: contactGeneration,
-                    island: null,
-                    dormant: false,
-                };
-                TrackPair(record, contact.key);
-                const island = MergeIslands(
-                    GetOrCreateIsland(contact.left),
-                    GetOrCreateIsland(contact.right),
-                );
-                record.island = island;
-                island.pairs.add(record);
-                if (
-                    IsContactWakeSource(contact.left) ||
-                    IsContactWakeSource(contact.right)
-                ) {
-                    WakeIsland(island);
-                } else if (island.sleeping) {
-                    SetIslandPairsDormant(island, true);
-                }
+                ProcessContact(contact);
             }
 
-            for (const record of activePairRecords) {
-                if (record.seenGeneration === contactGeneration) {
-                    continue;
-                }
-                if (!record.staticBody) {
-                    const island =
-                        islandByBody.get(record.left) ??
-                        islandByBody.get(record.right);
-                    if (island) {
-                        dirtyIslands.add(island);
-                    }
-                }
-                RemovePairRecord(record);
-            }
+            RemoveUnseenPairRecords();
             ProcessOneDirtyIsland();
             WakeMixedIslands();
         },
-
         Wake(body) {
             if (body.bodyType === PhysicsBodyType.Static) {
                 WakeStaticNeighbors(body);
@@ -523,28 +570,7 @@ export function CreatePhysicsIslandManager3D() {
                     continue;
                 }
 
-                let canSleep = true;
-                for (const body of dynamicBodies) {
-                    if (!body.allowSleep) {
-                        body.sleepTimer = 0;
-                        WakeIsland(island);
-                        canSleep = false;
-                        break;
-                    }
-                    if (
-                        Vector3.Length(body.linearVelocity) > SLEEP_LINEAR_SPEED ||
-                        Vector3.Length(body.angularVelocity) > SLEEP_ANGULAR_SPEED
-                    ) {
-                        body.sleepTimer = 0;
-                        canSleep = false;
-                        continue;
-                    }
-                    body.sleepTimer += deltaTime;
-                    if (body.sleepTimer < SLEEP_DELAY) {
-                        canSleep = false;
-                    }
-                }
-                if (!canSleep) {
+                if (!UpdateIslandSleepState(island, deltaTime)) {
                     continue;
                 }
                 sleepCandidates.push(island);

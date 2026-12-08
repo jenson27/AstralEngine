@@ -8,6 +8,24 @@ import {
     ValidateGlbDocument,
 } from "./glb/gltf-scene-builder.js";
 
+function GetImportScale(descriptor) {
+    if (
+        !descriptor ||
+        descriptor.source?.kind !== "glb" ||
+        typeof descriptor.source.url !== "string" ||
+        descriptor.source.url.trim() === ""
+    ) {
+        throw new TypeError(
+            "GLB model descriptor must define a non-empty source URL.",
+        );
+    }
+    const importScale = descriptor.source.importScale ?? 1;
+    if (!Number.isFinite(importScale) || importScale <= 0) {
+        throw new RangeError("GLB source importScale must be a positive finite number.");
+    }
+    return importScale;
+}
+
 export class GlbModelLoader {
     constructor(
         fetcher = globalThis.fetch?.bind(globalThis),
@@ -45,20 +63,7 @@ export class GlbModelLoader {
         let stage = "validate descriptor";
         const images = new Map();
         try {
-            if (
-                !descriptor ||
-                descriptor.source?.kind !== "glb" ||
-                typeof descriptor.source.url !== "string" ||
-                descriptor.source.url.trim() === ""
-            ) {
-                throw new TypeError(
-                    "GLB model descriptor must define a non-empty source URL.",
-                );
-            }
-            const importScale = descriptor.source.importScale ?? 1;
-            if (!Number.isFinite(importScale) || importScale <= 0) {
-                throw new RangeError("GLB source importScale must be a positive finite number.");
-            }
+            const importScale = GetImportScale(descriptor);
 
             stage = "fetch GLB";
             const response = await this._fetcher(descriptor.source.url);

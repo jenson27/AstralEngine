@@ -271,58 +271,87 @@ export class EditorSceneAuthoringController {
         const entityManager = scene.EntityManager;
         const createdEntityIds = [];
         try {
-            for (const snapshot of snapshots) {
-                entityManager.CreateEntity(snapshot.entityId, snapshot.name);
-                createdEntityIds.push(snapshot.entityId);
-                for (const componentSnapshot of snapshot.components) {
-                    if (componentSnapshot.componentType === Parent) {
-                        continue;
-                    }
-                    entityManager.AddComponent(
+            this._RestoreSnapshotEntities(
+                entityManager,
+                snapshots,
+                createdEntityIds,
+            );
+            this._RestoreSnapshotParents(scene, snapshots);
+            this._RestoreSnapshotStates(scene, snapshots);
+        } catch (error) {
+            this._CleanupFailedSubtreeRestore(
+                scene,
+                entityManager,
+                snapshots,
+                createdEntityIds,
+            );
+            throw error;
+        }
+    }
+
+    _RestoreSnapshotEntities(entityManager, snapshots, createdEntityIds) {
+        for (const snapshot of snapshots) {
+            entityManager.CreateEntity(snapshot.entityId, snapshot.name);
+            createdEntityIds.push(snapshot.entityId);
+            for (const componentSnapshot of snapshot.components) {
+                if (componentSnapshot.componentType === Parent) {
+                    continue;
+                }
+                entityManager.AddComponent(
+                    snapshot.entityId,
+                    componentSnapshot.componentType,
+                    componentSnapshot.component,
+                );
+            }
+        }
+    }
+
+    _RestoreSnapshotParents(scene, snapshots) {
+        for (const snapshot of snapshots) {
+            if (snapshot.parentEntityId !== null) {
+                scene.SetParent(snapshot.entityId, snapshot.parentEntityId);
+            }
+        }
+    }
+
+    _RestoreSnapshotStates(scene, snapshots) {
+        for (const snapshot of snapshots) {
+            if (!snapshot.isActive) {
+                scene.SetEntityActive(snapshot.entityId, false);
+            }
+            for (const componentSnapshot of snapshot.components) {
+                if (!componentSnapshot.isEnabled) {
+                    scene.SetComponentEnabled(
                         snapshot.entityId,
                         componentSnapshot.componentType,
-                        componentSnapshot.component,
+                        false,
                     );
                 }
             }
+        }
+    }
 
-            for (const snapshot of snapshots) {
-                if (snapshot.parentEntityId !== null) {
-                    scene.SetParent(snapshot.entityId, snapshot.parentEntityId);
-                }
-            }
-            for (const snapshot of snapshots) {
-                if (!snapshot.isActive) {
-                    scene.SetEntityActive(snapshot.entityId, false);
-                }
-                for (const componentSnapshot of snapshot.components) {
-                    if (!componentSnapshot.isEnabled) {
-                        scene.SetComponentEnabled(
-                            snapshot.entityId,
-                            componentSnapshot.componentType,
-                            false,
-                        );
-                    }
-                }
-            }
-        } catch (error) {
-            for (const snapshot of snapshots) {
-                if (snapshot.parentEntityId !== null) {
-                    try {
-                        scene.SetParent(snapshot.entityId, null);
-                    } catch {
-                        // Continue cleanup after a failed restore.
-                    }
-                }
-            }
-            for (const createdEntityId of createdEntityIds.reverse()) {
+    _CleanupFailedSubtreeRestore(
+        scene,
+        entityManager,
+        snapshots,
+        createdEntityIds,
+    ) {
+        for (const snapshot of snapshots) {
+            if (snapshot.parentEntityId !== null) {
                 try {
-                    entityManager.DestroyEntity(createdEntityId);
+                    scene.SetParent(snapshot.entityId, null);
                 } catch {
                     // Continue cleanup after a failed restore.
                 }
             }
-            throw error;
+        }
+        for (const createdEntityId of createdEntityIds.reverse()) {
+            try {
+                entityManager.DestroyEntity(createdEntityId);
+            } catch {
+                // Continue cleanup after a failed restore.
+            }
         }
     }
 

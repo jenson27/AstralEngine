@@ -1,11 +1,21 @@
+function HasInvalidSpriteFrameInputs(texture, grid, frameIndex, columns) {
+    return (
+        !texture ||
+        !grid ||
+        !Number.isSafeInteger(frameIndex) ||
+        frameIndex < 0 ||
+        !Number.isSafeInteger(columns) ||
+        columns <= 0 ||
+        !Number.isSafeInteger(grid.frameWidth) ||
+        grid.frameWidth <= 0 ||
+        !Number.isSafeInteger(grid.frameHeight) ||
+        grid.frameHeight <= 0
+    );
+}
+
 export function GetSpriteFrameRect(texture, grid, frameIndex) {
     const columns = grid?.columns;
-    if (
-        !texture || !grid || !Number.isSafeInteger(frameIndex) || frameIndex < 0 ||
-        !Number.isSafeInteger(columns) || columns <= 0 ||
-        !Number.isSafeInteger(grid.frameWidth) || grid.frameWidth <= 0 ||
-        !Number.isSafeInteger(grid.frameHeight) || grid.frameHeight <= 0
-    ) {
+    if (HasInvalidSpriteFrameInputs(texture, grid, frameIndex, columns)) {
         return null;
     }
     const margin = Array.isArray(grid.margin) ? grid.margin : [0, 0];
@@ -19,6 +29,17 @@ export function GetSpriteFrameRect(texture, grid, frameIndex) {
     return rect.x + rect.width <= texture.width && rect.y + rect.height <= texture.height
         ? rect
         : null;
+}
+
+function DrawCheckerboard(context, width, height, checkerSize) {
+    for (let y = 0; y < height; y += checkerSize) {
+        for (let x = 0; x < width; x += checkerSize) {
+            context.fillStyle = ((x / checkerSize + y / checkerSize) % 2) < 1
+                ? "#252b34"
+                : "#1a1f27";
+            context.fillRect(x, y, checkerSize, checkerSize);
+        }
+    }
 }
 
 export function DrawSpriteFrame(canvas, texture, grid, frameIndex, small) {
@@ -38,14 +59,7 @@ export function DrawSpriteFrame(canvas, texture, grid, frameIndex, small) {
     }
     context.clearRect(0, 0, width, height);
     const checkerSize = small ? 12 : 18 * pixelRatio;
-    for (let y = 0; y < height; y += checkerSize) {
-        for (let x = 0; x < width; x += checkerSize) {
-            context.fillStyle = ((x / checkerSize + y / checkerSize) % 2) < 1
-                ? "#252b34"
-                : "#1a1f27";
-            context.fillRect(x, y, checkerSize, checkerSize);
-        }
-    }
+    DrawCheckerboard(context, width, height, checkerSize);
     const source = GetSpriteFrameRect(texture, grid, frameIndex);
     if (!texture?.bitmap || !source) {
         return;

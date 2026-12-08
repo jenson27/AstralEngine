@@ -40,16 +40,7 @@ function DecodeNormalized(value, componentType) {
     return value;
 }
 
-function ReadAccessorLayout(document, buffers, accessorIndex, label) {
-    const accessors = document.accessors ?? [];
-    if (!Array.isArray(accessors)) {
-        throw new TypeError("GLB accessors must be an array.");
-    }
-
-    const accessor = RequireObject(
-        accessors[RequireIndex(accessorIndex, accessors.length, label)],
-        `${label} accessor`,
-    );
+function ValidateAccessorDefinition(accessor, label) {
     const componentCount = COMPONENT_COUNTS[accessor.type];
     const componentInfo = COMPONENT_INFO[accessor.componentType];
     if (!componentCount || !componentInfo) {
@@ -62,46 +53,105 @@ function ReadAccessorLayout(document, buffers, accessorIndex, label) {
         throw new TypeError(`${label} accessor normalized flag must be boolean.`);
     }
 
+    return { componentCount, componentInfo };
+}
+
+function GetAccessorBufferViewLayout(
+    document,
+    buffers,
+    accessor,
+    label,
+    elementByteLength,
+    componentInfo,
+) {
+    const { definition: bufferView, bytes } = GetBufferView(
+        document,
+        buffers,
+        accessor.bufferView,
+        label,
+    );
+    const byteStride = bufferView.byteStride ?? elementByteLength;
+    const accessorByteOffset = accessor.byteOffset ?? 0;
+    if (
+        !Number.isSafeInteger(byteStride) ||
+        byteStride < elementByteLength ||
+        byteStride > 252 ||
+        (bufferView.byteStride !== undefined && byteStride % 4 !== 0) ||
+        !Number.isSafeInteger(accessorByteOffset) ||
+        accessorByteOffset < 0 ||
+        accessorByteOffset % componentInfo.bytes !== 0 ||
+        ((bufferView.byteOffset ?? 0) + accessorByteOffset) % componentInfo.bytes !== 0 ||
+        accessorByteOffset + (accessor.count - 1) * byteStride + elementByteLength > bytes.byteLength
+    ) {
+        throw new RangeError(`${label} accessor range or stride is invalid.`);
+    }
+
+    return { bytes, byteStride, accessorByteOffset };
+}
+
+function ReadBufferViewValues(
+    document,
+    buffers,
+    accessor,
+    label,
+    componentCount,
+    componentInfo,
+    elementByteLength,
+    values,
+) {
+    const { bytes, byteStride, accessorByteOffset } =
+        GetAccessorBufferViewLayout(
+            document,
+            buffers,
+            accessor,
+            label,
+            elementByteLength,
+            componentInfo,
+        );
+    const dataView = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (let elementIndex = 0; elementIndex < accessor.count; elementIndex += 1) {
+        const elementOffset = accessorByteOffset + elementIndex * byteStride;
+        for (let componentIndex = 0; componentIndex < componentCount; componentIndex += 1) {
+            const value = ReadComponent(
+                dataView,
+                accessor.componentType,
+                elementOffset + componentIndex * componentInfo.bytes,
+            );
+            values[elementIndex * componentCount + componentIndex] =
+                accessor.normalized
+                    ? DecodeNormalized(value, accessor.componentType)
+                    : value;
+        }
+    }
+}
+
+function ReadAccessorLayout(document, buffers, accessorIndex, label) {
+    const accessors = document.accessors ?? [];
+    if (!Array.isArray(accessors)) {
+        throw new TypeError("GLB accessors must be an array.");
+    }
+
+    const accessor = RequireObject(
+        accessors[RequireIndex(accessorIndex, accessors.length, label)],
+        `${label} accessor`,
+    );
+    const { componentCount, componentInfo } = ValidateAccessorDefinition(
+        accessor,
+        label,
+    );
     const elementByteLength = componentCount * componentInfo.bytes;
     const values = new Float64Array(accessor.count * componentCount);
     if (accessor.bufferView !== undefined) {
-        const { definition: bufferView, bytes } = GetBufferView(
+        ReadBufferViewValues(
             document,
             buffers,
-            accessor.bufferView,
+            accessor,
             label,
+            componentCount,
+            componentInfo,
+            elementByteLength,
+            values,
         );
-        const byteStride = bufferView.byteStride ?? elementByteLength;
-        const accessorByteOffset = accessor.byteOffset ?? 0;
-        if (
-            !Number.isSafeInteger(byteStride) ||
-            byteStride < elementByteLength ||
-            byteStride > 252 ||
-            (bufferView.byteStride !== undefined && byteStride % 4 !== 0) ||
-            !Number.isSafeInteger(accessorByteOffset) ||
-            accessorByteOffset < 0 ||
-            accessorByteOffset % componentInfo.bytes !== 0 ||
-            ((bufferView.byteOffset ?? 0) + accessorByteOffset) % componentInfo.bytes !== 0 ||
-            accessorByteOffset + (accessor.count - 1) * byteStride + elementByteLength > bytes.byteLength
-        ) {
-            throw new RangeError(`${label} accessor range or stride is invalid.`);
-        }
-
-        const dataView = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-        for (let elementIndex = 0; elementIndex < accessor.count; elementIndex += 1) {
-            const elementOffset = accessorByteOffset + elementIndex * byteStride;
-            for (let componentIndex = 0; componentIndex < componentCount; componentIndex += 1) {
-                const value = ReadComponent(
-                    dataView,
-                    accessor.componentType,
-                    elementOffset + componentIndex * componentInfo.bytes,
-                );
-                values[elementIndex * componentCount + componentIndex] =
-                    accessor.normalized
-                        ? DecodeNormalized(value, accessor.componentType)
-                        : value;
-            }
-        }
     }
 
     if (accessor.sparse !== undefined) {

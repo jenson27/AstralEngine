@@ -18,6 +18,7 @@ export { FindEarliestStaticSphereImpact } from "./physics-collision-ccd-3d.js";
 const AXIS_EPSILON = 1e-8;
 const CLIP_EPSILON = 1e-7;
 const CONTACT_DEDUPLICATION = 1e-6;
+const UNHANDLED_SHAPE_PAIR = Symbol("unhandled-shape-pair");
 
 function CreatePoint(point, penetration) {
     return { point, penetration };
@@ -417,24 +418,11 @@ function FindBoxBoxContact(left, right) {
 }
 
 function FindShapeContact(left, right, metrics = null) {
-    if (left.collider.shape === "staticMesh") {
-        return FindStaticMeshContact(left, right, true, metrics);
+    const specializedContact = FindSpecializedShapeContact(left, right, metrics);
+    if (specializedContact !== UNHANDLED_SHAPE_PAIR) {
+        return specializedContact;
     }
-    if (right.collider.shape === "staticMesh") {
-        return FindStaticMeshContact(right, left, false, metrics);
-    }
-    if (
-        left.collider.shape === "convex" &&
-        right.collider.shape === "sphere"
-    ) {
-        return FindSphereConvexContact(right, left, false);
-    }
-    if (
-        left.collider.shape === "sphere" &&
-        right.collider.shape === "convex"
-    ) {
-        return FindSphereConvexContact(left, right, true);
-    }
+
     if (
         left.polyVertices &&
         right.polyVertices &&
@@ -465,6 +453,29 @@ function FindShapeContact(left, right, metrics = null) {
     return contact
         ? { ...contact, normal: Vector3.Scale(contact.normal, -1) }
         : null;
+}
+
+function FindSpecializedShapeContact(left, right, metrics) {
+    if (left.collider.shape === "staticMesh") {
+        return FindStaticMeshContact(left, right, true, metrics);
+    }
+    if (right.collider.shape === "staticMesh") {
+        return FindStaticMeshContact(right, left, false, metrics);
+    }
+    if (
+        left.collider.shape === "convex" &&
+        right.collider.shape === "sphere"
+    ) {
+        return FindSphereConvexContact(right, left, false);
+    }
+    if (
+        left.collider.shape === "sphere" &&
+        right.collider.shape === "convex"
+    ) {
+        return FindSphereConvexContact(left, right, true);
+    }
+
+    return UNHANDLED_SHAPE_PAIR;
 }
 
 function FindSphereConvexContact(sphere, convex, sphereIsLeft) {

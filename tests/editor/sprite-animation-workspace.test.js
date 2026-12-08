@@ -69,6 +69,62 @@ function CreateAssetCatalog() {
     };
 }
 
+test("creates a draft with a generated texture registration", async (context) => {
+    const bitmap = { width: 128, height: 64, close() {} };
+    InstallImageBitmap(context, bitmap);
+    let checkedPath = null;
+    const workspace = new SpriteAnimationWorkspace({
+        getAssetMetadata: () => CreateAssetCatalog(),
+        fileStore: {
+            async Read() {
+                throw new Error("Draft creation should not read animation files.");
+            },
+            async Exists(relativePath) {
+                checkedPath = relativePath;
+                return false;
+            },
+        },
+        fetcher: async (url) => {
+            assert.equal(url, "/assets/textures/run.png");
+            return { ok: true, blob: async () => ({}) };
+        },
+    });
+
+    const document = await workspace.CreateDraft({
+        name: "run-cycle",
+        texturePath: "textures/run.png",
+        grid: { frameWidth: 32, frameHeight: 16, columns: 4 },
+    });
+    const snapshot = document.GetSnapshot();
+
+    assert.equal(checkedPath, "animations/run-cycle.sprite-animation.json");
+    assert.equal(snapshot.assetId, "sprite-animation:run-cycle");
+    assert.equal(snapshot.relativePath, "animations/run-cycle.sprite-animation.json");
+    assert.equal(snapshot.isDraft, true);
+    assert.match(snapshot.id, /^sprite-animation-document:draft:/);
+    assert.strictEqual(document.GetSelectedTexture().bitmap, bitmap);
+    assert.equal(snapshot.definition.textureAssetId, "texture:textures/run.png");
+    assert.deepEqual(snapshot.definition.grid, {
+        frameWidth: 32,
+        frameHeight: 16,
+        columns: 4,
+        margin: [0, 0],
+        spacing: [0, 0],
+    });
+    assert.equal(snapshot.definition.pixelsPerUnit, 16);
+    assert.deepEqual(document.GetCurrentTextureRegistration(), {
+        id: "texture:textures/run.png",
+        typeId: "texture",
+        loaderId: "image:texture",
+        source: { kind: "image", url: "/assets/textures/run.png" },
+        version: 1,
+        dependencies: [],
+    });
+    assert.equal(workspace.GetSnapshot().documents.length, 1);
+
+    workspace.Dispose();
+});
+
 test("opening the same animation path reuses its loaded document and texture", async (context) => {
     const bitmap = { width: 2, height: 1, close() {} };
     InstallImageBitmap(context, bitmap);

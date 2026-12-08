@@ -521,9 +521,13 @@ export class SpriteAnimationTimelineView {
         const frame = frames[previewStep] ?? null;
         const status = this._root.querySelector('[data-role="preview-status"]');
         if (status) {
-            status.textContent = state.snapshot.validationError ?? (frame
-                ? `${playback.isPlaying ? "Playing · " : playback.showPosition && !playback.completed ? "Paused · " : ""}Frame ${previewStep + 1} of ${frames.length} · ${frame.durationMs} ms`
-                : "Add frames to preview the animation.");
+            status.textContent = this._GetPreviewStatusText(
+                state,
+                frames,
+                playback,
+                previewStep,
+                frame,
+            );
         }
         const toggle = this._root.querySelector('[data-action="preview-toggle"]');
         if (toggle) {
@@ -545,6 +549,24 @@ export class SpriteAnimationTimelineView {
             this._SetPreviewCardActive(previewStep, true);
             this._displayedPreviewStep = previewStep;
         }
+    }
+
+    _GetPreviewStatusText(state, frames, playback, previewStep, frame) {
+        const validationError = state.snapshot.validationError;
+        if (validationError !== null && validationError !== undefined) {
+            return validationError;
+        }
+        if (!frame) {
+            return "Add frames to preview the animation.";
+        }
+
+        let playbackLabel = "";
+        if (playback.isPlaying) {
+            playbackLabel = "Playing · ";
+        } else if (playback.showPosition && !playback.completed) {
+            playbackLabel = "Paused · ";
+        }
+        return `${playbackLabel}Frame ${previewStep + 1} of ${frames.length} · ${frame.durationMs} ms`;
     }
 
     _SetPreviewCardActive(stepIndex, isActive) {

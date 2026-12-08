@@ -27,6 +27,26 @@ function ValidateDefinition(definition) {
     }
 }
 
+function CreateInspectorComponentDefinition(options) {
+    return {
+        title: options.title,
+        fieldPrefix: options.fieldPrefix ?? null,
+        render: options.render ?? null,
+        apply: options.apply ?? null,
+        sync: options.sync ?? null,
+        capture: options.capture ?? null,
+        restore: options.restore ?? null,
+        prepareApply: options.prepareApply ?? null,
+        equals: options.equals ?? null,
+        getEditLabel: options.getEditLabel ?? null,
+        canDisable: options.canDisable ?? true,
+        refreshOnChange: options.refreshOnChange ?? null,
+        restoreInput: options.restoreInput ?? null,
+        isEnabledToggleDisabled:
+            options.isEnabledToggleDisabled ?? null,
+    };
+}
+
 export class InspectorComponentRegistry {
     constructor() {
         this._definitionsByType = new Map();
@@ -40,23 +60,7 @@ export class InspectorComponentRegistry {
             throw new TypeError("Inspector component type must be a class.");
         }
 
-        const definition = {
-            title: options.title,
-            fieldPrefix: options.fieldPrefix ?? null,
-            render: options.render ?? null,
-            apply: options.apply ?? null,
-            sync: options.sync ?? null,
-            capture: options.capture ?? null,
-            restore: options.restore ?? null,
-            prepareApply: options.prepareApply ?? null,
-            equals: options.equals ?? null,
-            getEditLabel: options.getEditLabel ?? null,
-            canDisable: options.canDisable ?? true,
-            refreshOnChange: options.refreshOnChange ?? null,
-            restoreInput: options.restoreInput ?? null,
-            isEnabledToggleDisabled:
-                options.isEnabledToggleDisabled ?? null,
-        };
+        const definition = CreateInspectorComponentDefinition(options);
 
         if (typeof definition.title !== "string" || definition.title.trim() === "") {
             throw new TypeError("Inspector component title is required.");

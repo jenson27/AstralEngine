@@ -22,21 +22,68 @@ function ReadPair(value, label, allowZero = true) {
     return [...value];
 }
 
+function HasInvalidSpriteSheetGridDimensions(
+    texture,
+    frameWidth,
+    frameHeight,
+    columns,
+) {
+    return (
+        !Number.isSafeInteger(texture?.width) ||
+        texture.width <= 0 ||
+        !Number.isSafeInteger(texture?.height) ||
+        texture.height <= 0 ||
+        !Number.isSafeInteger(frameWidth) ||
+        frameWidth <= 0 ||
+        !Number.isSafeInteger(frameHeight) ||
+        frameHeight <= 0 ||
+        !Number.isSafeInteger(columns) ||
+        columns <= 0
+    );
+}
+
+function HasInvalidSpriteSheetGridOffsets(margin, spacing) {
+    return (
+        !Array.isArray(margin) ||
+        margin.length !== 2 ||
+        !Array.isArray(spacing) ||
+        spacing.length !== 2 ||
+        ![...margin, ...spacing].every(
+            (value) => Number.isSafeInteger(value) && value >= 0,
+        )
+    );
+}
+
+function DoesSpriteSheetGridExceedTexture(
+    texture,
+    rows,
+    frameWidth,
+    frameHeight,
+    columns,
+    margin,
+    spacing,
+) {
+    return (
+        rows <= 0 ||
+        margin[0] + columns * frameWidth + (columns - 1) * spacing[0] >
+            texture.width ||
+        margin[1] + rows * frameHeight + (rows - 1) * spacing[1] >
+            texture.height
+    );
+}
+
 export function GetSpriteSheetGridRows(texture, grid) {
     const margin = grid?.margin ?? [0, 0];
     const spacing = grid?.spacing ?? [0, 0];
     const { frameWidth, frameHeight, columns } = grid ?? {};
     if (
-        !Number.isSafeInteger(texture?.width) || texture.width <= 0 ||
-        !Number.isSafeInteger(texture?.height) || texture.height <= 0 ||
-        !Number.isSafeInteger(frameWidth) || frameWidth <= 0 ||
-        !Number.isSafeInteger(frameHeight) || frameHeight <= 0 ||
-        !Number.isSafeInteger(columns) || columns <= 0 ||
-        !Array.isArray(margin) || margin.length !== 2 ||
-        !Array.isArray(spacing) || spacing.length !== 2 ||
-        ![...margin, ...spacing].every(
-            (value) => Number.isSafeInteger(value) && value >= 0,
-        )
+        HasInvalidSpriteSheetGridDimensions(
+            texture,
+            frameWidth,
+            frameHeight,
+            columns,
+        ) ||
+        HasInvalidSpriteSheetGridOffsets(margin, spacing)
     ) {
         return 0;
     }
@@ -46,11 +93,15 @@ export function GetSpriteSheetGridRows(texture, grid) {
             (frameHeight + spacing[1]),
     );
     if (
-        rows <= 0 ||
-        margin[0] + columns * frameWidth + (columns - 1) * spacing[0] >
-            texture.width ||
-        margin[1] + rows * frameHeight + (rows - 1) * spacing[1] >
-            texture.height
+        DoesSpriteSheetGridExceedTexture(
+            texture,
+            rows,
+            frameWidth,
+            frameHeight,
+            columns,
+            margin,
+            spacing,
+        )
     ) {
         return 0;
     }
@@ -78,83 +129,99 @@ function GetSerializedDefinitionBytes(definition) {
     return new TextEncoder().encode(serializedDefinition).byteLength;
 }
 
-function ValidateSteps(clipName, clip, grid) {
-    const maximumFrame = grid.columns * grid.rows;
-    let steps;
-
-    if (Array.isArray(clip.frames)) {
-        steps = clip.frames.map((frame, index) => {
-            RequireObject(frame, `Clip "${clipName}" frame ${index}`);
-            if (
-                !Number.isSafeInteger(frame.frame) ||
-                frame.frame < 0 ||
-                frame.frame >= maximumFrame
-            ) {
-                throw new RangeError(
-                    `Clip "${clipName}" frame ${index} is outside the sprite sheet.`,
-                );
-            }
-            if (!Number.isFinite(frame.durationMs) || frame.durationMs <= 0) {
-                throw new RangeError(
-                    `Clip "${clipName}" frame ${index} needs a positive durationMs.`,
-                );
-            }
-            return {
-                frame: frame.frame,
-                durationMs: frame.durationMs,
-                triggers: ValidateTriggers(
-                    frame.triggers ?? [],
-                    clipName,
-                    index,
-                ),
-            };
-        });
-    } else {
+function ValidateExplicitFrameSteps(clipName, clip, maximumFrame) {
+    return clip.frames.map((frame, index) => {
+        RequireObject(frame, `Clip "${clipName}" frame ${index}`);
         if (
-            !Number.isSafeInteger(clip.startFrame) ||
-            !Number.isSafeInteger(clip.endFrameExclusive) ||
-            clip.startFrame < 0 ||
-            clip.endFrameExclusive <= clip.startFrame ||
-            clip.endFrameExclusive > maximumFrame ||
-            !Number.isFinite(clip.frameRate) ||
-            clip.frameRate <= 0
+            !Number.isSafeInteger(frame.frame) ||
+            frame.frame < 0 ||
+            frame.frame >= maximumFrame
         ) {
             throw new RangeError(
-                `Clip "${clipName}" needs a valid frame range and positive frameRate.`,
+                `Clip "${clipName}" frame ${index} is outside the sprite sheet.`,
             );
         }
-        const durationMs = 1000 / clip.frameRate;
-        steps = Array.from(
-            { length: clip.endFrameExclusive - clip.startFrame },
-            (_, index) => ({
-                frame: clip.startFrame + index,
-                durationMs,
-                triggers: [],
-            }),
+        if (!Number.isFinite(frame.durationMs) || frame.durationMs <= 0) {
+            throw new RangeError(
+                `Clip "${clipName}" frame ${index} needs a positive durationMs.`,
+            );
+        }
+        return {
+            frame: frame.frame,
+            durationMs: frame.durationMs,
+            triggers: ValidateTriggers(
+                frame.triggers ?? [],
+                clipName,
+                index,
+            ),
+        };
+    });
+}
+
+function CreateFrameRangeSteps(clipName, clip, maximumFrame) {
+    if (
+        !Number.isSafeInteger(clip.startFrame) ||
+        !Number.isSafeInteger(clip.endFrameExclusive) ||
+        clip.startFrame < 0 ||
+        clip.endFrameExclusive <= clip.startFrame ||
+        clip.endFrameExclusive > maximumFrame ||
+        !Number.isFinite(clip.frameRate) ||
+        clip.frameRate <= 0
+    ) {
+        throw new RangeError(
+            `Clip "${clipName}" needs a valid frame range and positive frameRate.`,
         );
     }
+
+    const durationMs = 1000 / clip.frameRate;
+    return Array.from(
+        { length: clip.endFrameExclusive - clip.startFrame },
+        (_, index) => ({
+            frame: clip.startFrame + index,
+            durationMs,
+            triggers: [],
+        }),
+    );
+}
+
+function AppendClipTriggers(clipName, clip, steps) {
+    if (clip.triggers === undefined) {
+        return;
+    }
+    if (!Array.isArray(clip.triggers)) {
+        throw new TypeError(`Clip "${clipName}" triggers must be an array.`);
+    }
+
+    for (const trigger of clip.triggers) {
+        if (
+            !Number.isSafeInteger(trigger?.step) ||
+            trigger.step < 0 ||
+            trigger.step >= steps.length
+        ) {
+            throw new RangeError(
+                `Clip "${clipName}" trigger step is outside the clip sequence.`,
+            );
+        }
+        const [validatedTrigger] = ValidateTriggers(
+            [{ action: trigger.action, payload: trigger.payload }],
+            clipName,
+            trigger.step,
+        );
+        steps[trigger.step].triggers.push(validatedTrigger);
+    }
+}
+
+function ValidateSteps(clipName, clip, grid) {
+    const maximumFrame = grid.columns * grid.rows;
+    const steps = Array.isArray(clip.frames)
+        ? ValidateExplicitFrameSteps(clipName, clip, maximumFrame)
+        : CreateFrameRangeSteps(clipName, clip, maximumFrame);
 
     if (steps.length === 0) {
         throw new TypeError(`Clip "${clipName}" must contain at least one frame.`);
     }
 
-    if (clip.triggers !== undefined) {
-        if (!Array.isArray(clip.triggers)) {
-            throw new TypeError(`Clip "${clipName}" triggers must be an array.`);
-        }
-        for (const trigger of clip.triggers) {
-            if (!Number.isSafeInteger(trigger?.step) || trigger.step < 0 || trigger.step >= steps.length) {
-                throw new RangeError(`Clip "${clipName}" trigger step is outside the clip sequence.`);
-            }
-            const [validatedTrigger] = ValidateTriggers(
-                [{ action: trigger.action, payload: trigger.payload }],
-                clipName,
-                trigger.step,
-            );
-            steps[trigger.step].triggers.push(validatedTrigger);
-        }
-    }
-
+    AppendClipTriggers(clipName, clip, steps);
     return steps;
 }
 

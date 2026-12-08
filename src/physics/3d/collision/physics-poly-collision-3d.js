@@ -159,6 +159,28 @@ export function FindPolyhedronContact(
     };
 }
 
+function IsFirstToSecondEdgeRegion(edgeRegion, firstProjection, thirdProjection) {
+    return edgeRegion <= 0 && firstProjection >= 0 && thirdProjection <= 0;
+}
+
+function IsFirstToThirdEdgeRegion(edgeRegion, secondProjection, sixthProjection) {
+    return edgeRegion <= 0 && secondProjection >= 0 && sixthProjection <= 0;
+}
+
+function IsSecondToThirdEdgeRegion(
+    edgeRegion,
+    fourthProjection,
+    thirdProjection,
+    fifthProjection,
+    sixthProjection,
+) {
+    return (
+        edgeRegion <= 0 &&
+        fourthProjection - thirdProjection >= 0 &&
+        fifthProjection - sixthProjection >= 0
+    );
+}
+
 export function ClosestPointOnTriangle(point, first, second, third) {
     const firstToPoint = Vector3.Subtract(point, first);
     const firstToSecond = Vector3.Subtract(second, first);
@@ -179,9 +201,11 @@ export function ClosestPointOnTriangle(point, first, second, third) {
     const firstEdgeRegion =
         firstProjection * fourthProjection - thirdProjection * secondProjection;
     if (
-        firstEdgeRegion <= 0 &&
-        firstProjection >= 0 &&
-        thirdProjection <= 0
+        IsFirstToSecondEdgeRegion(
+            firstEdgeRegion,
+            firstProjection,
+            thirdProjection,
+        )
     ) {
         const amount = firstProjection / (firstProjection - thirdProjection);
         return Vector3.Add(first, Vector3.Scale(firstToSecond, amount));
@@ -197,9 +221,11 @@ export function ClosestPointOnTriangle(point, first, second, third) {
     const secondEdgeRegion =
         fifthProjection * secondProjection - firstProjection * sixthProjection;
     if (
-        secondEdgeRegion <= 0 &&
-        secondProjection >= 0 &&
-        sixthProjection <= 0
+        IsFirstToThirdEdgeRegion(
+            secondEdgeRegion,
+            secondProjection,
+            sixthProjection,
+        )
     ) {
         const amount = secondProjection / (secondProjection - sixthProjection);
         return Vector3.Add(first, Vector3.Scale(firstToThird, amount));
@@ -208,9 +234,13 @@ export function ClosestPointOnTriangle(point, first, second, third) {
     const thirdEdgeRegion =
         thirdProjection * sixthProjection - fifthProjection * fourthProjection;
     if (
-        thirdEdgeRegion <= 0 &&
-        fourthProjection - thirdProjection >= 0 &&
-        fifthProjection - sixthProjection >= 0
+        IsSecondToThirdEdgeRegion(
+            thirdEdgeRegion,
+            fourthProjection,
+            thirdProjection,
+            fifthProjection,
+            sixthProjection,
+        )
     ) {
         const amount =
             (fourthProjection - thirdProjection) /

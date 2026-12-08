@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The sprite systems load sprite-sheet animation data, advance animation clips, and render sprites as camera-facing quads through WebGPU. They do not provide an animation authoring timeline or a 3D preview in the Asset Browser. See [Graphics](GRAPHICS_README.md), [Asset Registry](../core/ASSET_REGISTRY_README.md), and [Serialization](../serialization/SERIALIZATION_README.md) for related systems.
+The sprite systems load sprite-sheet animation data, advance animation clips, and render sprites as camera-facing quads through WebGPU. The editor can author sprite animation assets, but the Asset Browser does not preview them. See [Sprite Animation Editor](../editor/SPRITE_ANIMATION_EDITOR_README.md), [Graphics](GRAPHICS_README.md), [Asset Registry](../core/ASSET_REGISTRY_README.md), and [Serialization](../serialization/SERIALIZATION_README.md) for related systems.
 
 ## Main parts and responsibilities
 
@@ -120,10 +120,16 @@ The sprite systems load sprite-sheet animation data, advance animation clips, an
 - Sprite rendering uses no lighting
 - The sample `SpriteGameplayInputSystem` queues an `"attack"` event for active entities with `PlayerControlled` and `SpriteAnimator`
 
+## Editor support
+
+- The Sprite Animation Editor creates and edits animation JSON, sprite sheet grids, clips, event mappings, frame order, and frame duration
+- It displays existing frame actions but does not create or edit their payloads
+- See [Sprite Animation Editor](../editor/SPRITE_ANIMATION_EDITOR_README.md) for opening, editing, saving, and conflict behavior
+
 ## Current scope
 
 - The animation format supports grid-based sprite sheets
-- The sprite system does not provide an animation timeline or sprite-sheet editor
+- The editor does not provide controls for frame action payloads or clip priority and replay settings
 - The Asset Browser shows file metadata and does not preview sprites or animations
 - The sprite pipeline does not provide lighting or 3D skeletal animation
 

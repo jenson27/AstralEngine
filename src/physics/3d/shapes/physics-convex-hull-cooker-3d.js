@@ -9,7 +9,7 @@ function GetScale(bounds) {
     );
 }
 
-function GetInitialTetrahedron(vertices, epsilon) {
+function GetExtremeXVertexIndices(vertices) {
     let first = 0;
     let second = 0;
     for (let index = 1; index < vertices.length; index += 1) {
@@ -20,12 +20,17 @@ function GetInitialTetrahedron(vertices, epsilon) {
             second = index;
         }
     }
-    const line = Vector3.Subtract(vertices[second], vertices[first]);
-    const lineLengthSquared = Vector3.LengthSquared(line);
-    if (lineLengthSquared <= epsilon * epsilon) {
-        throw new RangeError("Convex collider vertices must not be collinear.");
-    }
+    return { first, second };
+}
 
+function GetFarthestVertexFromLine(
+    vertices,
+    first,
+    second,
+    line,
+    lineLengthSquared,
+    epsilon,
+) {
     let third = -1;
     let greatestLineDistance = 0;
     for (let index = 0; index < vertices.length; index += 1) {
@@ -43,11 +48,17 @@ function GetInitialTetrahedron(vertices, epsilon) {
     if (third < 0 || greatestLineDistance <= epsilon * epsilon) {
         throw new RangeError("Convex collider vertices must not be collinear.");
     }
+    return third;
+}
 
-    const planeNormal = Vector3.Cross(
-        line,
-        Vector3.Subtract(vertices[third], vertices[first]),
-    );
+function GetFarthestVertexFromPlane(
+    vertices,
+    first,
+    second,
+    third,
+    planeNormal,
+    epsilon,
+) {
     const normalLength = Math.sqrt(Vector3.LengthSquared(planeNormal));
     let fourth = -1;
     let greatestPlaneDistance = 0;
@@ -67,6 +78,37 @@ function GetInitialTetrahedron(vertices, epsilon) {
     if (fourth < 0 || greatestPlaneDistance <= epsilon) {
         throw new RangeError("Convex collider vertices must not be coplanar.");
     }
+    return fourth;
+}
+
+function GetInitialTetrahedron(vertices, epsilon) {
+    const { first, second } = GetExtremeXVertexIndices(vertices);
+    const line = Vector3.Subtract(vertices[second], vertices[first]);
+    const lineLengthSquared = Vector3.LengthSquared(line);
+    if (lineLengthSquared <= epsilon * epsilon) {
+        throw new RangeError("Convex collider vertices must not be collinear.");
+    }
+
+    const third = GetFarthestVertexFromLine(
+        vertices,
+        first,
+        second,
+        line,
+        lineLengthSquared,
+        epsilon,
+    );
+    const planeNormal = Vector3.Cross(
+        line,
+        Vector3.Subtract(vertices[third], vertices[first]),
+    );
+    const fourth = GetFarthestVertexFromPlane(
+        vertices,
+        first,
+        second,
+        third,
+        planeNormal,
+        epsilon,
+    );
 
     return [first, second, third, fourth];
 }

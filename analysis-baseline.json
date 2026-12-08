@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "accepted": [
+    {
+      "id": "COUP-d6d4279b6e28",
+      "code": "coupling/concentration",
+      "reason": "Intentional shared graphics data module: these asset and value types are used by rendering, asset loading, primitives, WebGPU, and editor tools. The transitive reach reflects shared use, and the module itself depends only on math.",
+      "sha256": "d039fbb9d32bb33da9fe5b8c3a25452b28992208e54bc1c150355590d7032474"
+    }
+  ]
+}

@@ -6,6 +6,15 @@ function GetFileName(path) {
     return path.split("/").filter(Boolean).at(-1) ?? "Sprite Animation";
 }
 
+function ValidateDraftInputs(name, texturePath) {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(name ?? "")) {
+        throw new TypeError("Use letters, numbers, underscores, or hyphens for the asset name.");
+    }
+    if (typeof texturePath !== "string" || texturePath.trim() === "") {
+        throw new TypeError("Choose a sprite sheet image before creating the animation.");
+    }
+}
+
 function CreateTextureDescriptor(assetId, url) {
     return {
         id: assetId,
@@ -169,12 +178,7 @@ export class SpriteAnimationWorkspace {
 
     async CreateDraft({ name, texturePath, grid }) {
         this._RequireNotDisposed();
-        if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(name ?? "")) {
-            throw new TypeError("Use letters, numbers, underscores, or hyphens for the asset name.");
-        }
-        if (typeof texturePath !== "string" || texturePath.trim() === "") {
-            throw new TypeError("Choose a sprite sheet image before creating the animation.");
-        }
+        ValidateDraftInputs(name, texturePath);
         const relativePath = `animations/${name}.sprite-animation.json`;
         if (this._documentsByPath.has(relativePath)) {
             throw new Error("An editor tab already uses this animation name. Choose another name.");

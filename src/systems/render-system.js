@@ -23,6 +23,156 @@ function NormalizeVector3(vector, fallback) {
     return vector.map((value) => value / length);
 }
 
+function AppendMeshRenderItems(scene, entityManager, renderItems) {
+    for (const entityId of scene.QueryActive(Transform, MeshRenderer)) {
+        const transform = entityManager.GetComponent(entityId, Transform);
+        const meshRenderer = entityManager.GetComponent(
+            entityId,
+            MeshRenderer,
+        );
+
+        renderItems.push({
+            mesh: meshRenderer.mesh,
+            materialsBySlot: meshRenderer.MaterialsBySlot,
+            modelMatrix: transform.WorldMatrix,
+        });
+    }
+}
+
+function AppendModelRenderItems(scene, entityManager, renderItems, profiler) {
+    for (const entityId of scene.QueryActive(Transform, ModelRenderer)) {
+        const transform = entityManager.GetComponent(entityId, Transform);
+        const modelRenderer = entityManager.GetComponent(
+            entityId,
+            ModelRenderer,
+        );
+
+        const profilerScope =
+            profiler?.BeginScope(
+                `ModelRenderer:${modelRenderer.ModelHandle.AssetId}`,
+                "asset",
+            ) ?? null;
+        try {
+            for (const primitive of modelRenderer.Model.Primitives) {
+                const modelMatrix = new Float32Array(16);
+                Matrix4.Multiply(
+                    transform.WorldMatrix,
+                    primitive.transform,
+                    modelMatrix,
+                );
+                renderItems.push({
+                    mesh: primitive.mesh,
+                    materialsBySlot: { default: primitive.material },
+                    modelMatrix,
+                });
+            }
+        } finally {
+            profiler?.EndScope(profilerScope);
+        }
+    }
+}
+
+function BuildSpriteRenderItems(
+    scene,
+    entityManager,
+    cameraWorld,
+    cameraPosition,
+) {
+    const cameraRight = NormalizeVector3(
+        [cameraWorld[0], cameraWorld[1], cameraWorld[2]],
+        [1, 0, 0],
+    );
+    const cameraUp = NormalizeVector3(
+        [cameraWorld[4], cameraWorld[5], cameraWorld[6]],
+        [0, 1, 0],
+    );
+    const cameraForward = NormalizeVector3(
+        [-cameraWorld[8], -cameraWorld[9], -cameraWorld[10]],
+        [0, 0, -1],
+    );
+    const spriteRenderItems = [];
+
+    for (const entityId of scene.QueryActive(
+        Transform,
+        SpriteRenderer,
+        SpriteAnimator,
+    )) {
+        const transform = entityManager.GetComponent(entityId, Transform);
+        const spriteRenderer = entityManager.GetComponent(
+            entityId,
+            SpriteRenderer,
+        );
+        const animator = entityManager.GetComponent(entityId, SpriteAnimator);
+        const animation = animator.AnimationHandle.Current;
+        const frameIndex = animator.CurrentFrameIndex;
+        const modelMatrix = transform.WorldMatrix;
+        let right = cameraRight;
+        let up = cameraUp;
+        if (spriteRenderer.billboardMode === "cylindrical") {
+            right = NormalizeVector3(
+                [cameraRight[0], 0, cameraRight[2]],
+                [1, 0, 0],
+            );
+            up = [0, 1, 0];
+        }
+        const position = [modelMatrix[12], modelMatrix[13], modelMatrix[14]];
+        const scaleX = Math.hypot(
+            modelMatrix[0],
+            modelMatrix[1],
+            modelMatrix[2],
+        );
+        const scaleY = Math.hypot(
+            modelMatrix[4],
+            modelMatrix[5],
+            modelMatrix[6],
+        );
+        const offset = [
+            position[0] - cameraPosition[0],
+            position[1] - cameraPosition[1],
+            position[2] - cameraPosition[2],
+        ];
+        spriteRenderItems.push({
+            entityId,
+            texture: animation.Texture,
+            uvRect: animation.GetFrameUv(frameIndex),
+            position,
+            right,
+            up,
+            width:
+                (animation.Grid.frameWidth / animation.PixelsPerUnit) *
+                scaleX,
+            height:
+                (animation.Grid.frameHeight / animation.PixelsPerUnit) *
+                scaleY,
+            pivot: animation.Pivot,
+            tint: spriteRenderer.tint,
+            renderOrder: spriteRenderer.renderOrder,
+            depth:
+                offset[0] * cameraForward[0] +
+                offset[1] * cameraForward[1] +
+                offset[2] * cameraForward[2],
+        });
+    }
+    spriteRenderItems.sort(
+        (left, right) =>
+            right.depth - left.depth ||
+            left.renderOrder - right.renderOrder ||
+            left.entityId.localeCompare(right.entityId),
+    );
+    return spriteRenderItems;
+}
+
+function FindDirectionalLight(scene, entityManager) {
+    let directionalLightId = null;
+    for (const entityId of scene.QueryActive(DirectionalLight)) {
+        directionalLightId = entityId;
+        break;
+    }
+    return directionalLightId
+        ? entityManager.GetComponent(directionalLightId, DirectionalLight)
+        : DEFAULT_LIGHTING;
+}
+
 export class RenderSystem {
     constructor(renderer) {
         if (!renderer || typeof renderer.SetRenderItems !== "function") {
@@ -54,150 +204,23 @@ export class RenderSystem {
             aspectRatio,
         );
         const renderItems = [];
-        const spriteRenderItems = [];
-
-        for (const entityId of scene.QueryActive(Transform, MeshRenderer)) {
-            const transform = entityManager.GetComponent(entityId, Transform);
-            const meshRenderer = entityManager.GetComponent(
-                entityId,
-                MeshRenderer,
-            );
-
-            renderItems.push({
-                mesh: meshRenderer.mesh,
-                materialsBySlot: meshRenderer.MaterialsBySlot,
-                modelMatrix: transform.WorldMatrix,
-            });
-        }
-
-        for (const entityId of scene.QueryActive(Transform, ModelRenderer)) {
-            const transform = entityManager.GetComponent(entityId, Transform);
-            const modelRenderer = entityManager.GetComponent(
-                entityId,
-                ModelRenderer,
-            );
-
-            const profilerScope = profiler?.BeginScope(
-                `ModelRenderer:${modelRenderer.ModelHandle.AssetId}`,
-                "asset",
-            ) ?? null;
-            try {
-                for (const primitive of modelRenderer.Model.Primitives) {
-                    const modelMatrix = new Float32Array(16);
-                    Matrix4.Multiply(
-                        transform.WorldMatrix,
-                        primitive.transform,
-                        modelMatrix,
-                    );
-                    renderItems.push({
-                        mesh: primitive.mesh,
-                        materialsBySlot: { default: primitive.material },
-                        modelMatrix,
-                    });
-                }
-            } finally {
-                profiler?.EndScope(profilerScope);
-            }
-        }
+        AppendMeshRenderItems(scene, entityManager, renderItems);
+        AppendModelRenderItems(scene, entityManager, renderItems, profiler);
 
         const cameraWorld = cameraTransform.WorldMatrix;
-        const cameraRight = NormalizeVector3(
-            [cameraWorld[0], cameraWorld[1], cameraWorld[2]],
-            [1, 0, 0],
-        );
-        const cameraUp = NormalizeVector3(
-            [cameraWorld[4], cameraWorld[5], cameraWorld[6]],
-            [0, 1, 0],
-        );
-        const cameraForward = NormalizeVector3(
-            [-cameraWorld[8], -cameraWorld[9], -cameraWorld[10]],
-            [0, 0, -1],
-        );
         const cameraPosition = [
             cameraWorld[12],
             cameraWorld[13],
             cameraWorld[14],
         ];
-
-        for (const entityId of scene.QueryActive(
-            Transform,
-            SpriteRenderer,
-            SpriteAnimator,
-        )) {
-            const transform = entityManager.GetComponent(entityId, Transform);
-            const spriteRenderer = entityManager.GetComponent(
-                entityId,
-                SpriteRenderer,
-            );
-            const animator = entityManager.GetComponent(
-                entityId,
-                SpriteAnimator,
-            );
-            const animation = animator.AnimationHandle.Current;
-            const frameIndex = animator.CurrentFrameIndex;
-            const modelMatrix = transform.WorldMatrix;
-            let right = cameraRight;
-            let up = cameraUp;
-            if (spriteRenderer.billboardMode === "cylindrical") {
-                right = NormalizeVector3(
-                    [cameraRight[0], 0, cameraRight[2]],
-                    [1, 0, 0],
-                );
-                up = [0, 1, 0];
-            }
-            const position = [modelMatrix[12], modelMatrix[13], modelMatrix[14]];
-            const scaleX = Math.hypot(
-                modelMatrix[0],
-                modelMatrix[1],
-                modelMatrix[2],
-            );
-            const scaleY = Math.hypot(
-                modelMatrix[4],
-                modelMatrix[5],
-                modelMatrix[6],
-            );
-            const offset = [
-                position[0] - cameraPosition[0],
-                position[1] - cameraPosition[1],
-                position[2] - cameraPosition[2],
-            ];
-            spriteRenderItems.push({
-                entityId,
-                texture: animation.Texture,
-                uvRect: animation.GetFrameUv(frameIndex),
-                position,
-                right,
-                up,
-                width:
-                    (animation.Grid.frameWidth / animation.PixelsPerUnit) *
-                    scaleX,
-                height:
-                    (animation.Grid.frameHeight / animation.PixelsPerUnit) *
-                    scaleY,
-                pivot: animation.Pivot,
-                tint: spriteRenderer.tint,
-                renderOrder: spriteRenderer.renderOrder,
-                depth:
-                    offset[0] * cameraForward[0] +
-                    offset[1] * cameraForward[1] +
-                    offset[2] * cameraForward[2],
-            });
-        }
-        spriteRenderItems.sort(
-            (left, right) =>
-                right.depth - left.depth ||
-                left.renderOrder - right.renderOrder ||
-                left.entityId.localeCompare(right.entityId),
+        const spriteRenderItems = BuildSpriteRenderItems(
+            scene,
+            entityManager,
+            cameraWorld,
+            cameraPosition,
         );
 
-        let directionalLightId = null;
-        for (const entityId of scene.QueryActive(DirectionalLight)) {
-            directionalLightId = entityId;
-            break;
-        }
-        const directionalLight = directionalLightId
-            ? entityManager.GetComponent(directionalLightId, DirectionalLight)
-            : DEFAULT_LIGHTING;
+        const directionalLight = FindDirectionalLight(scene, entityManager);
         this._renderer.SetRenderItems(
             renderItems,
             cameraMatrices.viewMatrix,

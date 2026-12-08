@@ -10,6 +10,8 @@ const DOCK_RESIZE_CONFIG = Object.freeze({
         minimum: 192,
         maximum: 480,
         axis: "x",
+        decreaseKey: "ArrowLeft",
+        increaseKey: "ArrowRight",
         styleProperty: "--editor-left-dock-width",
     }),
     right: Object.freeze({
@@ -17,6 +19,8 @@ const DOCK_RESIZE_CONFIG = Object.freeze({
         minimum: 224,
         maximum: 480,
         axis: "x",
+        decreaseKey: "ArrowRight",
+        increaseKey: "ArrowLeft",
         styleProperty: "--editor-right-dock-width",
     }),
     bottom: Object.freeze({
@@ -24,6 +28,8 @@ const DOCK_RESIZE_CONFIG = Object.freeze({
         minimum: 192,
         maximum: 600,
         axis: "y",
+        decreaseKey: "ArrowUp",
+        increaseKey: "ArrowDown",
         styleProperty: "--editor-bottom-dock-height",
     }),
 });
@@ -187,20 +193,14 @@ export class EditorDockResizeController {
 
         const step = event.shiftKey ? 32 : 16;
         let size = this._dockSizes[dockName];
-        const decreaseKey = dockName === "left" ? "ArrowLeft" : "ArrowRight";
-        const increaseKey = dockName === "left" ? "ArrowRight" : "ArrowLeft";
 
         if (event.key === "Home") {
             size = config.minimum;
         } else if (event.key === "End") {
             size = this._GetMaximumDockSize(dockName);
-        } else if (config.axis === "x" && event.key === decreaseKey) {
+        } else if (event.key === config.decreaseKey) {
             size -= step;
-        } else if (config.axis === "x" && event.key === increaseKey) {
-            size += step;
-        } else if (config.axis === "y" && event.key === "ArrowUp") {
-            size -= step;
-        } else if (config.axis === "y" && event.key === "ArrowDown") {
+        } else if (event.key === config.increaseKey) {
             size += step;
         } else {
             return;

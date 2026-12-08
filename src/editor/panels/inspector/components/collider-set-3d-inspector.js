@@ -325,6 +325,78 @@ function ReadJsonArray(value, fieldName) {
     return parsed;
 }
 
+function ApplyShapeVectorEdit(shape, property, input, readNumber) {
+    if (property.startsWith("offset.")) {
+        const axis = ReadAxis(property, "offset", "offset");
+        shape.offset[axis] = readNumber(input);
+        return true;
+    }
+    if (property.startsWith("rotation.")) {
+        const axis = ReadAxis(property, "rotation", "rotation");
+        shape.rotation[axis] = readNumber(input);
+        return true;
+    }
+    if (property.startsWith("halfExtents.")) {
+        const axis = ReadAxis(property, "halfExtents", "size");
+        shape.halfExtents[axis] = readNumber(input);
+        return true;
+    }
+    return false;
+}
+
+function ApplyShapeSurfaceEdit(shape, property, input, readNumber) {
+    if (property === "friction") {
+        shape.friction = readNumber(input);
+        return true;
+    }
+    if (property === "restitution") {
+        shape.restitution = readNumber(input);
+        return true;
+    }
+    return false;
+}
+
+function ApplyShapeCollisionEdit(shape, property, input) {
+    if (property === "layer") {
+        const layer = Number(input.value);
+        if (!Number.isInteger(layer) || layer < 0 || layer > 31) {
+            throw new RangeError("Collider layer must be from 0 to 31.");
+        }
+        shape.layer = layer;
+        return true;
+    }
+    if (property.startsWith("collisionMask.")) {
+        const layer = Number(property.slice("collisionMask.".length));
+        if (!Number.isInteger(layer) || layer < 0 || layer > 31) {
+            throw new RangeError(
+                "Collider collision mask layer must be from 0 to 31.",
+            );
+        }
+        const mask = shape.collisionMask ?? 0xffffffff;
+        shape.collisionMask = input.checked
+            ? (mask | (1 << layer)) >>> 0
+            : (mask & ~(1 << layer)) >>> 0;
+        return true;
+    }
+    if (property === "collisionMode") {
+        shape.isTrigger = input.value === "trigger";
+        return true;
+    }
+    return false;
+}
+
+function ApplyShapeGeometryEdit(shape, property, input) {
+    if (property === "vertices") {
+        shape.vertices = ReadJsonArray(input.value, "Collider vertices");
+        return true;
+    }
+    if (property === "indices") {
+        shape.indices = ReadJsonArray(input.value, "Collider indices");
+        return true;
+    }
+    return false;
+}
+
 function ApplyShapeEdit(shapes, property, input, readNumber) {
     const match = property.match(/^shapes\.(\d+)\.(.+)$/);
     if (!match) {
@@ -339,47 +411,25 @@ function ApplyShapeEdit(shapes, property, input, readNumber) {
     const shapeProperty = match[2];
     if (shapeProperty === "shape") {
         SetShapeType(shape, input);
-    } else if (shapeProperty === "radius") {
-        shape.radius = readNumber(input);
-    } else if (shapeProperty.startsWith("offset.")) {
-        const axis = ReadAxis(shapeProperty, "offset", "offset");
-        shape.offset[axis] = readNumber(input);
-    } else if (shapeProperty.startsWith("rotation.")) {
-        const axis = ReadAxis(shapeProperty, "rotation", "rotation");
-        shape.rotation[axis] = readNumber(input);
-    } else if (shapeProperty.startsWith("halfExtents.")) {
-        const axis = ReadAxis(shapeProperty, "halfExtents", "size");
-        shape.halfExtents[axis] = readNumber(input);
-    } else if (shapeProperty === "friction") {
-        shape.friction = readNumber(input);
-    } else if (shapeProperty === "restitution") {
-        shape.restitution = readNumber(input);
-    } else if (shapeProperty === "layer") {
-        const layer = Number(input.value);
-        if (!Number.isInteger(layer) || layer < 0 || layer > 31) {
-            throw new RangeError("Collider layer must be from 0 to 31.");
-        }
-        shape.layer = layer;
-    } else if (shapeProperty.startsWith("collisionMask.")) {
-        const layer = Number(shapeProperty.slice("collisionMask.".length));
-        if (!Number.isInteger(layer) || layer < 0 || layer > 31) {
-            throw new RangeError(
-                "Collider collision mask layer must be from 0 to 31.",
-            );
-        }
-        const mask = shape.collisionMask ?? 0xffffffff;
-        shape.collisionMask = input.checked
-            ? (mask | (1 << layer)) >>> 0
-            : (mask & ~(1 << layer)) >>> 0;
-    } else if (shapeProperty === "collisionMode") {
-        shape.isTrigger = input.value === "trigger";
-    } else if (shapeProperty === "vertices") {
-        shape.vertices = ReadJsonArray(input.value, "Collider vertices");
-    } else if (shapeProperty === "indices") {
-        shape.indices = ReadJsonArray(input.value, "Collider indices");
-    } else {
-        throw new Error("Unknown Collider Set field.");
+        return;
     }
+    if (shapeProperty === "radius") {
+        shape.radius = readNumber(input);
+        return;
+    }
+    if (ApplyShapeVectorEdit(shape, shapeProperty, input, readNumber)) {
+        return;
+    }
+    if (ApplyShapeSurfaceEdit(shape, shapeProperty, input, readNumber)) {
+        return;
+    }
+    if (ApplyShapeCollisionEdit(shape, shapeProperty, input)) {
+        return;
+    }
+    if (ApplyShapeGeometryEdit(shape, shapeProperty, input)) {
+        return;
+    }
+    throw new Error("Unknown Collider Set field.");
 }
 
 function GetCookedAssetReference(shapes, fieldId) {

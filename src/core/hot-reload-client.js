@@ -2,6 +2,76 @@ import { AstralLogger } from "../diagnostics/logger.js";
 import { AssetCatalog } from "./assets/asset-catalog.js";
 import { AssetManager } from "./assets/asset-manager.js";
 
+function ValidateAssetRuntime(assetRuntime) {
+    if (
+        !assetRuntime ||
+        !assetRuntime.catalog ||
+        typeof assetRuntime.catalog.GetAssetIdsBySourcePath !== "function" ||
+        !assetRuntime.loaderRegistry ||
+        typeof assetRuntime.loaderRegistry.GetRequired !== "function"
+    ) {
+        throw new TypeError(
+            "Hot-reload client requires an asset runtime.",
+        );
+    }
+
+    if (
+        !assetRuntime.manager ||
+        typeof assetRuntime.manager.StageReload !== "function" ||
+        typeof assetRuntime.manager.CommitStagedReload !== "function" ||
+        typeof assetRuntime.manager.GetState !== "function"
+    ) {
+        throw new TypeError(
+            "Hot-reload client requires a reload-capable asset manager.",
+        );
+    }
+}
+
+function ValidateSceneManager(sceneManager) {
+    if (!sceneManager || typeof sceneManager.LoadScene !== "function") {
+        throw new TypeError(
+            "Hot-reload client requires a scene manager.",
+        );
+    }
+}
+
+function ValidateHotReloadClientOptions({
+    endpoint,
+    fetchFunction,
+    manifestUrl,
+    logger,
+    canReloadManifest,
+    onManifestReloadDeferred,
+    onManifestReloaded,
+}) {
+    if (typeof endpoint !== "string" || endpoint.trim() === "") {
+        throw new TypeError(
+            "Hot-reload endpoint must be a non-empty string.",
+        );
+    }
+
+    if (typeof fetchFunction !== "function") {
+        throw new TypeError("Hot-reload client requires fetch.");
+    }
+
+    if (typeof manifestUrl !== "string" || manifestUrl.trim() === "") {
+        throw new TypeError("Manifest URL must be a non-empty string.");
+    }
+
+    if (!logger || typeof logger.Error !== "function") {
+        throw new TypeError("Hot-reload client requires a logger.");
+    }
+    if (typeof canReloadManifest !== "function") {
+        throw new TypeError("Hot-reload client requires a manifest reload guard.");
+    }
+    if (typeof onManifestReloadDeferred !== "function") {
+        throw new TypeError("Hot-reload client requires a deferred reload callback.");
+    }
+    if (typeof onManifestReloaded !== "function") {
+        throw new TypeError("Hot-reload client requires a manifest reload callback.");
+    }
+}
+
 export class HotReloadClient {
     constructor(
         assetRuntime,
@@ -17,61 +87,17 @@ export class HotReloadClient {
             logger = AstralLogger,
         } = {},
     ) {
-        if (
-            !assetRuntime ||
-            !assetRuntime.catalog ||
-            typeof assetRuntime.catalog.GetAssetIdsBySourcePath !== "function" ||
-            !assetRuntime.loaderRegistry ||
-            typeof assetRuntime.loaderRegistry.GetRequired !== "function"
-        ) {
-            throw new TypeError(
-                "Hot-reload client requires an asset runtime.",
-            );
-        }
-
-        if (
-            !assetRuntime.manager ||
-            typeof assetRuntime.manager.StageReload !== "function" ||
-            typeof assetRuntime.manager.CommitStagedReload !== "function" ||
-            typeof assetRuntime.manager.GetState !== "function"
-        ) {
-            throw new TypeError(
-                "Hot-reload client requires a reload-capable asset manager.",
-            );
-        }
-
-        if (!sceneManager || typeof sceneManager.LoadScene !== "function") {
-            throw new TypeError(
-                "Hot-reload client requires a scene manager.",
-            );
-        }
-
-        if (typeof endpoint !== "string" || endpoint.trim() === "") {
-            throw new TypeError(
-                "Hot-reload endpoint must be a non-empty string.",
-            );
-        }
-
-        if (typeof fetchFunction !== "function") {
-            throw new TypeError("Hot-reload client requires fetch.");
-        }
-
-        if (typeof manifestUrl !== "string" || manifestUrl.trim() === "") {
-            throw new TypeError("Manifest URL must be a non-empty string.");
-        }
-
-        if (!logger || typeof logger.Error !== "function") {
-            throw new TypeError("Hot-reload client requires a logger.");
-        }
-        if (typeof canReloadManifest !== "function") {
-            throw new TypeError("Hot-reload client requires a manifest reload guard.");
-        }
-        if (typeof onManifestReloadDeferred !== "function") {
-            throw new TypeError("Hot-reload client requires a deferred reload callback.");
-        }
-        if (typeof onManifestReloaded !== "function") {
-            throw new TypeError("Hot-reload client requires a manifest reload callback.");
-        }
+        ValidateAssetRuntime(assetRuntime);
+        ValidateSceneManager(sceneManager);
+        ValidateHotReloadClientOptions({
+            endpoint,
+            fetchFunction,
+            manifestUrl,
+            logger,
+            canReloadManifest,
+            onManifestReloadDeferred,
+            onManifestReloaded,
+        });
 
         this._assetRuntime = assetRuntime;
         this._sceneManager = sceneManager;

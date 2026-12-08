@@ -224,6 +224,16 @@ export class SpriteAnimationSheetGridView {
         this._frameButtons.clear();
         this._visibleRange = range;
 
+        this._AppendVisibleRows(spacer, firstRow, endRow, metrics);
+
+        if (activeCell) {
+            this._frameButtons.get(this._focusedFrame)?.focus?.({
+                preventScroll: true,
+            });
+        }
+    }
+
+    _AppendVisibleRows(spacer, firstRow, endRow, metrics) {
         for (let rowIndex = firstRow; rowIndex < endRow; rowIndex += 1) {
             const row = CreateElement("div", "sprite-animation-sheet-row");
             row.style.top = `${rowIndex * SPRITE_SHEET_ROW_HEIGHT}px`;
@@ -234,37 +244,35 @@ export class SpriteAnimationSheetGridView {
                 if (frameIndex >= metrics.frameCount) {
                     break;
                 }
-                const cell = CreateButton(
-                    "select-sheet-frame",
-                    String(frameIndex),
-                    "sprite-animation-sheet-cell",
-                );
-                cell.dataset.frameIndex = String(frameIndex);
-                cell.tabIndex = frameIndex === this._focusedFrame ? 0 : -1;
-                cell.setAttribute("role", "gridcell");
-                cell.setAttribute("aria-label", `Frame ${frameIndex}`);
-                cell.setAttribute("aria-colindex", String(column + 1));
-                cell.setAttribute(
-                    "aria-pressed",
-                    String(this._selectedFrames.has(frameIndex)),
-                );
-                const canvas = CreateElement("canvas");
-                canvas.width = 72;
-                canvas.height = 72;
-                canvas.dataset.frameIndex = String(frameIndex);
-                cell.prepend(canvas);
-                this._ObserveFrameCanvas(canvas, frameIndex);
-                this._frameButtons.set(frameIndex, cell);
-                row.append(cell);
+                row.append(this._CreateFrameCell(frameIndex, column));
             }
             spacer.append(row);
         }
+    }
 
-        if (activeCell) {
-            this._frameButtons.get(this._focusedFrame)?.focus?.({
-                preventScroll: true,
-            });
-        }
+    _CreateFrameCell(frameIndex, column) {
+        const cell = CreateButton(
+            "select-sheet-frame",
+            String(frameIndex),
+            "sprite-animation-sheet-cell",
+        );
+        cell.dataset.frameIndex = String(frameIndex);
+        cell.tabIndex = frameIndex === this._focusedFrame ? 0 : -1;
+        cell.setAttribute("role", "gridcell");
+        cell.setAttribute("aria-label", `Frame ${frameIndex}`);
+        cell.setAttribute("aria-colindex", String(column + 1));
+        cell.setAttribute(
+            "aria-pressed",
+            String(this._selectedFrames.has(frameIndex)),
+        );
+        const canvas = CreateElement("canvas");
+        canvas.width = 72;
+        canvas.height = 72;
+        canvas.dataset.frameIndex = String(frameIndex);
+        cell.prepend(canvas);
+        this._ObserveFrameCanvas(canvas, frameIndex);
+        this._frameButtons.set(frameIndex, cell);
+        return cell;
     }
 
     _HandleGridKeyDown(event) {

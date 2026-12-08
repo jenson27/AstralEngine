@@ -116,6 +116,30 @@ function HasKinematicBodyChanged(body, descriptor, deltaTime) {
     );
 }
 
+function SynchronizeExistingBody(solverSet, body, descriptor, deltaTime) {
+    if (
+        body.bodyType !== PhysicsBodyType.Static &&
+        (body.mass !== descriptor.mass ||
+            descriptor.colliderDataChanged ||
+            (body.allowSleep && !descriptor.allowSleep))
+    ) {
+        solverSet.Wake(body);
+    }
+    if (
+        body.bodyType === PhysicsBodyType.Static &&
+        HasStaticBodyChanged(body, descriptor)
+    ) {
+        solverSet.Wake(body);
+    }
+    if (
+        body.bodyType === PhysicsBodyType.Kinematic &&
+        HasKinematicBodyChanged(body, descriptor, deltaTime)
+    ) {
+        solverSet.Wake(body);
+    }
+    SynchronizeRuntimeBody(body, descriptor, deltaTime);
+}
+
 function CreatePhysicsStepScratch() {
     return {
         bodies: [],
@@ -181,27 +205,12 @@ export class PhysicsWorld3D {
                 nextBodies.set(entityId, CreateRuntimeBody(descriptor));
                 continue;
             }
-            if (
-                current.bodyType !== PhysicsBodyType.Static &&
-                (current.mass !== descriptor.mass ||
-                    descriptor.colliderDataChanged ||
-                    (current.allowSleep && !descriptor.allowSleep))
-            ) {
-                this._solverSet.Wake(current);
-            }
-            if (
-                current.bodyType === PhysicsBodyType.Static &&
-                HasStaticBodyChanged(current, descriptor)
-            ) {
-                this._solverSet.Wake(current);
-            }
-            if (
-                current.bodyType === PhysicsBodyType.Kinematic &&
-                HasKinematicBodyChanged(current, descriptor, deltaTime)
-            ) {
-                this._solverSet.Wake(current);
-            }
-            SynchronizeRuntimeBody(current, descriptor, deltaTime);
+            SynchronizeExistingBody(
+                this._solverSet,
+                current,
+                descriptor,
+                deltaTime,
+            );
             nextBodies.set(entityId, current);
         }
 

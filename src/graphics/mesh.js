@@ -55,7 +55,7 @@ function ValidateVertexAttribute(values, expectedLength, name) {
     }
 }
 
-function ValidateVertexData(positions, uvs, indices, attributes) {
+function ValidateVertexStructure(positions, uvs) {
     if (!(positions instanceof Float32Array)) {
         throw new TypeError("Mesh positions must be a Float32Array.");
     }
@@ -76,6 +76,10 @@ function ValidateVertexData(positions, uvs, indices, attributes) {
         );
     }
 
+    return vertexCount;
+}
+
+function ValidateFiniteVertexData(positions, uvs) {
     if (!positions.every(Number.isFinite)) {
         throw new RangeError(
             "Mesh positions must contain finite values.",
@@ -85,7 +89,9 @@ function ValidateVertexData(positions, uvs, indices, attributes) {
     if (!uvs.every(Number.isFinite)) {
         throw new RangeError("Mesh UVs must contain finite values.");
     }
+}
 
+function ValidateMeshIndices(indices, vertexCount) {
     if (
         indices !== null &&
         !(indices instanceof Uint16Array) &&
@@ -102,6 +108,14 @@ function ValidateVertexData(positions, uvs, indices, attributes) {
         throw new RangeError("Mesh index references a missing vertex.");
     }
 
+    return elementCount;
+}
+
+function ValidateVertexData(positions, uvs, indices, attributes) {
+    const vertexCount = ValidateVertexStructure(positions, uvs);
+    ValidateFiniteVertexData(positions, uvs);
+    const elementCount = ValidateMeshIndices(indices, vertexCount);
+
     const normals = attributes.normals ?? CreateDefaultNormals(positions, indices);
     const texCoord1 = attributes.texCoord1 ?? new Float32Array(vertexCount * 2);
     const colors = attributes.colors ?? new Float32Array(vertexCount * 4).fill(1);
@@ -110,6 +124,56 @@ function ValidateVertexData(positions, uvs, indices, attributes) {
     ValidateVertexAttribute(colors, vertexCount * 4, "colors");
 
     return { vertexCount, elementCount, normals, texCoord1, colors };
+}
+
+function ValidateSubmeshMaterialSlot(materialSlot, seenSlots) {
+    if (
+        typeof materialSlot !== "string" ||
+        materialSlot.trim() === ""
+    ) {
+        throw new TypeError(
+            "Submesh material slot must be a non-empty string.",
+        );
+    }
+
+    if (seenSlots.has(materialSlot)) {
+        throw new Error(
+            "Mesh material slots must be unique: " + materialSlot,
+        );
+    }
+}
+
+function ValidateSubmeshRange(firstElement, submeshElementCount, elementCount) {
+    if (
+        !Number.isSafeInteger(firstElement) ||
+        firstElement < 0 ||
+        !Number.isSafeInteger(submeshElementCount) ||
+        submeshElementCount <= 0 ||
+        submeshElementCount % 3 !== 0 ||
+        firstElement + submeshElementCount > elementCount
+    ) {
+        throw new RangeError("Submesh vertex range is invalid.");
+    }
+}
+
+function NormalizeSubmesh(submesh, seenSlots, elementCount, indexed) {
+    if (!submesh || typeof submesh !== "object") {
+        throw new TypeError("Each submesh must be an object.");
+    }
+
+    const { materialSlot } = submesh;
+    const firstElement = indexed ? submesh.firstIndex : submesh.firstVertex;
+    const submeshElementCount = indexed
+        ? submesh.indexCount
+        : submesh.vertexCount;
+
+    ValidateSubmeshMaterialSlot(materialSlot, seenSlots);
+    ValidateSubmeshRange(firstElement, submeshElementCount, elementCount);
+    seenSlots.add(materialSlot);
+
+    return Object.freeze(indexed
+        ? { materialSlot, firstIndex: firstElement, indexCount: submeshElementCount }
+        : { materialSlot, firstVertex: firstElement, vertexCount: submeshElementCount });
 }
 
 export class Mesh {
@@ -156,50 +220,9 @@ export class Mesh {
         }
 
         const seenSlots = new Set();
-
-        return sourceSubmeshes.map((submesh) => {
-            if (!submesh || typeof submesh !== "object") {
-                throw new TypeError("Each submesh must be an object.");
-            }
-
-            const { materialSlot } = submesh;
-            const firstElement = indexed ? submesh.firstIndex : submesh.firstVertex;
-            const submeshElementCount = indexed
-                ? submesh.indexCount
-                : submesh.vertexCount;
-
-            if (
-                typeof materialSlot !== "string" ||
-                materialSlot.trim() === ""
-            ) {
-                throw new TypeError(
-                    "Submesh material slot must be a non-empty string.",
-                );
-            }
-
-            if (seenSlots.has(materialSlot)) {
-                throw new Error(
-                    "Mesh material slots must be unique: " + materialSlot,
-                );
-            }
-
-            if (
-                !Number.isSafeInteger(firstElement) ||
-                firstElement < 0 ||
-                !Number.isSafeInteger(submeshElementCount) ||
-                submeshElementCount <= 0 ||
-                submeshElementCount % 3 !== 0 ||
-                firstElement + submeshElementCount > elementCount
-            ) {
-                throw new RangeError("Submesh vertex range is invalid.");
-            }
-
-            seenSlots.add(materialSlot);
-
-            return Object.freeze(indexed
-                ? { materialSlot, firstIndex: firstElement, indexCount: submeshElementCount }
-                : { materialSlot, firstVertex: firstElement, vertexCount: submeshElementCount });
-        });
+        return sourceSubmeshes.map((submesh) =>
+            NormalizeSubmesh(submesh, seenSlots, elementCount, indexed)
+        );
     }
 
     _ValidateSubmeshCoverage(submeshes, elementCount, indexed) {
