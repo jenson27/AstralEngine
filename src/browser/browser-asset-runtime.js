@@ -65,6 +65,7 @@ export async function CreateBrowserAssetRuntime({
     return {
         catalog: assetCatalog,
         loaderRegistry: assetLoaderRegistry,
+        memoryTracker,
         manager: new AssetManager(
             assetCatalog,
             assetLoaderRegistry,

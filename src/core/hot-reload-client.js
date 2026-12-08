@@ -409,6 +409,7 @@ export class HotReloadClient {
             const candidateManager = new AssetManager(
                 candidateCatalog,
                 this._assetRuntime.loaderRegistry,
+                this._assetRuntime.memoryTracker,
             );
 
             this._assetRuntime.catalog = candidateCatalog;

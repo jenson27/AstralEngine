@@ -110,7 +110,7 @@ async function FlushTurns() {
     }
 }
 
-function CreateAssetRuntime(manifest = CreateManifest(), loadAsset) {
+function CreateAssetRuntime(manifest = CreateManifest(), loadAsset, memoryTracker = null) {
     const catalog = new AssetCatalog();
     catalog.RegisterManifest(manifest);
     const loaderRegistry = new AssetLoaderRegistry();
@@ -128,7 +128,8 @@ function CreateAssetRuntime(manifest = CreateManifest(), loadAsset) {
     return {
         catalog,
         loaderRegistry,
-        manager: new AssetManager(catalog, loaderRegistry),
+        memoryTracker,
+        manager: new AssetManager(catalog, loaderRegistry, memoryTracker),
     };
 }
 
@@ -136,12 +137,13 @@ async function CreateHarness({
     sceneDocument = CreateSceneDocument(),
     manifest = CreateManifest(),
     loadAsset,
+    memoryTracker = null,
     fetchManifest = async () => manifest,
 } = {}) {
     let currentDocument = sceneDocument;
     let sceneFetchCount = 0;
     let source;
-    const assetRuntime = CreateAssetRuntime(manifest, loadAsset);
+    const assetRuntime = CreateAssetRuntime(manifest, loadAsset, memoryTracker);
     const sceneLoader = new SceneLoader(
         CreateSceneComponentRegistry(),
         async (url) => {
@@ -317,6 +319,43 @@ test("replaces the asset catalog and active scene after a version 1 manifest upd
     assert.equal(harness.sceneManager.ActiveScene.Name, "main");
 
     harness.client.Dispose();
+    await harness.sceneManager.Dispose();
+});
+
+test("preserves asset memory tracking after a manifest reload", async () => {
+    const trackedResources = [];
+    const memoryTracker = {
+        TrackResource(resource) {
+            trackedResources.push(resource);
+            return trackedResources.length;
+        },
+        ReleaseResource() {},
+    };
+    const harness = await CreateHarness({
+        fetchManifest: async () => CreateManifest(["texture:replacement"]),
+        loadAsset: async () => ({ MemoryUsageBytes: 64 }),
+        memoryTracker,
+    });
+    const previousManager = harness.assetRuntime.manager;
+    const previousScene = harness.sceneManager.ActiveScene;
+    const firstLease = await previousManager.Acquire("texture:first");
+    await firstLease.Release();
+
+    harness.source.Emit("asset-change", {
+        data: JSON.stringify({ paths: ["/assets/asset-manifest.json"] }),
+    });
+    await WaitUntil(() => harness.assetRuntime.manager !== previousManager &&
+        harness.sceneManager.ActiveScene !== previousScene);
+
+    const replacementLease = await harness.assetRuntime.manager.Acquire(
+        "texture:replacement",
+    );
+    assert.strictEqual(harness.assetRuntime.memoryTracker, memoryTracker);
+    assert.equal(trackedResources.length, 2);
+    assert.equal(trackedResources[1].bytes, 64);
+
+    harness.client.Dispose();
+    await replacementLease.Release();
     await harness.sceneManager.Dispose();
 });
 
