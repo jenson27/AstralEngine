@@ -14,6 +14,28 @@ import { SpriteActionRegistry } from "../systems/sprite-action-registry.js";
 import { SpriteAnimationEventQueue } from "../systems/sprite-animation-event-queue.js";
 import { SpriteAnimationSystem } from "../systems/sprite-animation-system.js";
 
+function CreateSimulationGatedSystem(system, isSimulationEnabled) {
+    return {
+        ProfileName:
+            typeof system.ProfileName === "string" &&
+            system.ProfileName.trim() !== ""
+                ? system.ProfileName
+                : system.constructor?.name,
+        Initialize(scene) {
+            system.Initialize?.(scene);
+        },
+        Shutdown(scene) {
+            system.Shutdown?.(scene);
+        },
+        FixedUpdate(scene, context) {
+            // Keep simulation systems idle while the editor gate is closed.
+            if (isSimulationEnabled(scene) === true) {
+                system.FixedUpdate(scene, context);
+            }
+        },
+    };
+}
+
 function CreateSystemRegistrations({
     renderer,
     inputManager,
@@ -22,24 +44,33 @@ function CreateSystemRegistrations({
     gameSystems,
     spriteAnimationEvents,
     spriteActionRegistry,
+    isSimulationEnabled,
 }) {
-    return [
+    const transformSnapshotSystem = new TransformSnapshotSystem();
+    const angularVelocitySystem = new AngularVelocitySystem();
+    const cameraControlSystem = new CameraControlSystem({ input: inputManager });
+    const querySyncSystem = physicsSystem.CreateQuerySyncSystem();
+    const spriteAnimationSystem = new SpriteAnimationSystem({
+        eventQueue: spriteAnimationEvents,
+        actionRegistry: spriteActionRegistry,
+    });
+    const registrations = [
         {
             phase: SystemPhase.FixedUpdate,
-            system: new TransformSnapshotSystem(),
+            system: transformSnapshotSystem,
         },
         {
             phase: SystemPhase.FixedUpdate,
-            system: new AngularVelocitySystem(),
+            system: angularVelocitySystem,
         },
         {
             phase: SystemPhase.FixedUpdate,
-            system: new CameraControlSystem({ input: inputManager }),
+            system: cameraControlSystem,
         },
         ...gameSystems,
         {
             phase: SystemPhase.FixedUpdate,
-            system: physicsSystem.CreateQuerySyncSystem(),
+            system: querySyncSystem,
         },
         {
             phase: SystemPhase.FixedUpdate,
@@ -51,10 +82,7 @@ function CreateSystemRegistrations({
         },
         {
             phase: SystemPhase.FixedUpdate,
-            system: new SpriteAnimationSystem({
-                eventQueue: spriteAnimationEvents,
-                actionRegistry: spriteActionRegistry,
-            }),
+            system: spriteAnimationSystem,
         },
         {
             phase: SystemPhase.PrepareRender,
@@ -65,6 +93,33 @@ function CreateSystemRegistrations({
             system: new RenderSystem(renderer),
         },
     ];
+
+    if (isSimulationEnabled === null) {
+        return registrations;
+    }
+
+    const simulationSystems = new Set([
+        angularVelocitySystem,
+        ...gameSystems
+            .filter(({ phase }) => phase === SystemPhase.FixedUpdate)
+            .map(({ system }) => system),
+        querySyncSystem,
+        characterControllerSystem,
+        physicsSystem,
+        spriteAnimationSystem,
+    ]);
+
+    return registrations.map((registration) =>
+        simulationSystems.has(registration.system)
+            ? {
+                  ...registration,
+                  system: CreateSimulationGatedSystem(
+                      registration.system,
+                      isSimulationEnabled,
+                  ),
+              }
+            : registration,
+    );
 }
 
 /**
@@ -83,7 +138,15 @@ export function CreateBrowserSceneManager({
     spriteActionRegistry,
     game,
     signal = null,
+    isSimulationEnabled = null,
 }) {
+    if (
+        isSimulationEnabled !== null &&
+        typeof isSimulationEnabled !== "function"
+    ) {
+        throw new TypeError("Simulation gate must be a function or null.");
+    }
+
     const componentRegistry = CreateSceneComponentRegistry();
     game.RegisterSceneTypes(componentRegistry);
     const sceneLoader = new SceneLoader(componentRegistry);
@@ -121,6 +184,7 @@ export function CreateBrowserSceneManager({
                     gameSystems,
                     spriteAnimationEvents,
                     spriteActionRegistry,
+                    isSimulationEnabled,
                 }),
                 componentServices: {
                     ResolveAssetHandle: (assetId, expectedTypeId) => {

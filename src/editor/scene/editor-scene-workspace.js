@@ -88,6 +88,7 @@ export class EditorSceneWorkspace {
         this._listeners = new Set();
         this._nextDocumentId = 1;
         this._activeSceneDocumentId = null;
+        this._playSession = null;
         this._pendingOpenCount = 0;
         this._openQueue = Promise.resolve();
         this._isDisposed = false;
@@ -113,6 +114,10 @@ export class EditorSceneWorkspace {
 
     get ActiveDocument() {
         return this._documents.get(this._activeSceneDocumentId) ?? null;
+    }
+
+    get PlaySession() {
+        return this._playSession;
     }
 
     get IsBusy() {
@@ -150,6 +155,11 @@ export class EditorSceneWorkspace {
 
     OpenAssetScene(url, relativePath) {
         this._RequireNotDisposed();
+        if (this._playSession) {
+            return Promise.reject(
+                new Error("Stop play mode before changing scenes."),
+            );
+        }
         if (
             typeof url !== "string" ||
             url.trim() === "" ||
@@ -285,6 +295,11 @@ export class EditorSceneWorkspace {
 
     OpenImportedScene(data, fileName) {
         this._RequireNotDisposed();
+        if (this._playSession) {
+            return Promise.reject(
+                new Error("Stop play mode before changing scenes."),
+            );
+        }
         if (typeof fileName !== "string" || fileName.trim() === "") {
             return Promise.reject(
                 new TypeError("Imported scene file name must be a string."),
@@ -303,6 +318,12 @@ export class EditorSceneWorkspace {
 
     ActivateDocument(documentId) {
         this._RequireNotDisposed();
+        if (this._playSession?.documentId === documentId) {
+            return false;
+        }
+        if (this._playSession) {
+            throw new Error("Stop play mode before changing scenes.");
+        }
         const document = this._documents.get(documentId);
         if (!document) {
             return false;
@@ -319,19 +340,72 @@ export class EditorSceneWorkspace {
         return true;
     }
 
+    AttachPlaySession(documentId, playSession) {
+        this._RequireNotDisposed();
+        if (!playSession) {
+            throw new TypeError("Play session is required.");
+        }
+        const document = this._documents.get(documentId);
+        if (!document || this._activeSceneDocumentId !== documentId) {
+            throw new Error("Play mode requires the active scene document.");
+        }
+        if (this._FindDocumentBySession(playSession)) {
+            throw new Error("Play session is owned by a scene document.");
+        }
+        if (this._playSession && this._playSession.documentId !== documentId) {
+            throw new Error("Stop play mode before changing scenes.");
+        }
+        if (this._playSession?.session === playSession) {
+            return Promise.resolve(true);
+        }
+
+        const previousPlaySession = this._playSession;
+        this._playSession = Object.freeze({ documentId, session: playSession });
+        try {
+            this._sceneManager.ActivateSceneSession(playSession);
+        } catch (error) {
+            this._playSession = previousPlaySession;
+            throw error;
+        }
+
+        if (previousPlaySession) {
+            this._history.ForgetScene(previousPlaySession.session.Scene);
+            return this._sceneManager.DisposeSceneSession(
+                previousPlaySession.session,
+            );
+        }
+        return Promise.resolve(true);
+    }
+
+    DetachPlaySession() {
+        const playSession = this._playSession;
+        if (!playSession) {
+            return Promise.resolve(false);
+        }
+
+        const document = this._documents.get(playSession.documentId);
+        this._playSession = null;
+        this._sceneManager.ActivateSceneSession(document.sceneSession);
+        this._history.ForgetScene(playSession.session.Scene);
+        return this._sceneManager.DisposeSceneSession(playSession.session);
+    }
+
     CloseDocument(documentId, { discardChanges = false } = {}) {
         this._RequireNotDisposed();
         const document = this._documents.get(documentId);
         if (!document) {
             return false;
         }
+        if (this._playSession) {
+            this._RequireSceneCanChange();
+        }
         if (document.documentSession.IsDirty && !discardChanges) {
             throw new Error(
                 "Save or discard unsaved changes before closing this scene.",
             );
         }
-
         this._RequireSceneCanChange();
+
         if (documentId === this._activeSceneDocumentId) {
             const documents = [...this._documents.values()];
             const documentIndex = documents.indexOf(document);
@@ -356,6 +430,13 @@ export class EditorSceneWorkspace {
         this._isDisposed = true;
         this._unsubscribeSceneManager?.();
         this._unsubscribeSceneManager = null;
+
+        const playSession = this._playSession;
+        this._playSession = null;
+        if (playSession) {
+            this._history.ForgetScene(playSession.session.Scene);
+            void this._sceneManager.DisposeSceneSession(playSession.session);
+        }
 
         for (const document of [...this._documents.values()]) {
             this._RemoveDocument(document);
@@ -485,6 +566,10 @@ export class EditorSceneWorkspace {
     }
 
     _ResolveDocumentForSessionChange(session, previousSession) {
+        if (session === this._playSession?.session) {
+            return this._documents.get(this._playSession.documentId) ?? null;
+        }
+
         let document = this._FindDocumentBySession(session);
         const previousDocument = this._FindDocumentBySession(previousSession);
 
@@ -588,6 +673,9 @@ export class EditorSceneWorkspace {
     }
 
     _RequireSceneCanChange() {
+        if (this._playSession) {
+            throw new Error("Stop play mode before changing scenes.");
+        }
         if (this._history.IsBusy || !this._canChangeActiveScene()) {
             throw new Error("Wait for the current editor action to finish.");
         }

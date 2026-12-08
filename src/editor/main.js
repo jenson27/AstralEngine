@@ -10,6 +10,8 @@ import { EditorSelection } from "./state/editor-selection.js";
 import { EditorCommandHistory } from "./state/editor-command-history.js";
 import { EditorSceneAssetTracker } from "./scene/editor-scene-asset-tracker.js";
 import { EditorSceneWorkspace } from "./scene/editor-scene-workspace.js";
+import { EditorPlayModeController } from "./scene/editor-play-mode-controller.js";
+import { EditorPlayModeToolbar } from "./ui/editor-play-mode-toolbar.js";
 import { EditorEntityNameResolver } from "./scene/editor-entity-name-resolver.js";
 import { EditorSceneDocumentController } from "./scene/editor-scene-document-controller.js";
 import { EditorDocumentWorkspace } from "./documents/editor-document-workspace.js";
@@ -43,6 +45,8 @@ let application = null;
 let editorSceneAuthoringController = null;
 let editorSceneAssetTracker = null;
 let editorSceneWorkspace = null;
+let editorPlayModeController = null;
+let editorPlayModeToolbar = null;
 let editorEntityNameResolver = null;
 let editorSceneDocumentController = null;
 let spriteAnimationWorkspace = null;
@@ -58,7 +62,11 @@ function DisposeEditor() {
         return;
     }
     isDisposed = true;
+    editorPlayModeToolbar?.Dispose();
+    editorPlayModeToolbar = null;
     startupAbortController.abort();
+    editorPlayModeController?.Dispose();
+    editorPlayModeController = null;
     editorSceneDocumentController?.Dispose();
     editorSceneDocumentController = null;
     editorEntityNameResolver?.Dispose();
@@ -119,7 +127,21 @@ async function MountRunningApplication(runningApplication) {
         selection: editorSelection,
         fileStore,
         canChangeActiveScene: () =>
-            !editorSceneAuthoringController?.IsBusy,
+            !editorSceneAuthoringController?.IsBusy &&
+            !editorPlayModeController?.IsActive,
+        logger: AstralLogger,
+    });
+    editorPlayModeController = new EditorPlayModeController({
+        sceneWorkspace: editorSceneWorkspace,
+        sceneManager: runningApplication.SceneManager,
+        documentAdapter: editorDocumentAdapter,
+        selection: editorSelection,
+        canStart: () =>
+            !editorCommandHistory.IsBusy &&
+            !editorSceneAuthoringController?.IsBusy &&
+            !editorSceneWorkspace?.IsBusy,
+        onExitPlayMode: () =>
+            runningApplication.NotifyManifestReloadMayProceed(),
         logger: AstralLogger,
     });
     editorEntityNameResolver = new EditorEntityNameResolver(
@@ -138,6 +160,15 @@ async function MountRunningApplication(runningApplication) {
                 ? editorSceneDocumentController.CloseDocument(document.id)
                 : spriteAnimationEditorPanel.CloseDocument(document.id),
     });
+    editorPlayModeToolbar = new EditorPlayModeToolbar({
+        rootElement: root,
+        playMode: editorPlayModeController,
+        sceneWorkspace: editorSceneWorkspace,
+        documentWorkspace: editorDocumentWorkspace,
+        commandHistory: editorCommandHistory,
+        canvas,
+    });
+    editorPlayModeToolbar.Mount();
     editorSceneDocumentController = new EditorSceneDocumentController({
         rootElement: root,
         workspace: editorSceneWorkspace,
@@ -146,7 +177,9 @@ async function MountRunningApplication(runningApplication) {
         fileStore,
         onSceneSaved: () => runningApplication.NotifyManifestReloadMayProceed(),
         canChangeScene: () =>
-            !editorSceneAuthoringController?.IsBusy,
+            !editorSceneAuthoringController?.IsBusy &&
+            !editorPlayModeController?.IsActive,
+        playMode: editorPlayModeController,
         logger: AstralLogger,
     });
     editorSceneDocumentController.Mount();
@@ -243,14 +276,20 @@ StartBrowserEditor({
     memoryTracker,
     game: NeutrophilGame,
     signal: startupAbortController.signal,
+    isSimulationEnabled: (scene) =>
+        editorPlayModeController?.IsSimulationEnabled(scene) ?? false,
     shouldDeferManifestReload: () =>
-        Boolean(editorSceneWorkspace?.ActiveDocument?.documentSession.IsDirty),
+        Boolean(
+            editorSceneWorkspace?.ActiveDocument?.documentSession.IsDirty ||
+                editorPlayModeController?.IsActive,
+        ),
     onManifestReloadDeferred: (isDeferred) => {
         const reloadStatus = root?.querySelector('[data-role="manifest-reload-status"]');
         if (reloadStatus) {
-            reloadStatus.textContent = isDeferred
-                ? "Asset refresh pending · save or discard the active scene"
-                : "";
+            const deferredMessage = editorPlayModeController?.IsActive
+                ? "Asset refresh pending · stop play mode"
+                : "Asset refresh pending · save or discard the active scene";
+            reloadStatus.textContent = isDeferred ? deferredMessage : "";
         }
     },
     onManifestReloaded: () =>

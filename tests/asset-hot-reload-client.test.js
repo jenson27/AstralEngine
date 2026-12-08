@@ -274,6 +274,28 @@ test("reloads a changed active scene through the scene manager", async () => {
     await harness.sceneManager.Dispose();
 });
 
+test("does not reload a scene file when the active session has no URL", async () => {
+    const harness = await CreateHarness();
+    const playSession = await harness.sceneManager.LoadSceneDataSession(
+        CreateSceneDocument("play copy"),
+    );
+    const previousSession =
+        harness.sceneManager.ActivateSceneSession(playSession);
+    await harness.sceneManager.DisposeSceneSession(previousSession);
+    const activeScene = harness.sceneManager.ActiveScene;
+
+    assert.equal(harness.sceneManager.ActiveSceneUrl, null);
+    harness.source.Emit("asset-change", {
+        data: JSON.stringify({ paths: [sceneUrl] }),
+    });
+    await FlushTurns();
+
+    assert.strictEqual(harness.sceneManager.ActiveScene, activeScene);
+    assert.equal(harness.sceneFetchCount, 1);
+    harness.client.Dispose();
+    await harness.sceneManager.Dispose();
+});
+
 test("replaces the asset catalog and active scene after a version 1 manifest update", async () => {
     const replacementManifest = CreateManifest(["texture:replacement"]);
     const harness = await CreateHarness({

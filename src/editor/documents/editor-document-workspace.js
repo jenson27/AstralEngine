@@ -131,7 +131,13 @@ export class EditorDocumentWorkspace {
             return false;
         }
         if (document.kind === "scene") {
-            this._sceneWorkspace.ActivateDocument(documentId);
+            try {
+                this._sceneWorkspace.ActivateDocument(documentId);
+            } catch (error) {
+                AstralLogger.Warn("Editor document activation was blocked.", error);
+                this._status.textContent = error.message;
+                return false;
+            }
         }
         if (this._activeDocumentId !== documentId) {
             if (this._activeDocumentId) {

@@ -60,6 +60,30 @@
     height: 100dvh;
 }
 
+#editor-shell[data-play-state="playing"] {
+    --editor-play-tint: rgb(114 183 255 / 10%);
+}
+
+#editor-shell[data-play-state="paused"] {
+    --editor-play-tint: rgb(242 198 109 / 12%);
+}
+
+#editor-shell:is([data-play-state="playing"], [data-play-state="paused"])
+    :is(
+        .editor-toolbar,
+        .editor-dock,
+        .editor-bottom-dock,
+        .editor-dock-tabs,
+        .editor-document-tabs,
+        .editor-panel,
+        .editor-panel-header
+    ) {
+    background-image: linear-gradient(
+        var(--editor-play-tint),
+        var(--editor-play-tint)
+    );
+}
+
 #editor-shell[data-active-document-kind="sprite-animation"] {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 2.75rem minmax(0, 1fr);
@@ -91,11 +115,6 @@
 
 .editor-project-menus {
     grid-column: 1;
-}
-
-.editor-version {
-    grid-column: 3;
-    justify-self: center;
 }
 
 .editor-brand {
@@ -151,6 +170,47 @@
     border: 1px solid #303946;
     border-radius: 0.5rem;
     background: #12161d;
+}
+
+.editor-play-controls {
+    grid-column: 3;
+    display: flex;
+    justify-self: center;
+    gap: 0.15rem;
+    padding: 0.18rem;
+    border: 1px solid #303946;
+    border-radius: 0.5rem;
+    background: #12161d;
+}
+
+.editor-play-controls button {
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    border: 1px solid transparent;
+    border-radius: 0.3rem;
+    padding: 0;
+    color: #e5eaf2;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+    transition:
+        border-color 120ms ease,
+        background-color 120ms ease;
+}
+
+.editor-play-controls button:hover:not(:disabled),
+.editor-play-controls button:focus-visible,
+.editor-play-controls button[aria-pressed="true"] {
+    border-color: #72b7ff;
+    background: #303c4d;
+    outline: none;
+}
+
+.editor-play-controls button:disabled {
+    color: #788495;
+    cursor: not-allowed;
 }
 
 .editor-menu {
@@ -731,17 +791,21 @@
 
 @media (max-width: 720px) {
     .editor-toolbar {
-        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-columns: auto auto minmax(0, 1fr) auto;
         gap: 0.5rem;
         padding: 0 0.5rem;
     }
 
-    .editor-toolbar > span {
+    .editor-version {
         display: none;
     }
 
+    .editor-play-controls {
+        grid-column: 2;
+    }
+
     .editor-document-controls {
-        grid-column: 3;
+        grid-column: 4;
         gap: 0.35rem;
     }
 

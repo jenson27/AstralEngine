@@ -43,6 +43,7 @@
 - [Inspector](editor/INSPECTOR_README.md) - Selected entity editing, component authoring, and undo/redo
 - [Asset Browser](editor/ASSET_BROWSER_README.md) - Browses asset files and displays catalog metadata
 - [Sprite Animation Editor](editor/SPRITE_ANIMATION_EDITOR_README.md) - Creates sprite animation assets and edits clips, frames, and timing
+- [Editor Play Mode](editor/PLAY_MODE_README.md) - Runs a temporary scene copy from the editor toolbar while preserving authored scene state
 
 ## Diagnostics
 

@@ -44,6 +44,7 @@ async function CreateRunningRuntime({
     profiler = null,
     memoryTracker = null,
     signal = null,
+    isSimulationEnabled = null,
     shouldDeferManifestReload = () => false,
     onManifestReloadDeferred = () => {},
     onManifestReloaded = () => {},
@@ -95,6 +96,7 @@ async function CreateRunningRuntime({
                 spriteActionRegistry,
                 game,
                 signal,
+                isSimulationEnabled,
             });
 
             return {

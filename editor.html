@@ -34,12 +34,17 @@
             </div>
           </details>
         </div>
-        <span class="editor-version">Editor · Version 1</span>
+        <div class="editor-play-controls" role="toolbar" aria-label="Play mode">
+          <button type="button" data-play-action="play" aria-label="Play" title="Play" aria-pressed="false" disabled>▶</button>
+          <button type="button" data-play-action="pause" aria-label="Pause" title="Pause" aria-pressed="false" disabled>⏸</button>
+          <button type="button" data-play-action="restart" aria-label="Restart" title="Restart" disabled>↻</button>
+        </div>
         <div class="editor-document-controls" aria-label="Editor document">
           <output data-role="editor-document-status" aria-live="polite">
             Editor document · Loading
           </output>
           <output data-role="manifest-reload-status" aria-live="polite"></output>
+          <span class="editor-version">Editor · Version 1</span>
           <strong class="editor-brand">Astral Engine</strong>
         </div>
       </header>

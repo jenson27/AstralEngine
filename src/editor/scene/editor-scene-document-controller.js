@@ -36,6 +36,7 @@ export class EditorSceneDocumentController {
         documentWorkspace = null,
         documentAdapter,
         fileStore = null,
+        playMode = null,
         onSceneSaved = () => {},
         canChangeScene = () => true,
         logger = AstralLogger,
@@ -64,6 +65,13 @@ export class EditorSceneDocumentController {
             );
         }
         if (
+            playMode !== null &&
+            (!playMode || !("IsActive" in Object(playMode)) ||
+                typeof playMode.Subscribe !== "function")
+        ) {
+            throw new TypeError("Editor scene document controller requires a play mode controller.");
+        }
+        if (
             fileStore !== null &&
             (typeof fileStore.Save !== "function" ||
                 typeof fileStore.Create !== "function")
@@ -79,6 +87,7 @@ export class EditorSceneDocumentController {
         this._documentWorkspace = documentWorkspace;
         this._documentAdapter = documentAdapter;
         this._fileStore = fileStore;
+        this._playMode = playMode;
         this._onSceneSaved = onSceneSaved;
         this._canChangeScene = canChangeScene;
         this._logger = logger;
@@ -114,6 +123,7 @@ export class EditorSceneDocumentController {
         );
         this._unsubscribeWorkspace = null;
         this._unsubscribeDocuments = null;
+        this._unsubscribePlayMode = null;
         this._isMounted = false;
         this._isDisposed = false;
         this._onSaveClick = () => {
@@ -174,10 +184,18 @@ export class EditorSceneDocumentController {
         this._unsubscribeDocuments = this._documentWorkspace?.Subscribe(
             this._onWorkspaceChange,
         ) ?? null;
+        this._unsubscribePlayMode = this._playMode?.Subscribe(
+            this._onWorkspaceChange,
+        ) ?? null;
+        this._UpdateEditorDocumentStatus();
     }
 
     async OpenAssetScene(url, relativePath) {
         if (this._isDisposed) {
+            return;
+        }
+        if (this._playMode?.IsActive) {
+            this._SetDocumentMessage("Stop play mode to open another scene.");
             return;
         }
 
@@ -202,6 +220,8 @@ export class EditorSceneDocumentController {
         this._unsubscribeWorkspace = null;
         this._unsubscribeDocuments?.();
         this._unsubscribeDocuments = null;
+        this._unsubscribePlayMode?.();
+        this._unsubscribePlayMode = null;
         for (const menu of this._projectMenus) {
             menu.removeEventListener(
                 "pointerleave",
@@ -228,11 +248,17 @@ export class EditorSceneDocumentController {
             this._documentWorkspace?.ActiveDocument ?? activeDocument;
         const isSceneActive =
             !activeEditorDocument || activeEditorDocument.kind === "scene";
+        const isPlayModeActive = Boolean(this._playMode?.IsActive);
         if (this._saveButton) {
-            this._saveButton.disabled = !activeDocument || !isSceneActive || !this._fileStore;
+            this._saveButton.disabled =
+                !activeDocument || !isSceneActive || !this._fileStore || isPlayModeActive;
         }
         if (this._saveAsButton) {
-            this._saveAsButton.disabled = !activeDocument || !isSceneActive || !this._fileStore;
+            this._saveAsButton.disabled =
+                !activeDocument || !isSceneActive || !this._fileStore || isPlayModeActive;
+        }
+        if (this._createSceneButton) {
+            this._createSceneButton.disabled = isPlayModeActive;
         }
         if (this._emptySceneState) {
             this._emptySceneState.hidden = Boolean(activeDocument);
@@ -277,6 +303,10 @@ export class EditorSceneDocumentController {
         if (this._isDisposed) {
             return null;
         }
+        if (this._playMode?.IsActive) {
+            this._SetDocumentMessage("Stop play mode to create a scene.");
+            return null;
+        }
         try {
             return await this._workspace.CreateScene(name);
         } catch (error) {
@@ -287,6 +317,10 @@ export class EditorSceneDocumentController {
     }
 
     async _SaveActiveScene() {
+        if (this._playMode?.IsActive) {
+            this._SetDocumentMessage("Stop play mode to save the scene.");
+            return false;
+        }
         const activeDocument = this._documentWorkspace?.ActiveDocument;
         if (activeDocument && activeDocument.kind !== "scene") {
             return false;
@@ -372,6 +406,10 @@ export class EditorSceneDocumentController {
         documentRecord = this._workspace.ActiveDocument,
         { suggestCopy = false } = {},
     ) {
+        if (this._playMode?.IsActive) {
+            this._SetDocumentMessage("Stop play mode to save the scene.");
+            return;
+        }
         if (!this._saveAsDialog || !documentRecord || !this._fileStore) {
             return;
         }
@@ -395,6 +433,10 @@ export class EditorSceneDocumentController {
             return;
         }
         if (button.dataset.sceneSaveAction !== "save") {
+            return;
+        }
+        if (this._playMode?.IsActive) {
+            this._SetDocumentMessage("Stop play mode to save the scene.");
             return;
         }
         const value = this._saveAsInput?.value.trim() ?? "";
@@ -466,6 +508,9 @@ export class EditorSceneDocumentController {
 
     async _CloseEditorScene(documentId) {
         if (!this._canChangeScene()) {
+            if (this._playMode?.IsActive) {
+                this._SetDocumentMessage("Stop play mode to close this scene.");
+            }
             return false;
         }
 
@@ -513,6 +558,9 @@ export class EditorSceneDocumentController {
 
     _ActivateEditorScene(documentId) {
         if (!this._canChangeScene()) {
+            if (this._playMode?.IsActive) {
+                this._SetDocumentMessage("Stop play mode to switch scenes.");
+            }
             return;
         }
 
