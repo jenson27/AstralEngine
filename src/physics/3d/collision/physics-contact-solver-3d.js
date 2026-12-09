@@ -1,5 +1,3 @@
-import { Matrix3 } from "../../../math/matrix3.js";
-import { Quaternion } from "../../../math/quaternion.js";
 import { Vector3 } from "../../../math/vector3.js";
 
 import { GetBodyOrigin } from "../physics-body-state-3d.js";
@@ -17,9 +15,8 @@ const POSITION_ITERATIONS = 8;
 const RESTITUTION_THRESHOLD = 1;
 const WARM_START_DISTANCE = 0.02;
 function GetVelocityAtPoint(body, point) {
-    return Vector3.Add(
-        body.linearVelocity,
-        Vector3.Cross(body.angularVelocity, Vector3.Subtract(point, body.position)),
+    return body.linearVelocity.Add(
+        body.angularVelocity.Cross(point.Subtract(body.position)),
     );
 }
 
@@ -27,17 +24,16 @@ function GetEffectiveMass(body, lever, axis) {
     if (body.inverseMass === 0) {
         return 0;
     }
-    const angularLever = Vector3.Cross(lever, axis);
-    const angularChange = Matrix3.TransformVector(
-        body.inverseInertiaWorld,
+    const angularLever = lever.Cross(axis);
+    const angularChange = body.inverseInertiaWorld.TransformVector(
         angularLever,
     );
-    return Vector3.Dot(Vector3.Cross(angularChange, lever), axis);
+    return angularChange.Cross(lever).Dot(axis);
 }
 
 function GetImpulseDenominator(contact, axis) {
-    const leftLever = Vector3.Subtract(contact.point, contact.left.position);
-    const rightLever = Vector3.Subtract(contact.point, contact.right.position);
+    const leftLever = contact.point.Subtract(contact.left.position);
+    const rightLever = contact.point.Subtract(contact.right.position);
     return (
         contact.left.inverseMass +
         contact.right.inverseMass +
@@ -50,45 +46,43 @@ function ApplyImpulseToBody(body, impulse, lever, direction) {
     if (body.inverseMass === 0) {
         return;
     }
-    body.linearVelocity = Vector3.Add(
-        body.linearVelocity,
-        Vector3.Scale(impulse, body.inverseMass * direction),
+    body.linearVelocity = body.linearVelocity.Add(
+        impulse.Scale(body.inverseMass * direction),
     );
-    const angularImpulse = Matrix3.TransformVector(
-        body.inverseInertiaWorld,
-        Vector3.Cross(lever, Vector3.Scale(impulse, direction)),
+    const angularImpulse = body.inverseInertiaWorld.TransformVector(
+        lever.Cross(impulse.Scale(direction)),
     );
-    body.angularVelocity = Vector3.Add(body.angularVelocity, angularImpulse);
+    body.angularVelocity = body.angularVelocity.Add(angularImpulse);
 }
 
 function ApplyContactImpulse(contact, impulse) {
     ApplyImpulseToBody(
         contact.left,
         impulse,
-        Vector3.Subtract(contact.point, contact.left.position),
+        contact.point.Subtract(contact.left.position),
         -1,
     );
     ApplyImpulseToBody(
         contact.right,
         impulse,
-        Vector3.Subtract(contact.point, contact.right.position),
+        contact.point.Subtract(contact.right.position),
         1,
     );
 }
 
 function GetLocalAnchor(body, worldPoint) {
     const origin = GetBodyOrigin(body);
-    return Quaternion.InverseRotate(body.rotation, Vector3.Subtract(worldPoint, origin));
+    return body.rotation.InverseRotate(worldPoint.Subtract(origin));
 }
 
 function PrepareContacts(contacts, previousCache, deltaTime) {
     const usedWarmStarts = new Map();
     for (const contact of contacts) {
-        const relativeVelocity = Vector3.Subtract(
-            GetVelocityAtPoint(contact.right, contact.point),
-            GetVelocityAtPoint(contact.left, contact.point),
-        );
-        const initialNormalVelocity = Vector3.Dot(relativeVelocity, contact.normal);
+        const relativeVelocity = GetVelocityAtPoint(
+            contact.right,
+            contact.point,
+        ).Subtract(GetVelocityAtPoint(contact.left, contact.point));
+        const initialNormalVelocity = relativeVelocity.Dot(contact.normal);
         contact.restitutionVelocity =
             initialNormalVelocity < -RESTITUTION_THRESHOLD
                 ? -contact.restitution * initialNormalVelocity
@@ -96,7 +90,7 @@ function PrepareContacts(contacts, previousCache, deltaTime) {
         contact.leftAnchor = GetLocalAnchor(contact.left, contact.point);
         contact.rightAnchor = GetLocalAnchor(contact.right, contact.point);
         contact.normalImpulse = 0;
-        contact.tangentImpulse = [0, 0, 0];
+        contact.tangentImpulse = new Vector3();
 
         const cachedContacts = previousCache.get(contact.key) ?? [];
         const used = usedWarmStarts.get(contact.key) ?? new Set();
@@ -107,15 +101,15 @@ function PrepareContacts(contacts, previousCache, deltaTime) {
                 continue;
             }
             const cached = cachedContacts[index];
-            if (Vector3.Dot(cached.normal, contact.normal) < 0.9) {
+            if (cached.normal.Dot(contact.normal) < 0.9) {
                 continue;
             }
-            const leftDistance = Vector3.Length(
-                Vector3.Subtract(cached.leftAnchor, contact.leftAnchor),
-            );
-            const rightDistance = Vector3.Length(
-                Vector3.Subtract(cached.rightAnchor, contact.rightAnchor),
-            );
+            const leftDistance = cached.leftAnchor.Subtract(
+                contact.leftAnchor,
+            ).Length();
+            const rightDistance = cached.rightAnchor.Subtract(
+                contact.rightAnchor,
+            ).Length();
             const distance =
                 leftDistance * leftDistance + rightDistance * rightDistance;
             if (distance < closestDistance) {
@@ -129,23 +123,20 @@ function PrepareContacts(contacts, previousCache, deltaTime) {
             usedWarmStarts.set(contact.key, used);
             const cached = cachedContacts[closest];
             contact.normalImpulse = cached.normalImpulse;
-            const tangentImpulse = Vector3.Subtract(
-                cached.tangentImpulse,
-                Vector3.Scale(
-                    contact.normal,
-                    Vector3.Dot(cached.tangentImpulse, contact.normal),
+            const tangentImpulse = cached.tangentImpulse.Subtract(
+                contact.normal.Scale(
+                    cached.tangentImpulse.Dot(contact.normal),
                 ),
             );
             const maximumFriction = contact.friction * contact.normalImpulse;
-            const tangentLength = Vector3.Length(tangentImpulse);
+            const tangentLength = tangentImpulse.Length();
             contact.tangentImpulse =
                 tangentLength > maximumFriction && tangentLength > 0
-                    ? Vector3.Scale(tangentImpulse, maximumFriction / tangentLength)
+                    ? tangentImpulse.Scale(maximumFriction / tangentLength)
                     : tangentImpulse;
             ApplyContactImpulse(
                 contact,
-                Vector3.Add(
-                    Vector3.Scale(contact.normal, contact.normalImpulse),
+                contact.normal.Scale(contact.normalImpulse).Add(
                     contact.tangentImpulse,
                 ),
             );
@@ -154,11 +145,11 @@ function PrepareContacts(contacts, previousCache, deltaTime) {
 }
 
 function SolveContact(contact) {
-    const relativeVelocity = Vector3.Subtract(
-        GetVelocityAtPoint(contact.right, contact.point),
-        GetVelocityAtPoint(contact.left, contact.point),
-    );
-    const normalVelocity = Vector3.Dot(relativeVelocity, contact.normal);
+    const relativeVelocity = GetVelocityAtPoint(
+        contact.right,
+        contact.point,
+    ).Subtract(GetVelocityAtPoint(contact.left, contact.point));
+    const normalVelocity = relativeVelocity.Dot(contact.normal);
     const normalDenominator = GetImpulseDenominator(
         contact,
         contact.normal,
@@ -177,52 +168,48 @@ function SolveContact(contact) {
         if (appliedNormalImpulse !== 0) {
             ApplyContactImpulse(
                 contact,
-                Vector3.Scale(contact.normal, appliedNormalImpulse),
+                contact.normal.Scale(appliedNormalImpulse),
             );
         }
     }
 
-    const updatedRelativeVelocity = Vector3.Subtract(
-        GetVelocityAtPoint(contact.right, contact.point),
-        GetVelocityAtPoint(contact.left, contact.point),
-    );
-    const updatedNormalVelocity = Vector3.Dot(
-        updatedRelativeVelocity,
+    const updatedRelativeVelocity = GetVelocityAtPoint(
+        contact.right,
+        contact.point,
+    ).Subtract(GetVelocityAtPoint(contact.left, contact.point));
+    const updatedNormalVelocity = updatedRelativeVelocity.Dot(
         contact.normal,
     );
-    const tangentVelocity = Vector3.Subtract(
-        updatedRelativeVelocity,
-        Vector3.Scale(contact.normal, updatedNormalVelocity),
+    const tangentVelocity = updatedRelativeVelocity.Subtract(
+        contact.normal.Scale(updatedNormalVelocity),
     );
-    const tangentSpeed = Vector3.Length(tangentVelocity);
+    const tangentSpeed = tangentVelocity.Length();
     if (tangentSpeed <= 1e-8 || contact.normalImpulse === 0) {
         return;
     }
 
-    const tangent = Vector3.Scale(tangentVelocity, 1 / tangentSpeed);
+    const tangent = tangentVelocity.Scale(1 / tangentSpeed);
     const tangentDenominator = GetImpulseDenominator(contact, tangent);
     if (tangentDenominator <= 0) {
         return;
     }
 
     const deltaTangentImpulse =
-        -Vector3.Dot(updatedRelativeVelocity, tangent) / tangentDenominator;
+        -updatedRelativeVelocity.Dot(tangent) / tangentDenominator;
     const previousTangentImpulse = contact.tangentImpulse;
-    const candidateTangentImpulse = Vector3.Add(
-        previousTangentImpulse,
-        Vector3.Scale(tangent, deltaTangentImpulse),
+    const candidateTangentImpulse = previousTangentImpulse.Add(
+        tangent.Scale(deltaTangentImpulse),
     );
     const maximumFriction = contact.friction * contact.normalImpulse;
-    const candidateLength = Vector3.Length(candidateTangentImpulse);
+    const candidateLength = candidateTangentImpulse.Length();
     contact.tangentImpulse =
         candidateLength > maximumFriction
-            ? Vector3.Scale(candidateTangentImpulse, maximumFriction / candidateLength)
+            ? candidateTangentImpulse.Scale(maximumFriction / candidateLength)
             : candidateTangentImpulse;
-    const appliedTangentImpulse = Vector3.Subtract(
-        contact.tangentImpulse,
+    const appliedTangentImpulse = contact.tangentImpulse.Subtract(
         previousTangentImpulse,
     );
-    if (Vector3.Length(appliedTangentImpulse) > 0) {
+    if (appliedTangentImpulse.Length() > 0) {
         ApplyContactImpulse(contact, appliedTangentImpulse);
     }
 }
@@ -233,8 +220,8 @@ function CorrectPenetrations(contacts) {
     }
     const startPositions = new Map();
     for (const contact of contacts) {
-        startPositions.set(contact.left, [...contact.left.position]);
-        startPositions.set(contact.right, [...contact.right.position]);
+        startPositions.set(contact.left, contact.left.position.Clone());
+        startPositions.set(contact.right, contact.right.position.Clone());
     }
 
     for (let iteration = 0; iteration < POSITION_ITERATIONS; iteration += 1) {
@@ -244,16 +231,13 @@ function CorrectPenetrations(contacts) {
             if (inverseMassSum === 0) {
                 continue;
             }
-            const leftMovement = Vector3.Subtract(
-                contact.left.position,
+            const leftMovement = contact.left.position.Subtract(
                 startPositions.get(contact.left),
             );
-            const rightMovement = Vector3.Subtract(
-                contact.right.position,
+            const rightMovement = contact.right.position.Subtract(
                 startPositions.get(contact.right),
             );
-            const relativeMovement = Vector3.Dot(
-                Vector3.Subtract(rightMovement, leftMovement),
+            const relativeMovement = rightMovement.Subtract(leftMovement).Dot(
                 contact.normal,
             );
             const remainingPenetration =
@@ -265,14 +249,12 @@ function CorrectPenetrations(contacts) {
             const correction =
                 (POSITION_CORRECTION * remainingPenetration) /
                 (inverseMassSum * contact.manifoldPointCount);
-            const displacement = Vector3.Scale(contact.normal, correction);
-            contact.left.position = Vector3.Subtract(
-                contact.left.position,
-                Vector3.Scale(displacement, contact.left.inverseMass),
+            const displacement = contact.normal.Scale(correction);
+            contact.left.position = contact.left.position.Subtract(
+                displacement.Scale(contact.left.inverseMass),
             );
-            contact.right.position = Vector3.Add(
-                contact.right.position,
-                Vector3.Scale(displacement, contact.right.inverseMass),
+            contact.right.position = contact.right.position.Add(
+                displacement.Scale(contact.right.inverseMass),
             );
         }
     }
@@ -292,16 +274,14 @@ export function IntegrateDynamicBodies(
         ) {
             continue;
         }
-        const acceleration = Vector3.Add(
-            gravity,
-            Vector3.Scale(body.force, body.inverseMass),
+        const acceleration = gravity.Add(
+            body.force.Scale(body.inverseMass),
         );
-        body.linearVelocity = Vector3.Add(
-            body.linearVelocity,
-            Vector3.Scale(acceleration, deltaTime),
+        body.linearVelocity = body.linearVelocity.Add(
+            acceleration.Scale(deltaTime),
         );
-        body.force = [0, 0, 0];
-        const displacement = Vector3.Scale(body.linearVelocity, deltaTime);
+        body.force = new Vector3();
+        const displacement = body.linearVelocity.Scale(deltaTime);
         const hasSphereSweep = body.ccdEnabled && body.colliders.some(
             (collider) =>
                 collider.shape === "sphere" && !collider.isTrigger,
@@ -327,25 +307,22 @@ export function IntegrateDynamicBodies(
             }
         }
         if (impact) {
-            const distance = Vector3.Length(displacement);
+            const distance = displacement.Length();
             const impactFraction = Math.min(
                 1,
                 impact.fraction + 1e-4 / Math.max(distance, 1e-4),
             );
-            body.position = Vector3.Add(
-                body.position,
-                Vector3.Scale(displacement, impactFraction),
+            body.position = body.position.Add(
+                displacement.Scale(impactFraction),
             );
         } else {
-            body.position = Vector3.Add(body.position, displacement);
+            body.position = body.position.Add(displacement);
         }
-        body.rotation = Quaternion.Integrate(
-            body.rotation,
+        body.rotation = body.rotation.Integrate(
             body.angularVelocity,
             deltaTime,
         );
-        body.inverseInertiaWorld = Matrix3.RotateInertiaTensor(
-            body.inverseInertiaLocal,
+        body.inverseInertiaWorld = body.inverseInertiaLocal.RotateInertiaTensor(
             body.rotation,
         );
     }

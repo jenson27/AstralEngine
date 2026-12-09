@@ -16,14 +16,14 @@ const MAX_INSPECTOR_SHAPES = 32;
 function CopyShapes(colliderSet) {
     return colliderSet.shapes.map((shape) => ({
         ...shape,
-        offset: [...shape.offset],
-        rotation: [...shape.rotation],
+        offset: shape.offset.ToArray(),
+        rotation: shape.rotation.ToArray(),
         ...(shape.shape === "box"
-            ? { halfExtents: [...shape.halfExtents] }
+            ? { halfExtents: shape.halfExtents.ToArray() }
             : {}),
         ...(shape.vertices
             && !shape.physicsAssetId
-            ? { vertices: shape.vertices.map((vertex) => [...vertex]) }
+            ? { vertices: shape.vertices.map((vertex) => vertex.ToArray()) }
             : {}),
         ...(shape.indices && !shape.physicsAssetId
             ? { indices: [...shape.indices] }
@@ -462,7 +462,7 @@ async function PrepareApply({ component, input, fieldId, readNumber, assetAccess
                     shape.shape,
                     shape.geometryIndex,
                 );
-                shape.vertices = geometry.vertices.map((vertex) => [...vertex]);
+                shape.vertices = geometry.vertices.map((vertex) => vertex.ToArray());
                 if (shape.shape === "staticMesh") {
                     shape.indices = [...geometry.indices];
                 }
@@ -509,10 +509,10 @@ function Sync({ component }) {
     for (const [index, shape] of component.shapes.entries()) {
         const shapePrefix = `${FIELD_PREFIX}shapes.${index}.`;
         values[`${shapePrefix}shape`] = shape.shape;
-        shape.offset.forEach((value, axis) => {
+        shape.offset.ToArray().forEach((value, axis) => {
             values[`${shapePrefix}offset.${axis}`] = value;
         });
-        shape.rotation.forEach((value, axis) => {
+        shape.rotation.ToArray().forEach((value, axis) => {
             values[`${shapePrefix}rotation.${axis}`] = value;
         });
         values[`${shapePrefix}friction`] = shape.friction;
@@ -528,7 +528,7 @@ function Sync({ component }) {
         if (shape.shape === "sphere") {
             values[`${shapePrefix}radius`] = shape.radius;
         } else if (shape.shape === "box") {
-            shape.halfExtents.forEach((value, axis) => {
+            shape.halfExtents.ToArray().forEach((value, axis) => {
                 values[`${shapePrefix}halfExtents.${axis}`] = value;
             });
         } else {

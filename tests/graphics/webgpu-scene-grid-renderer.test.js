@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { WebGpuSceneGridRenderer } from "../../src/graphics/webgpu/webgpu-scene-grid-renderer.js";
+import { Matrix4 } from "../../src/math/matrix4.js";
+import { Vector3 } from "../../src/math/vector3.js";
 
 function InstallWebGpuEnvironment(context) {
     const previous = new Map(
@@ -203,7 +205,11 @@ test("scene grid does not draw when a frame is set but it is hidden", async (con
     const environment = InstallWebGpuEnvironment(context);
     const { renderer } = CreateRenderer(environment);
     await renderer.Initialize();
-    renderer.SetFrame(new Float32Array(16), new Float32Array(16), [1, 2, 3]);
+    renderer.SetFrame(
+        Matrix4.FromArray(new Float32Array(16)),
+        Matrix4.FromArray(new Float32Array(16)),
+        new Vector3(1, 2, 3),
+    );
     const calls = [];
 
     renderer.Draw(CreateRenderPass(calls));
@@ -215,11 +221,11 @@ test("scene grid frame data is written before drawing", async (context) => {
     const environment = InstallWebGpuEnvironment(context);
     const { renderer } = CreateRenderer(environment);
     await renderer.Initialize();
-    const viewMatrix = new Float32Array([
+    const viewMatrix = Matrix4.FromArray([
         0, 1, 2, 3, 4, 5, 6, 7,
         8, 9, 10, 11, 12, 13, 14, 15,
     ]);
-    const projectionMatrix = new Float32Array([
+    const projectionMatrix = Matrix4.FromArray([
         16, 17, 18, 19, 20, 21, 22, 23,
         24, 25, 26, 27, 28, 29, 30, 31,
     ]);
@@ -227,15 +233,15 @@ test("scene grid frame data is written before drawing", async (context) => {
 
     renderer.SetVisible(true);
     renderer.SetCellSize(0.5);
-    renderer.SetFrame(viewMatrix, projectionMatrix, [1, 2, 3]);
+    renderer.SetFrame(viewMatrix, projectionMatrix, new Vector3(1, 2, 3));
     renderer.Draw(CreateRenderPass(calls));
 
     assert.equal(environment.writeCalls.length, 1);
     assert.equal(environment.writeCalls[0].buffer, environment.frameBuffer);
     assert.equal(environment.writeCalls[0].offset, 0);
     assert.deepEqual(Array.from(environment.writeCalls[0].data), [
-        ...viewMatrix,
-        ...projectionMatrix,
+        ...viewMatrix.ToArray(),
+        ...projectionMatrix.ToArray(),
         1, 2, 3, 1, 0.5, 10, 0, 0,
     ]);
     assert.deepEqual(calls, [
@@ -250,7 +256,11 @@ test("scene grid frame data uses a unit cell size by default", async (context) =
     const { renderer } = CreateRenderer(environment);
     await renderer.Initialize();
 
-    renderer.SetFrame(new Float32Array(16), new Float32Array(16), [1, 2, 3]);
+    renderer.SetFrame(
+        Matrix4.FromArray(new Float32Array(16)),
+        Matrix4.FromArray(new Float32Array(16)),
+        new Vector3(1, 2, 3),
+    );
 
     assert.equal(environment.writeCalls[0].data[36], 1);
 });
@@ -260,7 +270,11 @@ test("scene grid draw does nothing after the frame is cleared", async (context) 
     const { renderer } = CreateRenderer(environment);
     await renderer.Initialize();
     renderer.SetVisible(true);
-    renderer.SetFrame(new Float32Array(16), new Float32Array(16), [1, 2, 3]);
+    renderer.SetFrame(
+        Matrix4.FromArray(new Float32Array(16)),
+        Matrix4.FromArray(new Float32Array(16)),
+        new Vector3(1, 2, 3),
+    );
     renderer.ClearFrame();
     const calls = [];
 
@@ -274,7 +288,11 @@ test("scene grid dispose destroys its buffer and disables drawing", async (conte
     const { memoryToken, renderer } = CreateRenderer(environment);
     await renderer.Initialize();
     renderer.SetVisible(true);
-    renderer.SetFrame(new Float32Array(16), new Float32Array(16), [1, 2, 3]);
+    renderer.SetFrame(
+        Matrix4.FromArray(new Float32Array(16)),
+        Matrix4.FromArray(new Float32Array(16)),
+        new Vector3(1, 2, 3),
+    );
 
     renderer.Dispose();
     const calls = [];

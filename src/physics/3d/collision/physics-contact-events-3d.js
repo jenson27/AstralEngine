@@ -40,13 +40,13 @@ export function CreateOverlapSnapshot(contacts) {
                 entityB: contact.right.entityId,
                 colliderA: contact.colliderA,
                 colliderB: contact.colliderB,
-                normal: [...contact.normal],
+                normal: contact.normal.Clone(),
                 points: [],
             };
             groups.set(contact.key, group);
         }
         group.points.push({
-            position: [...contact.point],
+            position: contact.point.Clone(),
             penetration: contact.penetration,
         });
     }

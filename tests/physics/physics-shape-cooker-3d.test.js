@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Vector3 } from "../../src/math/vector3.js";
 import {
     CookConvexCollider3D,
     CookStaticMeshCollider3D,
@@ -35,8 +36,8 @@ test("cooks a static mesh BVH and returns only intersecting triangles", () => {
     assert.equal(cooked.triangleCount, 16);
     assert.deepEqual(
         QueryStaticMeshTriangles(cooked, {
-            minimum: [8.5, 0, -1],
-            maximum: [10, 1, 1],
+            minimum: new Vector3(8.5, 0, -1),
+            maximum: new Vector3(10, 1, 1),
         }),
         [3],
     );

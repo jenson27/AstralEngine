@@ -24,13 +24,11 @@ export function CreatePhysicsShapeProxy(
     if (validateCollider) {
         ValidateColliderShape3D(collider, colliderIndex);
     }
-    const center = Vector3.Add(
-        GetBodyOrigin(body),
-        Quaternion.Rotate(body.rotation, collider.offset ?? [0, 0, 0]),
+    const center = GetBodyOrigin(body).Add(
+        body.rotation.Rotate(collider.offset ?? new Vector3()),
     );
-    const orientation = Quaternion.Multiply(
-        body.rotation,
-        Quaternion.FromEuler(collider.rotation ?? [0, 0, 0]),
+    const orientation = body.rotation.Multiply(
+        Quaternion.FromEuler(collider.rotation ?? new Vector3()),
     );
     const proxy = {
         body,
@@ -45,8 +43,16 @@ export function CreatePhysicsShapeProxy(
 
     if (collider.shape === "sphere") {
         const radius = collider.radius;
-        proxy.minimum = center.map((value) => value - radius);
-        proxy.maximum = center.map((value) => value + radius);
+        proxy.minimum = new Vector3(
+            center.x - radius,
+            center.y - radius,
+            center.z - radius,
+        );
+        proxy.maximum = new Vector3(
+            center.x + radius,
+            center.y + radius,
+            center.z + radius,
+        );
         return proxy;
     }
 
@@ -56,7 +62,7 @@ export function CreatePhysicsShapeProxy(
         proxy.cookedGeometry = cookedGeometry;
         proxy.polyFaces = cookedGeometry.faces;
         proxy.polyVertices = cookedGeometry.vertices.map((vertex) =>
-            Vector3.Add(center, Quaternion.Rotate(orientation, vertex)),
+            center.Add(orientation.Rotate(vertex)),
         );
         proxy.center = GetVerticesCenter(proxy.polyVertices);
         Object.assign(proxy, Bounds3.FromPoints(proxy.polyVertices));
@@ -76,20 +82,23 @@ export function CreatePhysicsShapeProxy(
 
     proxy.halfExtents = collider.halfExtents;
     proxy.axes = [
-        Quaternion.Rotate(orientation, [1, 0, 0]),
-        Quaternion.Rotate(orientation, [0, 1, 0]),
-        Quaternion.Rotate(orientation, [0, 0, 1]),
+        orientation.Rotate(new Vector3(1, 0, 0)),
+        orientation.Rotate(new Vector3(0, 1, 0)),
+        orientation.Rotate(new Vector3(0, 0, 1)),
     ];
-    const worldExtents = [0, 0, 0];
+    const worldExtents = new Vector3();
     for (let axis = 0; axis < 3; axis += 1) {
         for (let localAxis = 0; localAxis < 3; localAxis += 1) {
-            worldExtents[axis] +=
-                Math.abs(proxy.axes[localAxis][axis]) *
-                proxy.halfExtents[localAxis];
+            worldExtents.SetAxis(
+                axis,
+                worldExtents.GetAxis(axis) +
+                    Math.abs(proxy.axes[localAxis].GetAxis(axis)) *
+                    proxy.halfExtents.GetAxis(localAxis),
+            );
         }
     }
-    proxy.minimum = center.map((value, axis) => value - worldExtents[axis]);
-    proxy.maximum = center.map((value, axis) => value + worldExtents[axis]);
+    proxy.minimum = center.Subtract(worldExtents);
+    proxy.maximum = center.Add(worldExtents);
     proxy.polyVertices = CreateBoxVertices(
         center,
         orientation,
@@ -99,16 +108,16 @@ export function CreatePhysicsShapeProxy(
     return proxy;
 }
 
-const ZERO_VECTOR = [0, 0, 0];
-const ZERO_ROTATION = [0, 0, 0];
+const ZERO_VECTOR = Object.freeze(new Vector3(0, 0, 0));
+const ZERO_ROTATION = Object.freeze(new Vector3(0, 0, 0));
 const UNIT_AXES = [
-    [1, 0, 0],
-    [0, 1, 0],
-    [0, 0, 1],
+    Object.freeze(new Vector3(1, 0, 0)),
+    Object.freeze(new Vector3(0, 1, 0)),
+    Object.freeze(new Vector3(0, 0, 1)),
 ];
 
 function CreateVectorBuffer() {
-    return [0, 0, 0];
+    return new Vector3();
 }
 
 function EnsureVertexBuffers(buffers, count) {
@@ -128,38 +137,39 @@ function BindPolyVertexBuffers(proxy, count) {
 
 function RotateVectorInto(quaternion, vector, out) {
     const length = Math.hypot(
-        quaternion[0],
-        quaternion[1],
-        quaternion[2],
-        quaternion[3],
+        quaternion.x,
+        quaternion.y,
+        quaternion.z,
+        quaternion.w,
     );
     const x =
         !Number.isFinite(length) || length <= 1e-12
             ? 0
-            : quaternion[0] / length;
+            : quaternion.x / length;
     const y =
         !Number.isFinite(length) || length <= 1e-12
             ? 0
-            : quaternion[1] / length;
+            : quaternion.y / length;
     const z =
         !Number.isFinite(length) || length <= 1e-12
             ? 0
-            : quaternion[2] / length;
+            : quaternion.z / length;
     const w =
         !Number.isFinite(length) || length <= 1e-12
             ? 1
-            : quaternion[3] / length;
-    const vectorX = vector[0];
-    const vectorY = vector[1];
-    const vectorZ = vector[2];
+            : quaternion.w / length;
+    const vectorX = vector.x;
+    const vectorY = vector.y;
+    const vectorZ = vector.z;
     const tx = 2 * (y * vectorZ - z * vectorY);
     const ty = 2 * (z * vectorX - x * vectorZ);
     const tz = 2 * (x * vectorY - y * vectorX);
 
-    out[0] = vectorX + w * tx + y * tz - z * ty;
-    out[1] = vectorY + w * ty + z * tx - x * tz;
-    out[2] = vectorZ + w * tz + x * ty - y * tx;
-    return out;
+    return out.Set(
+        vectorX + w * tx + y * tz - z * ty,
+        vectorY + w * ty + z * tx - x * tz,
+        vectorZ + w * tz + x * ty - y * tx,
+    );
 }
 
 function WriteProxyCenter(proxy, body, collider) {
@@ -168,8 +178,7 @@ function WriteProxyCenter(proxy, body, collider) {
         body.localCenterOfMass,
         proxy._rotatedCenterOfMass,
     );
-    Vector3.Subtract(
-        body.position,
+    body.position.SubtractInto(
         proxy._rotatedCenterOfMass,
         proxy._originBuffer,
     );
@@ -178,21 +187,23 @@ function WriteProxyCenter(proxy, body, collider) {
         collider.offset ?? ZERO_VECTOR,
         proxy._rotatedOffset,
     );
-    Vector3.Add(proxy._originBuffer, proxy._rotatedOffset, proxy.center);
+    proxy._originBuffer.AddInto(proxy._rotatedOffset, proxy.center);
 }
 
 function WriteBoundsFromVertices(vertices, minimum, maximum) {
-    minimum[0] = Infinity;
-    minimum[1] = Infinity;
-    minimum[2] = Infinity;
-    maximum[0] = -Infinity;
-    maximum[1] = -Infinity;
-    maximum[2] = -Infinity;
+    minimum.Set(Infinity, Infinity, Infinity);
+    maximum.Set(-Infinity, -Infinity, -Infinity);
     for (const vertex of vertices) {
-        for (let axis = 0; axis < 3; axis += 1) {
-            minimum[axis] = Math.min(minimum[axis], vertex[axis]);
-            maximum[axis] = Math.max(maximum[axis], vertex[axis]);
-        }
+        minimum.Set(
+            Math.min(minimum.x, vertex.x),
+            Math.min(minimum.y, vertex.y),
+            Math.min(minimum.z, vertex.z),
+        );
+        maximum.Set(
+            Math.max(maximum.x, vertex.x),
+            Math.max(maximum.y, vertex.y),
+            Math.max(maximum.z, vertex.z),
+        );
     }
 }
 
@@ -203,16 +214,17 @@ function WriteBoxVertices(proxy, halfExtents) {
         for (const y of [-1, 1]) {
             for (const x of [-1, 1]) {
                 const localVertex = proxy._localVertex;
-                localVertex[0] = x * halfExtents[0];
-                localVertex[1] = y * halfExtents[1];
-                localVertex[2] = z * halfExtents[2];
+                localVertex.Set(
+                    x * halfExtents.x,
+                    y * halfExtents.y,
+                    z * halfExtents.z,
+                );
                 RotateVectorInto(
                     proxy.orientation,
                     localVertex,
                     proxy._rotatedVertex,
                 );
-                Vector3.Add(
-                    proxy.center,
+                proxy.center.AddInto(
                     proxy._rotatedVertex,
                     proxy._polyVertexBuffers[index],
                 );
@@ -235,57 +247,53 @@ function WriteConvexVertices(proxy, vertices) {
             proxy._rotatedVertex,
         );
         const worldVertex = proxy._polyVertexBuffers[index];
-        Vector3.Add(proxy.center, proxy._rotatedVertex, worldVertex);
-        centerX += worldVertex[0];
-        centerY += worldVertex[1];
-        centerZ += worldVertex[2];
+        proxy.center.AddInto(proxy._rotatedVertex, worldVertex);
+        centerX += worldVertex.x;
+        centerY += worldVertex.y;
+        centerZ += worldVertex.z;
     }
-    proxy.center[0] = centerX / vertices.length;
-    proxy.center[1] = centerY / vertices.length;
-    proxy.center[2] = centerZ / vertices.length;
+    proxy.center.Set(
+        centerX / vertices.length,
+        centerY / vertices.length,
+        centerZ / vertices.length,
+    );
     BindPolyVertexBuffers(proxy, vertices.length);
 }
 
 function WriteStaticMeshBounds(proxy, bounds) {
     const minimum = proxy.minimum;
     const maximum = proxy.maximum;
-    minimum[0] = Infinity;
-    minimum[1] = Infinity;
-    minimum[2] = Infinity;
-    maximum[0] = -Infinity;
-    maximum[1] = -Infinity;
-    maximum[2] = -Infinity;
+    minimum.Set(Infinity, Infinity, Infinity);
+    maximum.Set(-Infinity, -Infinity, -Infinity);
 
     for (let xIndex = 0; xIndex < 2; xIndex += 1) {
         for (let yIndex = 0; yIndex < 2; yIndex += 1) {
             for (let zIndex = 0; zIndex < 2; zIndex += 1) {
                 const localVertex = proxy._localVertex;
-                localVertex[0] =
-                    xIndex === 0 ? bounds.minimum[0] : bounds.maximum[0];
-                localVertex[1] =
-                    yIndex === 0 ? bounds.minimum[1] : bounds.maximum[1];
-                localVertex[2] =
-                    zIndex === 0 ? bounds.minimum[2] : bounds.maximum[2];
+                localVertex.Set(
+                    xIndex === 0 ? bounds.minimum.x : bounds.maximum.x,
+                    yIndex === 0 ? bounds.minimum.y : bounds.maximum.y,
+                    zIndex === 0 ? bounds.minimum.z : bounds.maximum.z,
+                );
                 RotateVectorInto(
                     proxy.orientation,
                     localVertex,
                     proxy._rotatedVertex,
                 );
-                Vector3.Add(
-                    proxy.center,
+                proxy.center.AddInto(
                     proxy._rotatedVertex,
                     proxy._worldVertex,
                 );
-                for (let axis = 0; axis < 3; axis += 1) {
-                    minimum[axis] = Math.min(
-                        minimum[axis],
-                        proxy._worldVertex[axis],
-                    );
-                    maximum[axis] = Math.max(
-                        maximum[axis],
-                        proxy._worldVertex[axis],
-                    );
-                }
+                minimum.Set(
+                    Math.min(minimum.x, proxy._worldVertex.x),
+                    Math.min(minimum.y, proxy._worldVertex.y),
+                    Math.min(minimum.z, proxy._worldVertex.z),
+                );
+                maximum.Set(
+                    Math.max(maximum.x, proxy._worldVertex.x),
+                    Math.max(maximum.y, proxy._worldVertex.y),
+                    Math.max(maximum.z, proxy._worldVertex.z),
+                );
             }
         }
     }
@@ -297,7 +305,7 @@ function CreatePhysicsShapeProxyBuffers() {
         collider: null,
         colliderIndex: -1,
         center: CreateVectorBuffer(),
-        orientation: [0, 0, 0, 1],
+        orientation: new Quaternion(0, 0, 0, 1),
         minimum: CreateVectorBuffer(),
         maximum: CreateVectorBuffer(),
         axes: null,
@@ -311,7 +319,7 @@ function CreatePhysicsShapeProxyBuffers() {
         _originBuffer: CreateVectorBuffer(),
         _rotatedCenterOfMass: CreateVectorBuffer(),
         _rotatedOffset: CreateVectorBuffer(),
-        _localOrientation: [0, 0, 0, 1],
+        _localOrientation: new Quaternion(0, 0, 0, 1),
         _axesBuffers: [
             CreateVectorBuffer(),
             CreateVectorBuffer(),
@@ -356,12 +364,11 @@ export function UpdatePhysicsShapeProxyRecord(
     proxy.collider = collider;
     proxy.colliderIndex = colliderIndex;
     WriteProxyCenter(proxy, body, collider);
-    Quaternion.FromEuler(
+    Quaternion.FromEulerInto(
         collider.rotation ?? ZERO_ROTATION,
         proxy._localOrientation,
     );
-    Quaternion.Multiply(
-        body.rotation,
+    body.rotation.MultiplyInto(
         proxy._localOrientation,
         proxy.orientation,
     );
@@ -391,10 +398,16 @@ export function UpdatePhysicsShapeProxyRecord(
 
 function UpdateSphereProxyRecord(proxy, collider) {
     const radius = collider.radius;
-    for (let axis = 0; axis < 3; axis += 1) {
-        proxy.minimum[axis] = proxy.center[axis] - radius;
-        proxy.maximum[axis] = proxy.center[axis] + radius;
-    }
+    proxy.minimum.Set(
+        proxy.center.x - radius,
+        proxy.center.y - radius,
+        proxy.center.z - radius,
+    );
+    proxy.maximum.Set(
+        proxy.center.x + radius,
+        proxy.center.y + radius,
+        proxy.center.z + radius,
+    );
     return proxy;
 }
 
@@ -431,14 +444,23 @@ function UpdateBoxProxyRecord(proxy, collider) {
         );
     }
     for (let axis = 0; axis < 3; axis += 1) {
-        proxy._worldExtents[axis] = 0;
+        proxy._worldExtents.SetAxis(axis, 0);
         for (let localAxis = 0; localAxis < 3; localAxis += 1) {
-            proxy._worldExtents[axis] +=
-                Math.abs(proxy.axes[localAxis][axis]) *
-                proxy.halfExtents[localAxis];
+            proxy._worldExtents.SetAxis(
+                axis,
+                proxy._worldExtents.GetAxis(axis) +
+                    Math.abs(proxy.axes[localAxis].GetAxis(axis)) *
+                    proxy.halfExtents.GetAxis(localAxis),
+            );
         }
-        proxy.minimum[axis] = proxy.center[axis] - proxy._worldExtents[axis];
-        proxy.maximum[axis] = proxy.center[axis] + proxy._worldExtents[axis];
+        proxy.minimum.SetAxis(
+            axis,
+            proxy.center.GetAxis(axis) - proxy._worldExtents.GetAxis(axis),
+        );
+        proxy.maximum.SetAxis(
+            axis,
+            proxy.center.GetAxis(axis) + proxy._worldExtents.GetAxis(axis),
+        );
     }
     WriteBoxVertices(proxy, proxy.halfExtents);
     proxy.polyFaces = BOX_FACE_INDICES;
@@ -446,10 +468,10 @@ function UpdateBoxProxyRecord(proxy, collider) {
 }
 
 function GetVerticesCenter(vertices) {
-    return Vector3.Scale(
-        vertices.reduce((sum, vertex) => Vector3.Add(sum, vertex), [0, 0, 0]),
-        1 / vertices.length,
-    );
+    return vertices.reduce(
+        (sum, vertex) => sum.Add(vertex),
+        new Vector3(),
+    ).Scale(1 / vertices.length);
 }
 
 function CreateBoxVertices(center, orientation, halfExtents) {
@@ -458,13 +480,12 @@ function CreateBoxVertices(center, orientation, halfExtents) {
         for (const y of [-1, 1]) {
             for (const x of [-1, 1]) {
                 vertices.push(
-                    Vector3.Add(
-                        center,
-                        Quaternion.Rotate(orientation, [
-                            x * halfExtents[0],
-                            y * halfExtents[1],
-                            z * halfExtents[2],
-                        ]),
+                    center.Add(
+                        orientation.Rotate(new Vector3(
+                            x * halfExtents.x,
+                            y * halfExtents.y,
+                            z * halfExtents.z,
+                        )),
                     ),
                 );
             }
@@ -476,7 +497,7 @@ function CreateBoxVertices(center, orientation, halfExtents) {
 function TransformBounds(bounds, center, orientation) {
     return Bounds3.FromPoints(
         Bounds3.GetCorners(bounds).map((corner) =>
-            Vector3.Add(center, Quaternion.Rotate(orientation, corner)),
+            center.Add(orientation.Rotate(corner)),
         ),
     );
 }

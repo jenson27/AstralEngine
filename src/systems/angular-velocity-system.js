@@ -21,14 +21,14 @@ export class AngularVelocitySystem {
                 AngularVelocity,
             );
 
-            transform.rotation[0] = WrapRadians(
-                transform.rotation[0] + angularVelocity.x * deltaTime,
+            transform.rotation.x = WrapRadians(
+                transform.rotation.x + angularVelocity.x * deltaTime,
             );
-            transform.rotation[1] = WrapRadians(
-                transform.rotation[1] + angularVelocity.y * deltaTime,
+            transform.rotation.y = WrapRadians(
+                transform.rotation.y + angularVelocity.y * deltaTime,
             );
-            transform.rotation[2] = WrapRadians(
-                transform.rotation[2] + angularVelocity.z * deltaTime,
+            transform.rotation.z = WrapRadians(
+                transform.rotation.z + angularVelocity.z * deltaTime,
             );
         }
     }

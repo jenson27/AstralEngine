@@ -1,4 +1,5 @@
 import { GetPhysicsColliderGeometry3D } from "./shapes/physics-collider-asset-3d.js";
+import { Vector3 } from "../../math/vector3.js";
 
 const colliderSetSnapshots = new WeakSet();
 
@@ -9,6 +10,10 @@ export function MarkColliderSetSnapshot(shapes) {
 export function IsColliderSetSnapshot(shapes) {
     return colliderSetSnapshots.has(shapes);
 }
+// Vector fields can be JSON arrays or Vector3 objects.
+function GetVectorValues(value) {
+    return value instanceof Vector3 ? value.ToArray() : value;
+}
 
 function ValidateVertices(vertices, index, shapeName, minimumCount) {
     if (!Array.isArray(vertices) || vertices.length < minimumCount) {
@@ -17,7 +22,7 @@ function ValidateVertices(vertices, index, shapeName, minimumCount) {
         );
     }
     for (let vertexIndex = 0; vertexIndex < vertices.length; vertexIndex += 1) {
-        const vertex = vertices[vertexIndex];
+        const vertex = GetVectorValues(vertices[vertexIndex]);
         if (
             !Array.isArray(vertex) ||
             vertex.length !== 3 ||
@@ -31,7 +36,8 @@ function ValidateVertices(vertices, index, shapeName, minimumCount) {
 }
 
 function ValidateVector3(value, index, fieldName, positive = false) {
-    if (!Array.isArray(value) || value.length !== 3) {
+    const values = GetVectorValues(value);
+    if (!Array.isArray(values) || values.length !== 3) {
         throw new TypeError(
             positive
                 ? `Collider shape ${index} ${fieldName} must contain three positive finite numbers.`
@@ -40,7 +46,7 @@ function ValidateVector3(value, index, fieldName, positive = false) {
     }
 
     for (let axis = 0; axis < 3; axis += 1) {
-        const entry = value[axis];
+        const entry = values[axis];
         if (!Number.isFinite(entry) || (positive && entry <= 0)) {
             throw new TypeError(
                 positive

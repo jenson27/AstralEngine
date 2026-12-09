@@ -119,7 +119,7 @@ test("browser scene manager simulates angular velocity without a gate", async ()
 
         sceneManager.FixedUpdate(0.5, 0.5);
 
-        assert.equal(transform.rotation[2], 0.5);
+        assert.equal(transform.rotation.z, 0.5);
     } finally {
         await sceneManager.Dispose();
     }
@@ -150,7 +150,7 @@ test("browser scene manager gates simulation and fixed-update game systems", asy
 
         sceneManager.FixedUpdate(0.5, 0.5);
 
-        assert.deepEqual(transform.rotation, [0, 0, 0]);
+        assert.deepEqual(transform.rotation.ToArray(), [0, 0, 0]);
         assert.equal(gameUpdateCount, 0);
     } finally {
         await sceneManager.Dispose();
@@ -172,7 +172,7 @@ test("browser scene manager flushes deferred work while simulation is gated", as
 
         sceneManager.FixedUpdate(1 / 60, 1 / 60);
 
-        assert.deepEqual(transform.rotation, [0, 0, 0]);
+        assert.deepEqual(transform.rotation.ToArray(), [0, 0, 0]);
         assert.throws(
             () => scene.EntityManager.GetEntityName(ROTATING_ENTITY_ID),
             /does not exist/i,

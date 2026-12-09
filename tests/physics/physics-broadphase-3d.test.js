@@ -4,6 +4,7 @@ import {
     CreateDynamicAabbTreeBroadphase,
     CreateSweepAndPruneBroadphase,
 } from "../../src/physics/3d/collision/physics-broadphase-3d.js";
+import { Vector3 } from "../../src/math/vector3.js";
 
 function CreateProxy(
     entityId,
@@ -24,8 +25,8 @@ function CreateProxy(
             ...collider,
         },
         colliderIndex: 0,
-        minimum,
-        maximum,
+        minimum: Vector3.FromArray(minimum),
+        maximum: Vector3.FromArray(maximum),
     };
 }
 
@@ -156,8 +157,8 @@ test("dynamic tree queries only exact proxy bounds", () => {
 
     assert.deepEqual(
         broadphase.QueryAabb({
-            minimum: [1.05, 0, 0],
-            maximum: [1.2, 1, 1],
+            minimum: new Vector3(1.05, 0, 0),
+            maximum: new Vector3(1.2, 1, 1),
         }),
         [],
     );

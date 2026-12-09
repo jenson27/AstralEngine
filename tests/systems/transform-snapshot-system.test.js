@@ -17,7 +17,7 @@ test("captures transforms before other fixed-update systems change them", () => 
     );
     scene.AddSystem(SystemPhase.FixedUpdate, {
         FixedUpdate() {
-            transform.position[0] = 6;
+            transform.position.x = 6;
         },
     });
     scene.Initialize();
@@ -25,8 +25,8 @@ test("captures transforms before other fixed-update systems change them", () => 
     try {
         scene.FixedUpdate(1 / 60, 1 / 60);
 
-        assert.equal(transform.GetInterpolatedState(0).position[0], 0);
-        assert.equal(transform.GetInterpolatedState(1).position[0], 6);
+        assert.equal(transform.GetInterpolatedState(0).position.x, 0);
+        assert.equal(transform.GetInterpolatedState(1).position.x, 6);
     } finally {
         scene.Dispose();
     }

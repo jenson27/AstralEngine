@@ -3,6 +3,7 @@ import test from "node:test";
 import { Camera } from "../../src/components/graphics/camera.js";
 import { EditorCamera } from "../../src/editor/viewport/editor-camera.js";
 import { Matrix4 } from "../../src/math/matrix4.js";
+import { Vector3 } from "../../src/math/vector3.js";
 
 const MAX_PITCH = Math.PI / 2 - 0.01;
 
@@ -26,11 +27,13 @@ function AssertVectorClose(actual, expected, tolerance = 1e-6) {
 }
 
 function AssertMatrixClose(actual, expected, tolerance = 1e-6) {
-    assert.equal(actual.length, expected.length);
-    for (let index = 0; index < expected.length; index += 1) {
+    const actualElements = actual.elements;
+    const expectedElements = expected.elements;
+    assert.equal(actualElements.length, expectedElements.length);
+    for (let index = 0; index < expectedElements.length; index += 1) {
         assert.ok(
-            Math.abs(actual[index] - expected[index]) <= tolerance,
-            `Expected matrix value ${actual[index]} to be close to ${expected[index]}.`,
+            Math.abs(actualElements[index] - expectedElements[index]) <= tolerance,
+            `Expected matrix value ${actualElements[index]} to be close to ${expectedElements[index]}.`,
         );
     }
 }
@@ -39,20 +42,28 @@ function AssertWorldMatrixMatchesCamera(camera) {
     const worldMatrix = camera.GetView().worldMatrix;
 
     AssertVectorClose(
-        [worldMatrix[12], worldMatrix[13], worldMatrix[14]],
+        [
+            worldMatrix.elements[12],
+            worldMatrix.elements[13],
+            worldMatrix.elements[14],
+        ],
         camera.Position,
     );
     AssertVectorClose(
-        [-worldMatrix[8], -worldMatrix[9], -worldMatrix[10]],
+        [
+            -worldMatrix.elements[8],
+            -worldMatrix.elements[9],
+            -worldMatrix.elements[10],
+        ],
         camera.Forward,
     );
 }
 
 test("FromWorldMatrix restores the position, angles, and world matrix", () => {
     const worldMatrix = Matrix4.FromTRS(
-        [1, 2, 3],
-        [0.3, 1.2, 0],
-        [1, 1, 1],
+        new Vector3(1, 2, 3),
+        new Vector3(0.3, 1.2, 0),
+        new Vector3(1, 1, 1),
     );
 
     const camera = EditorCamera.FromWorldMatrix(worldMatrix);
@@ -64,28 +75,28 @@ test("FromWorldMatrix restores the position, angles, and world matrix", () => {
 });
 
 test("FromWorldMatrix derives its orientation from the forward column and drops roll", () => {
-    const position = [2, -1, 4];
+    const position = new Vector3(2, -1, 4);
     const sourceMatrix = Matrix4.FromTRS(
         position,
-        [0.3, 1.2, 0.8],
-        [1, 1, 1],
+        new Vector3(0.3, 1.2, 0.8),
+        new Vector3(1, 1, 1),
     );
     const forwardLength = Math.hypot(
-        sourceMatrix[8],
-        sourceMatrix[9],
-        sourceMatrix[10],
+        sourceMatrix.elements[8],
+        sourceMatrix.elements[9],
+        sourceMatrix.elements[10],
     );
     const forward = [
-        -sourceMatrix[8] / forwardLength,
-        -sourceMatrix[9] / forwardLength,
-        -sourceMatrix[10] / forwardLength,
+        -sourceMatrix.elements[8] / forwardLength,
+        -sourceMatrix.elements[9] / forwardLength,
+        -sourceMatrix.elements[10] / forwardLength,
     ];
     const pitch = Math.asin(Math.max(-1, Math.min(1, forward[1])));
     const yaw = Math.atan2(-forward[0], -forward[2]);
     const expectedWorldMatrix = Matrix4.FromTRS(
         position,
-        [pitch, yaw, 0],
-        [1, 1, 1],
+        new Vector3(pitch, yaw, 0),
+        new Vector3(1, 1, 1),
     );
 
     const camera = EditorCamera.FromWorldMatrix(sourceMatrix);
@@ -97,12 +108,20 @@ test("FromWorldMatrix derives its orientation from the forward column and drops 
 
 test("the negated world matrix forward column equals Forward", () => {
     const camera = EditorCamera.FromWorldMatrix(
-        Matrix4.FromTRS([0, 0, 0], [0.7, -0.25, 0], [1, 1, 1]),
+        Matrix4.FromTRS(
+            new Vector3(0, 0, 0),
+            new Vector3(0.7, -0.25, 0),
+            new Vector3(1, 1, 1),
+        ),
     );
     const worldMatrix = camera.GetView().worldMatrix;
 
     AssertVectorClose(
-        [-worldMatrix[8], -worldMatrix[9], -worldMatrix[10]],
+        [
+            -worldMatrix.elements[8],
+            -worldMatrix.elements[9],
+            -worldMatrix.elements[10],
+        ],
         camera.Forward,
     );
 });

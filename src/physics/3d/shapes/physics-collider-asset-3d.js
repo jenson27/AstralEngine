@@ -1,3 +1,4 @@
+import { Vector3 } from "../../../math/vector3.js";
 function ValidateVector3(value, name) {
     if (
         !Array.isArray(value) ||
@@ -176,6 +177,42 @@ export function ValidatePhysicsColliderAsset3D(asset) {
     return asset;
 }
 
+function CreateRuntimeBounds(bounds) {
+    return {
+        minimum: Vector3.FromArray(bounds.minimum),
+        maximum: Vector3.FromArray(bounds.maximum),
+    };
+}
+function CreateRuntimeBvhNode(node) {
+    if (Array.isArray(node.triangleIndices)) {
+        return { ...node, bounds: CreateRuntimeBounds(node.bounds) };
+    }
+    return {
+        ...node,
+        bounds: CreateRuntimeBounds(node.bounds),
+        left: CreateRuntimeBvhNode(node.left),
+        right: CreateRuntimeBvhNode(node.right),
+    };
+}
+// Converts a validated JSON asset to the in-memory form with Vector3 values.
+// Faces, indices, and scalar fields stay unchanged.
+export function CreateRuntimePhysicsColliderAsset3D(asset) {
+    return {
+        ...asset,
+        convexHulls: asset.convexHulls.map((hull) => ({
+            ...hull,
+            vertices: hull.vertices.map((vertex) => Vector3.FromArray(vertex)),
+            bounds: CreateRuntimeBounds(hull.bounds),
+            centerOfMass: Vector3.FromArray(hull.centerOfMass),
+        })),
+        staticMeshes: asset.staticMeshes.map((mesh) => ({
+            ...mesh,
+            vertices: mesh.vertices.map((vertex) => Vector3.FromArray(vertex)),
+            bounds: CreateRuntimeBounds(mesh.bounds),
+            bvh: CreateRuntimeBvhNode(mesh.bvh),
+        })),
+    };
+}
 export function GetPhysicsColliderGeometry3D(asset, shape, geometryIndex) {
     if (
         !asset ||

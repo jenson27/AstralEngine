@@ -4,7 +4,7 @@ import { AreDataValuesEqual } from "../component-value-utils.js";
 
 function CopySettings(component) {
     return {
-        direction: component.Direction,
+        direction: component.Direction.ToArray(),
         color: component.Color,
         intensity: component.Intensity,
     };

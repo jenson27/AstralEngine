@@ -3,14 +3,16 @@ import {
     MarkColliderSetSnapshot,
     ValidateColliderShape3D,
 } from "../physics/3d/physics-domain-3d.js";
+import { Vector3 } from "../math/vector3.js";
+import { ReadVector3 } from "../math/vector-input.js";
 
 export { IsColliderSetSnapshot, ValidateColliderShape3D };
 
 const DEFAULT_SHAPE = Object.freeze({
     shape: "sphere",
     radius: 0.5,
-    offset: Object.freeze([0, 0, 0]),
-    rotation: Object.freeze([0, 0, 0]),
+    offset: Object.freeze(new Vector3(0, 0, 0)),
+    rotation: Object.freeze(new Vector3(0, 0, 0)),
     friction: 0.5,
     restitution: 0,
     isTrigger: false,
@@ -20,8 +22,8 @@ const DEFAULT_SHAPE = Object.freeze({
 
 function NormalizeShape(shape, index) {
     ValidateColliderShape3D(shape, index);
-    const offset = [...(shape.offset ?? [0, 0, 0])];
-    const rotation = [...(shape.rotation ?? [0, 0, 0])];
+    const offset = ReadVector3(shape.offset ?? [0, 0, 0], "Collider offset");
+    const rotation = ReadVector3(shape.rotation ?? [0, 0, 0], "Collider rotation");
     const friction = shape.friction ?? 0.5;
     const restitution = shape.restitution ?? 0;
     const isTrigger = shape.isTrigger ?? false;
@@ -54,7 +56,7 @@ function NormalizeShape(shape, index) {
     if (shape.shape === "box") {
         return {
             shape: "box",
-            halfExtents: [...shape.halfExtents],
+            halfExtents: ReadVector3(shape.halfExtents, "Collider half extents"),
             offset,
             rotation,
             friction,
@@ -77,7 +79,9 @@ function NormalizeShape(shape, index) {
         }
         return {
             shape: "convex",
-            vertices: shape.vertices.map((vertex) => [...vertex]),
+            vertices: shape.vertices.map((vertex) =>
+                ReadVector3(vertex, "Collider vertex"),
+            ),
             offset,
             rotation,
             friction,
@@ -100,7 +104,9 @@ function NormalizeShape(shape, index) {
 
     return {
         shape: "staticMesh",
-        vertices: shape.vertices.map((vertex) => [...vertex]),
+        vertices: shape.vertices.map((vertex) =>
+            ReadVector3(vertex, "Collider vertex"),
+        ),
         indices: [...shape.indices],
         offset,
         rotation,

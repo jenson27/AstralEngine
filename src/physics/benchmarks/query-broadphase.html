@@ -147,8 +147,8 @@
                         entityManager.GetEntityName(hit.entityId),
                         hit.colliderIndex,
                         normalizeNumber(hit.distance),
-                        hit.point.map(normalizeNumber),
-                        hit.normal.map(normalizeNumber),
+                        hit.point.ToArray().map(normalizeNumber),
+                        hit.normal.ToArray().map(normalizeNumber),
                         hit.isTrigger,
                     ];
                 }

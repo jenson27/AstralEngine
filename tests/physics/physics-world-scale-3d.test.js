@@ -3,6 +3,7 @@ import test from "node:test";
 import { ColliderSet3D } from "../../src/components/collider-set-3d.js";
 import { Profiler } from "../../src/diagnostics/profiling/profiler.js";
 import { PhysicsWorld3D } from "../../src/physics/3d/physics-world-3d.js";
+import { Vector3 } from "../../src/math/vector3.js";
 
 function CreateBody({
     entityId,
@@ -57,8 +58,8 @@ test("resolves a sphere against an accelerated static mesh", () => {
         0.05,
     );
 
-    assert.ok(results[0].position[1] >= 0.499);
-    assert.ok(Math.abs(results[0].linearVelocity[1]) < 1e-6);
+    assert.ok(results[0].position.y >= 0.499);
+    assert.ok(Math.abs(results[0].linearVelocity.y) < 1e-6);
 });
 
 test("resolves a cooked convex collider against a static box", () => {
@@ -92,7 +93,7 @@ test("resolves a cooked convex collider against a static box", () => {
         1 / 60,
     );
 
-    assert.ok(results[0].position[1] >= 0.499);
+    assert.ok(results[0].position.y >= 0.499);
 });
 
 test("selective sphere CCD stops a fast body at a static wall", () => {
@@ -118,9 +119,9 @@ test("selective sphere CCD stops a fast body at a static wall", () => {
     const results = world.Step([wall, movingSphere, discreteSphere], 0.01);
     const moved = new Map(results.map((result) => [result.entityId, result]));
 
-    assert.ok(moved.get("moving-sphere").position[0] < 0);
-    assert.ok(Math.abs(moved.get("moving-sphere").linearVelocity[0]) < 1e-6);
-    assert.ok(moved.get("discrete-sphere").position[0] > 4);
+    assert.ok(moved.get("moving-sphere").position.x < 0);
+    assert.ok(Math.abs(moved.get("moving-sphere").linearVelocity.x) < 1e-6);
+    assert.ok(moved.get("discrete-sphere").position.x > 4);
 });
 
 test("sphere CCD applies restitution when it hits a static wall", () => {
@@ -148,8 +149,8 @@ test("sphere CCD applies restitution when it hits a static wall", () => {
         (body) => body.entityId === "restitution-sphere",
     );
 
-    assert.ok(result.position[0] < 0);
-    assert.ok(result.linearVelocity[0] < -900);
+    assert.ok(result.position.x < 0);
+    assert.ok(result.linearVelocity.x < -900);
 });
 
 test("sphere CCD uses static mesh BVH triangles", () => {
@@ -168,8 +169,8 @@ test("sphere CCD uses static mesh BVH triangles", () => {
     const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
     const results = world.Step([body, floor], 0.1);
 
-    assert.ok(results[0].position[1] >= 0.499);
-    assert.ok(Math.abs(results[0].linearVelocity[1]) < 1e-6);
+    assert.ok(results[0].position.y >= 0.499);
+    assert.ok(Math.abs(results[0].linearVelocity.y) < 1e-6);
 });
 
 test("sleeping bodies wake on impulse and preserve their inertia", () => {
@@ -192,11 +193,15 @@ test("sleeping bodies wake on impulse and preserve their inertia", () => {
 
     const runtimeBody = world._bodies.get("sleeping-sphere");
     assert.equal(runtimeBody.sleeping, true);
-    assert.ok(runtimeBody.inverseInertiaLocal.some((value) => value !== 0));
+    assert.ok(
+        runtimeBody.inverseInertiaLocal.elements.some((value) => value !== 0),
+    );
     assert.equal(world.ApplyImpulse("sleeping-sphere", [1, 0, 0]), true);
     assert.equal(runtimeBody.sleeping, false);
-    assert.ok(runtimeBody.linearVelocity[0] > 0);
-    assert.ok(runtimeBody.inverseInertiaWorld.some((value) => value !== 0));
+    assert.ok(runtimeBody.linearVelocity.x > 0);
+    assert.ok(
+        runtimeBody.inverseInertiaWorld.elements.some((value) => value !== 0),
+    );
 });
 
 test("moving kinematic bodies wake and push sleeping dynamic bodies", () => {
@@ -232,8 +237,8 @@ test("moving kinematic bodies wake and push sleeping dynamic bodies", () => {
         (body) => body.entityId === "sleeping-sphere",
     );
 
-    assert.ok(result.position[0] > 0.05);
-    assert.ok(result.linearVelocity[0] > 0.05);
+    assert.ok(result.position.x > 0.05);
+    assert.ok(result.linearVelocity.x > 0.05);
 });
 
 test("moving a static body wakes its previously attached island", () => {
@@ -731,10 +736,10 @@ test("reuses unchanged convex geometry and mass data during synchronization", ()
         let volumeReads = 0;
         const vertices = new Proxy(
             [
-                [0, 0, 0],
-                [1, 0, 0],
-                [0, 1, 0],
-                [0, 0, 1],
+                new Vector3(0, 0, 0),
+                new Vector3(1, 0, 0),
+                new Vector3(0, 1, 0),
+                new Vector3(0, 0, 1),
             ],
             {
                 get(target, property, receiver) {
@@ -755,10 +760,10 @@ test("reuses unchanged convex geometry and mass data during synchronization", ()
                 volumeReads += 1;
                 return 1;
             },
-            centerOfMass: [0.25, 0.25, 0.25],
+            centerOfMass: new Vector3(0.25, 0.25, 0.25),
             bounds: {
-                minimum: [0, 0, 0],
-                maximum: [1, 1, 1],
+                minimum: new Vector3(0, 0, 0),
+                maximum: new Vector3(1, 1, 1),
             },
         };
         const colliderSet = new ColliderSet3D([
@@ -805,10 +810,10 @@ test("does not revalidate convex geometry while stepping a synchronized world", 
     let vertexReads = 0;
     const vertices = new Proxy(
         [
-            [0, 0, 0],
-            [1, 0, 0],
-            [0, 1, 0],
-            [0, 0, 1],
+            new Vector3(0, 0, 0),
+            new Vector3(1, 0, 0),
+            new Vector3(0, 1, 0),
+            new Vector3(0, 0, 1),
         ],
         {
             get(target, property, receiver) {
@@ -831,10 +836,10 @@ test("does not revalidate convex geometry while stepping a synchronized world", 
             [0, 3, 2],
             [1, 2, 3],
         ],
-        centerOfMass: [0.25, 0.25, 0.25],
+        centerOfMass: new Vector3(0.25, 0.25, 0.25),
         bounds: {
-            minimum: [0, 0, 0],
-            maximum: [1, 1, 1],
+            minimum: new Vector3(0, 0, 0),
+            maximum: new Vector3(1, 1, 1),
         },
     };
     const world = new PhysicsWorld3D({ gravity: [0, 0, 0] });
@@ -879,7 +884,7 @@ test("sphere CCD sweeps only overlapping broadphase candidates", () => {
     const frame = profiler.EndFrame();
 
     assert.ok(
-        results.find((body) => body.entityId === "ccd-sphere").position[0] < 0,
+        results.find((body) => body.entityId === "ccd-sphere").position.x < 0,
     );
     assert.equal(frame.metrics["physics.ccd.candidates"], 1);
 });

@@ -139,9 +139,9 @@ export class Scene {
             nextScale,
         );
 
-        transform.position.splice(0, transform.position.length, ...nextPosition);
-        transform.rotation.splice(0, transform.rotation.length, ...nextRotation);
-        transform.scale.splice(0, transform.scale.length, ...nextScale);
+        transform.position.CopyFrom(nextPosition);
+        transform.rotation.CopyFrom(nextRotation);
+        transform.scale.CopyFrom(nextScale);
         transform.SnapInterpolationToCurrentState();
     }
 

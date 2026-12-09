@@ -8,19 +8,24 @@ import { ModelRenderer } from "../components/graphics/model-renderer.js";
 import { SpriteRenderer } from "../components/graphics/sprite-renderer.js";
 import { SpriteAnimator } from "../components/graphics/sprite-animator.js";
 import { Matrix4 } from "../math/matrix4.js";
+import { Vector3 } from "../math/vector3.js";
 
 const DEFAULT_LIGHTING = Object.freeze({
-    direction: Object.freeze([0.4, 0.8, 0.45]),
+    direction: Object.freeze(new Vector3(0.4, 0.8, 0.45)),
     color: Object.freeze([1, 1, 1]),
     intensity: 3,
 });
 
 function NormalizeVector3(vector, fallback) {
-    const length = Math.hypot(vector[0], vector[1], vector[2]);
+    const length = Math.hypot(vector.x, vector.y, vector.z);
     if (!Number.isFinite(length) || length < 1e-8) {
-        return [...fallback];
+        return fallback.Clone();
     }
-    return vector.map((value) => value / length);
+    return new Vector3(
+        vector.x / length,
+        vector.y / length,
+        vector.z / length,
+    );
 }
 
 function AppendMeshRenderItems(scene, entityManager, renderItems) {
@@ -54,9 +59,8 @@ function AppendModelRenderItems(scene, entityManager, renderItems, profiler) {
             ) ?? null;
         try {
             for (const primitive of modelRenderer.Model.Primitives) {
-                const modelMatrix = new Float32Array(16);
-                Matrix4.Multiply(
-                    transform.WorldMatrix,
+                const modelMatrix = new Matrix4();
+                transform.WorldMatrix.MultiplyInto(
                     primitive.transform,
                     modelMatrix,
                 );
@@ -79,16 +83,28 @@ function BuildSpriteRenderItems(
     cameraPosition,
 ) {
     const cameraRight = NormalizeVector3(
-        [cameraWorld[0], cameraWorld[1], cameraWorld[2]],
-        [1, 0, 0],
+        new Vector3(
+            cameraWorld.elements[0],
+            cameraWorld.elements[1],
+            cameraWorld.elements[2],
+        ),
+        new Vector3(1, 0, 0),
     );
     const cameraUp = NormalizeVector3(
-        [cameraWorld[4], cameraWorld[5], cameraWorld[6]],
-        [0, 1, 0],
+        new Vector3(
+            cameraWorld.elements[4],
+            cameraWorld.elements[5],
+            cameraWorld.elements[6],
+        ),
+        new Vector3(0, 1, 0),
     );
     const cameraForward = NormalizeVector3(
-        [-cameraWorld[8], -cameraWorld[9], -cameraWorld[10]],
-        [0, 0, -1],
+        new Vector3(
+            -cameraWorld.elements[8],
+            -cameraWorld.elements[9],
+            -cameraWorld.elements[10],
+        ),
+        new Vector3(0, 0, -1),
     );
     const spriteRenderItems = [];
 
@@ -110,27 +126,31 @@ function BuildSpriteRenderItems(
         let up = cameraUp;
         if (spriteRenderer.billboardMode === "cylindrical") {
             right = NormalizeVector3(
-                [cameraRight[0], 0, cameraRight[2]],
-                [1, 0, 0],
+                new Vector3(cameraRight.x, 0, cameraRight.z),
+                new Vector3(1, 0, 0),
             );
-            up = [0, 1, 0];
+            up = new Vector3(0, 1, 0);
         }
-        const position = [modelMatrix[12], modelMatrix[13], modelMatrix[14]];
+        const position = new Vector3(
+            modelMatrix.elements[12],
+            modelMatrix.elements[13],
+            modelMatrix.elements[14],
+        );
         const scaleX = Math.hypot(
-            modelMatrix[0],
-            modelMatrix[1],
-            modelMatrix[2],
+            modelMatrix.elements[0],
+            modelMatrix.elements[1],
+            modelMatrix.elements[2],
         );
         const scaleY = Math.hypot(
-            modelMatrix[4],
-            modelMatrix[5],
-            modelMatrix[6],
+            modelMatrix.elements[4],
+            modelMatrix.elements[5],
+            modelMatrix.elements[6],
         );
-        const offset = [
-            position[0] - cameraPosition[0],
-            position[1] - cameraPosition[1],
-            position[2] - cameraPosition[2],
-        ];
+        const offset = new Vector3(
+            position.x - cameraPosition.x,
+            position.y - cameraPosition.y,
+            position.z - cameraPosition.z,
+        );
         spriteRenderItems.push({
             entityId,
             texture: animation.Texture,
@@ -148,9 +168,9 @@ function BuildSpriteRenderItems(
             tint: spriteRenderer.tint,
             renderOrder: spriteRenderer.renderOrder,
             depth:
-                offset[0] * cameraForward[0] +
-                offset[1] * cameraForward[1] +
-                offset[2] * cameraForward[2],
+                offset.x * cameraForward.x +
+                offset.y * cameraForward.y +
+                offset.z * cameraForward.z,
         });
     }
     spriteRenderItems.sort(
@@ -208,11 +228,11 @@ export class RenderSystem {
         AppendModelRenderItems(scene, entityManager, renderItems, profiler);
 
         const cameraWorld = cameraTransform.WorldMatrix;
-        const cameraPosition = [
-            cameraWorld[12],
-            cameraWorld[13],
-            cameraWorld[14],
-        ];
+        const cameraPosition = new Vector3(
+            cameraWorld.elements[12],
+            cameraWorld.elements[13],
+            cameraWorld.elements[14],
+        );
         const spriteRenderItems = BuildSpriteRenderItems(
             scene,
             entityManager,

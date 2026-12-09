@@ -85,9 +85,9 @@ export class WebGpuSceneGridRenderer {
     }
 
     SetFrame(viewMatrix, projectionMatrix, cameraPosition) {
-        this._frameData.set(viewMatrix, VIEW_MATRIX_OFFSET);
-        this._frameData.set(projectionMatrix, PROJECTION_MATRIX_OFFSET);
-        this._frameData.set(cameraPosition, CAMERA_POSITION_OFFSET);
+        viewMatrix.WriteTo(this._frameData, VIEW_MATRIX_OFFSET);
+        projectionMatrix.WriteTo(this._frameData, PROJECTION_MATRIX_OFFSET);
+        cameraPosition.WriteTo(this._frameData, CAMERA_POSITION_OFFSET);
         this._device.queue.writeBuffer(this._frameBuffer, 0, this._frameData);
         this._hasFrame = true;
     }

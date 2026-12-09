@@ -1,9 +1,10 @@
-import { ReadVector3 } from "../../math/vector-input.js";
+import { Vector3 } from "../../math/vector3.js";
+import { ReadColor3, ReadVector3 } from "../../math/vector-input.js";
 
 function ValidateSettings(settings) {
     const direction = ReadVector3(settings.direction, "Directional light direction");
-    const color = ReadVector3(settings.color, "Directional light color", { nonNegative: true });
-    const directionLength = Math.hypot(...direction);
+    const color = ReadColor3(settings.color, "Directional light color", { nonNegative: true });
+    const directionLength = Math.hypot(direction.x, direction.y, direction.z);
     if (directionLength === 0) {
         throw new RangeError("Directional light direction cannot be zero.");
     }
@@ -11,7 +12,11 @@ function ValidateSettings(settings) {
         throw new RangeError("Directional light intensity must be non-negative.");
     }
     return {
-        direction: direction.map((component) => component / directionLength),
+        direction: new Vector3(
+            direction.x / directionLength,
+            direction.y / directionLength,
+            direction.z / directionLength,
+        ),
         color,
         intensity: settings.intensity,
     };
@@ -33,7 +38,7 @@ export class DirectionalLight {
         this._intensity = values.intensity;
     }
 
-    get Direction() { return [...this._direction]; }
+    get Direction() { return this._direction.Clone(); }
     get Color() { return [...this._color]; }
     get Intensity() { return this._intensity; }
 }

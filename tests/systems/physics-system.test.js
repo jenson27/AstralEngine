@@ -12,9 +12,10 @@ import { PhysicsSystem3D } from "../../src/systems/physics-system-3d.js";
 import { TransformSnapshotSystem } from "../../src/systems/transform-snapshot-system.js";
 
 function AssertVectorClose(actual, expected) {
-    assert.equal(actual.length, expected.length);
+    const actualValues = actual.ToArray();
+    assert.equal(actualValues.length, expected.length);
     for (let index = 0; index < expected.length; index += 1) {
-        assert.ok(Math.abs(actual[index] - expected[index]) < 1e-10);
+        assert.ok(Math.abs(actualValues[index] - expected[index]) < 1e-10);
     }
 }
 
@@ -111,9 +112,9 @@ test("applies gravity to dynamic bodies and leaves static bodies fixed", () => {
         0.5,
     );
 
-    assert.deepEqual(result[0].linearVelocity, [0, -5, 0]);
-    assert.deepEqual(result[0].position, [0, 7.5, 0]);
-    assert.deepEqual(result[1].position, [20, 10, 0]);
+    assert.deepEqual(result[0].linearVelocity.ToArray(), [0, -5, 0]);
+    assert.deepEqual(result[0].position.ToArray(), [0, 7.5, 0]);
+    assert.deepEqual(result[1].position.ToArray(), [20, 10, 0]);
 });
 
 test("resolves a sphere against a static box and removes inward velocity", () => {
@@ -141,9 +142,9 @@ test("resolves a sphere against a static box and removes inward velocity", () =>
         0.1,
     );
 
-    assert.ok(result[0].position[1] >= 0.999);
-    assert.equal(result[0].linearVelocity[1], 0);
-    assert.deepEqual(result[1].position, [0, 0, 0]);
+    assert.ok(result[0].position.y >= 0.999);
+    assert.equal(result[0].linearVelocity.y, 0);
+    assert.deepEqual(result[1].position.ToArray(), [0, 0, 0]);
 });
 
 test("rejects invalid collider dimensions and offsets at the world seam", () => {
@@ -229,8 +230,8 @@ test("resolves dynamic sphere contacts according to body mass", () => {
         0.01,
     );
 
-    assert.ok(Math.abs(result[0].linearVelocity[0] - 0.25) < 1e-10);
-    assert.ok(Math.abs(result[1].linearVelocity[0] - 0.25) < 1e-10);
+    assert.ok(Math.abs(result[0].linearVelocity.x - 0.25) < 1e-10);
+    assert.ok(Math.abs(result[1].linearVelocity.x - 0.25) < 1e-10);
 });
 
 test("runs physics after transform snapshots in a scene fixed update", () => {
@@ -239,8 +240,8 @@ test("runs physics after transform snapshots in a scene fixed update", () => {
     try {
         scene.FixedUpdate(1 / 60, 1 / 60);
 
-        assert.ok(transform.position[1] < 0);
-        assert.ok(Math.abs(body.linearVelocity[1] + 9.81 / 60) < 1e-12);
+        assert.ok(transform.position.y < 0);
+        assert.ok(Math.abs(body.linearVelocity.y + 9.81 / 60) < 1e-12);
     } finally {
         scene.Dispose();
     }
@@ -288,8 +289,8 @@ test("resolves overlapping axis-aligned boxes", () => {
         0.1,
     );
 
-    assert.ok(result[0].position[1] >= 0.999);
-    assert.ok(Math.abs(result[0].linearVelocity[1]) < 1e-4);
+    assert.ok(result[0].position.y >= 0.999);
+    assert.ok(Math.abs(result[0].linearVelocity.y) < 1e-4);
 });
 
 test("keeps dynamic pose and velocity in the persistent physics world", () => {
@@ -311,8 +312,8 @@ test("keeps dynamic pose and velocity in the persistent physics world", () => {
     ]);
     const result = world.Step(0.1);
 
-    assert.ok(Math.abs(result[0].position[0] - 0.2) < 1e-10);
-    assert.deepEqual(result[0].linearVelocity, [1, 0, 0]);
+    assert.ok(Math.abs(result[0].position.x - 0.2) < 1e-10);
+    assert.deepEqual(result[0].linearVelocity.ToArray(), [1, 0, 0]);
 });
 
 test("integrates angular velocity into the physics body rotation", () => {
@@ -327,7 +328,7 @@ test("integrates angular velocity into the physics body rotation", () => {
         0.1,
     );
 
-    assert.ok(Math.abs(result[0].rotation[1] - 0.1) < 0.001);
+    assert.ok(Math.abs(result[0].rotation.y - 0.1) < 0.001);
 });
 
 test("uses local collider rotation when finding a sphere and box contact", () => {
@@ -361,8 +362,8 @@ test("uses local collider rotation when finding a sphere and box contact", () =>
         0.01,
     );
 
-    assert.ok(result[0].position[0] > 1.5);
-    assert.ok(result[0].position[1] > 1.5);
+    assert.ok(result[0].position.x > 1.5);
+    assert.ok(result[0].position.y > 1.5);
 });
 
 test("applies collider friction and restitution during contact solving", () => {
@@ -400,8 +401,8 @@ test("applies collider friction and restitution during contact solving", () => {
         0.01,
     );
 
-    assert.ok(result[0].linearVelocity[1] > 1.9);
-    assert.ok(result[0].linearVelocity[0] < 1);
+    assert.ok(result[0].linearVelocity.y > 1.9);
+    assert.ok(result[0].linearVelocity.x < 1);
 });
 
 test("moves kinematic bodies from Transform and transfers their velocity", () => {
@@ -430,8 +431,8 @@ test("moves kinematic bodies from Transform and transfers their velocity", () =>
     ], 0.1);
     const result = world.Step(0.1);
 
-    assert.ok(result[0].linearVelocity[0] > 0.5);
-    assert.ok(Math.abs(result[1].linearVelocity[0] - 2) < 1e-10);
+    assert.ok(result[0].linearVelocity.x > 0.5);
+    assert.ok(Math.abs(result[1].linearVelocity.x - 2) < 1e-10);
 });
 
 test("publishes contact begin, stay, and end transitions", () => {
@@ -486,7 +487,7 @@ test("triggers publish overlap transitions without solver response", () => {
 
     world.SynchronizeBodies([sphere, trigger], 0.1);
     const beginResult = world.Step(0.1);
-    assert.equal(beginResult[0].position[0], 0.9);
+    assert.equal(beginResult[0].position.x, 0.9);
     assert.equal(world.DrainEvents()[0].type, "trigger-begin");
 
     world.SynchronizeBodies([sphere, trigger], 0.1);
@@ -520,18 +521,18 @@ test("queues physics forces, impulses, velocity, gravity, and event access", () 
     try {
         physicsSystem.API.ApplyImpulse(entityId, [2, 0, 0]);
         scene.FixedUpdate(0.1, 0.1);
-        assert.equal(body.linearVelocity[0], 2);
+        assert.equal(body.linearVelocity.x, 2);
 
         physicsSystem.API.ApplyForce(entityId, [10, 0, 0]);
         scene.FixedUpdate(0.1, 0.2);
-        assert.equal(body.linearVelocity[0], 3);
+        assert.equal(body.linearVelocity.x, 3);
 
         physicsSystem.API.SetLinearVelocity(entityId, [0, 0, 0]);
         physicsSystem.API.SetAngularVelocity(entityId, [0, 1, 0]);
         physicsSystem.API.SetGravity([0, -10, 0]);
         scene.FixedUpdate(0.1, 0.3);
-        assert.equal(body.linearVelocity[1], -1);
-        assert.ok(transform.rotation[1] > 0);
+        assert.equal(body.linearVelocity.y, -1);
+        assert.ok(transform.rotation.y > 0);
         assert.deepEqual(physicsSystem.API.DrainEvents(), []);
     } finally {
         scene.Dispose();
@@ -543,7 +544,7 @@ test("PhysicsSystem3D forwards body CCD settings to the world", () => {
     const entityManager = scene.EntityManager;
     const movingEntityId = entityManager.CreateEntity();
     const movingTransform = new Transform();
-    movingTransform.position = [-5, 0, 0];
+    movingTransform.position.Set(-5, 0, 0);
     entityManager.AddComponent(movingEntityId, Transform, movingTransform);
     entityManager.AddComponent(
         movingEntityId,
@@ -587,8 +588,8 @@ test("PhysicsSystem3D forwards body CCD settings to the world", () => {
             movingEntityId,
             PhysicsBody3D,
         );
-        assert.ok(movingTransform.position[0] < 0);
-        assert.ok(Math.abs(movingBody.linearVelocity[0]) < 1e-6);
+        assert.ok(movingTransform.position.x < 0);
+        assert.ok(Math.abs(movingBody.linearVelocity.x) < 1e-6);
     } finally {
         scene.Dispose();
     }
@@ -750,7 +751,7 @@ test("PhysicsSystem3D initializes step-1 queries and CreateQuerySyncSystem prese
 
     const moverId = entityManager.CreateEntity();
     const moverTransform = new Transform();
-    moverTransform.position = [0, 0, 0];
+    moverTransform.position.Set(0, 0, 0);
     entityManager.AddComponent(moverId, Transform, moverTransform);
     entityManager.AddComponent(
         moverId,
@@ -765,7 +766,7 @@ test("PhysicsSystem3D initializes step-1 queries and CreateQuerySyncSystem prese
 
     const dynamicId = entityManager.CreateEntity();
     const dynamicTransform = new Transform();
-    dynamicTransform.position = [1.1, 0, 0];
+    dynamicTransform.position.Set(1.1, 0, 0);
     const dynamicBody = new PhysicsBody3D();
     entityManager.AddComponent(dynamicId, Transform, dynamicTransform);
     entityManager.AddComponent(dynamicId, PhysicsBody3D, dynamicBody);
@@ -777,7 +778,7 @@ test("PhysicsSystem3D initializes step-1 queries and CreateQuerySyncSystem prese
     const observedHits = [];
     scene.AddSystem(SystemPhase.FixedUpdate, {
         FixedUpdate() {
-            moverTransform.position = [0.2, 0, 0];
+            moverTransform.position.Set(0.2, 0, 0);
         },
     });
     scene.AddSystem(
@@ -811,7 +812,7 @@ test("PhysicsSystem3D initializes step-1 queries and CreateQuerySyncSystem prese
         const frame = profiler.EndFrame();
 
         assert.deepEqual(observedHits, [moverId]);
-        assert.ok(dynamicBody.linearVelocity[0] > 0.5);
+        assert.ok(dynamicBody.linearVelocity.x > 0.5);
 
         const collectScopes = frame.scopes.filter(
             (scope) => scope.name === "physics.body-collect",
@@ -836,12 +837,12 @@ test("returns detached step results across repeated steps", () => {
     });
 
     const firstResults = world.Step([body], 0.1);
-    const firstPosition = [...firstResults[0].position];
+    const firstPosition = firstResults[0].position.Clone();
     const secondResults = world.Step(0.1);
 
     assert.notStrictEqual(secondResults, firstResults);
     assert.notStrictEqual(secondResults[0], firstResults[0]);
     assert.notStrictEqual(secondResults[0].position, firstResults[0].position);
     assert.deepEqual(firstResults[0].position, firstPosition);
-    assert.deepEqual(secondResults[0].position, [0.2, 0, 0]);
+    assert.deepEqual(secondResults[0].position.ToArray(), [0.2, 0, 0]);
 });

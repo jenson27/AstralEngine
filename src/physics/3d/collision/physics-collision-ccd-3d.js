@@ -3,18 +3,34 @@ import { CreatePhysicsShapeProxy } from "../shapes/physics-shape-proxy-3d.js";
 import { GetStaticSweepFeatures } from "./physics-static-mesh-collision-3d.js";
 import { ClosestPointOnTriangle } from "./physics-poly-collision-3d.js";
 import { PassesPhysicsCollisionFilter } from "./physics-broadphase-3d.js";
-import { Quaternion } from "../../../math/quaternion.js";
 import { Vector3 } from "../../../math/vector3.js";
 
+const X_AXIS = Object.freeze(new Vector3(1, 0, 0));
+const Y_AXIS = Object.freeze(new Vector3(0, 1, 0));
+
+// Clamps each component to the range from -halfExtents to halfExtents.
+function ClampToHalfExtents(vector, halfExtents) {
+    return new Vector3(
+        Math.max(-halfExtents.x, Math.min(vector.x, halfExtents.x)),
+        Math.max(-halfExtents.y, Math.min(vector.y, halfExtents.y)),
+        Math.max(-halfExtents.z, Math.min(vector.z, halfExtents.z)),
+    );
+}
 
 function GetSweptSphereBounds(sphere, displacement) {
-    const end = Vector3.Add(sphere.center, displacement);
+    const end = sphere.center.Add(displacement);
+    const center = sphere.center;
+    const radius = sphere.collider.radius;
     return {
-        minimum: sphere.center.map((value, axis) =>
-            Math.min(value, end[axis]) - sphere.collider.radius,
+        minimum: new Vector3(
+            Math.min(center.x, end.x) - radius,
+            Math.min(center.y, end.y) - radius,
+            Math.min(center.z, end.z) - radius,
         ),
-        maximum: sphere.center.map((value, axis) =>
-            Math.max(value, end[axis]) + sphere.collider.radius,
+        maximum: new Vector3(
+            Math.max(center.x, end.x) + radius,
+            Math.max(center.y, end.y) + radius,
+            Math.max(center.z, end.z) + radius,
         ),
     };
 }
@@ -29,26 +45,18 @@ function GetClosestPointOnFeature(point, feature) {
         );
     }
     if (feature.collider.shape === "sphere") {
-        return Vector3.Add(
-            feature.center,
-            Vector3.Scale(
-                Vector3.Normalize(Vector3.Subtract(point, feature.center), [1, 0, 0]),
+        return feature.center.Add(
+            point.Subtract(feature.center).Normalize(X_AXIS).Scale(
                 feature.collider.radius,
             ),
         );
     }
     if (feature.collider.shape === "box") {
-        const localPoint = Quaternion.InverseRotate(
-            feature.orientation,
-            Vector3.Subtract(point, feature.center),
+        const localPoint = feature.orientation.InverseRotate(
+            point.Subtract(feature.center),
         );
-        const closest = localPoint.map((value, axis) =>
-            Math.max(
-                -feature.halfExtents[axis],
-                Math.min(value, feature.halfExtents[axis]),
-            ),
-        );
-        return Vector3.Add(feature.center, Quaternion.Rotate(feature.orientation, closest));
+        const closest = ClampToHalfExtents(localPoint, feature.halfExtents);
+        return feature.center.Add(feature.orientation.Rotate(closest));
     }
 
     let closestPoint = null;
@@ -61,7 +69,7 @@ function GetClosestPointOnFeature(point, feature) {
                 feature.polyVertices[face[index]],
                 feature.polyVertices[face[index + 1]],
             );
-            const distance = Vector3.Length(Vector3.Subtract(candidate, point));
+            const distance = candidate.Subtract(point).Length();
             if (distance < closestDistance) {
                 closestPoint = candidate;
                 closestDistance = distance;
@@ -74,7 +82,7 @@ function GetClosestPointOnFeature(point, feature) {
 function SweepSphereAgainstFeatures(sphere, displacement, features) {
     let fraction = 0;
     for (let iteration = 0; iteration < 24; iteration += 1) {
-        const center = Vector3.Add(sphere.center, Vector3.Scale(displacement, fraction));
+        const center = sphere.center.Add(displacement.Scale(fraction));
         let closestPoint = null;
         let closestDistance = Infinity;
         for (const feature of features) {
@@ -82,7 +90,7 @@ function SweepSphereAgainstFeatures(sphere, displacement, features) {
             if (!candidate) {
                 continue;
             }
-            const distance = Vector3.Length(Vector3.Subtract(candidate, center));
+            const distance = candidate.Subtract(center).Length();
             if (distance < closestDistance) {
                 closestPoint = candidate;
                 closestDistance = distance;
@@ -97,15 +105,14 @@ function SweepSphereAgainstFeatures(sphere, displacement, features) {
             }
             return {
                 fraction,
-                normal: Vector3.Normalize(Vector3.Subtract(closestPoint, center), [0, 1, 0]),
+                normal: closestPoint.Subtract(center).Normalize(Y_AXIS),
             };
         }
 
-        const direction = Vector3.Scale(
-            Vector3.Subtract(closestPoint, center),
+        const direction = closestPoint.Subtract(center).Scale(
             1 / closestDistance,
         );
-        const closingDistance = Vector3.Dot(displacement, direction);
+        const closingDistance = displacement.Dot(direction);
         if (closingDistance <= 1e-8) {
             return null;
         }

@@ -99,14 +99,14 @@ test("loads, reparents, renders, and cascade-deletes a version 1 hierarchy", () 
         );
 
         scene.PrepareRender(1, 1);
-        assert.equal(childTransform.WorldMatrix[12], 6);
+        assert.equal(childTransform.WorldMatrix.elements[12], 6);
         assert.equal(scene.SetParent(childEntityId, newParentEntityId), true);
 
         scene.FixedUpdate(1 / 60, 1 / 60);
         scene.PrepareRender(1, 1);
 
-        assert.equal(childTransform.WorldMatrix[12], 12);
-        assert.deepEqual(childTransform.position, [2, 0, 0]);
+        assert.equal(childTransform.WorldMatrix.elements[12], 12);
+        assert.deepEqual(childTransform.position.ToArray(), [2, 0, 0]);
         assert.equal(
             entityManager.GetComponent(childEntityId, Parent).ParentEntityId,
             newParentEntityId,

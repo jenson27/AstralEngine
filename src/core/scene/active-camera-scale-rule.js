@@ -1,3 +1,5 @@
+import { Vector3 } from "../../math/vector3.js";
+
 const unitScaleTolerance = 1e-6;
 
 export function FindActiveCameraScaleViolation(
@@ -14,7 +16,11 @@ export function FindActiveCameraScaleViolation(
         }
         visitedEntityIds.add(entityId);
 
-        const scale = getScale(entityId);
+        // Scene documents give arrays; runtime Transforms give Vector3.
+        const scaleValue = getScale(entityId);
+        const scale = scaleValue instanceof Vector3
+            ? scaleValue.ToArray()
+            : scaleValue;
         if (
             !Array.isArray(scale) ||
             scale.length !== 3 ||

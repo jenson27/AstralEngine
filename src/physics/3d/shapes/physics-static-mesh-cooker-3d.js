@@ -23,17 +23,17 @@ function BuildMeshBvh(vertices, indices, triangleIndices) {
         return { bounds, triangleIndices };
     }
 
-    const extents = bounds.maximum.map(
-        (value, axis) => value - bounds.minimum[axis],
-    );
+    const extents = bounds.maximum.Subtract(bounds.minimum).ToArray();
     const splitAxis = extents.indexOf(Math.max(...extents));
     const sorted = [...triangleIndices].sort((left, right) => {
         const leftBounds = GetTriangleBounds(vertices, indices, left);
         const rightBounds = GetTriangleBounds(vertices, indices, right);
         const leftCenter =
-            leftBounds.minimum[splitAxis] + leftBounds.maximum[splitAxis];
+            leftBounds.minimum.GetAxis(splitAxis) +
+            leftBounds.maximum.GetAxis(splitAxis);
         const rightCenter =
-            rightBounds.minimum[splitAxis] + rightBounds.maximum[splitAxis];
+            rightBounds.minimum.GetAxis(splitAxis) +
+            rightBounds.maximum.GetAxis(splitAxis);
         return leftCenter - rightCenter || left - right;
     });
     const middle = Math.floor(sorted.length / 2);

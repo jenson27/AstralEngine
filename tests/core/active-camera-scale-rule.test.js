@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { FindActiveCameraScaleViolation } from "../../src/core/scene/active-camera-scale-rule.js";
+import { Vector3 } from "../../src/math/vector3.js";
 
 test("accepts unit scales throughout the camera ancestor chain", () => {
     const scalesByEntityId = new Map([
         ["camera", [1, 1, 1]],
-        ["parent", [1 + 5e-7, 1, 1]],
+        ["parent", new Vector3(1 + 5e-7, 1, 1)],
     ]);
     const parentByChildId = new Map([["camera", "parent"]]);
 
@@ -21,8 +22,8 @@ test("accepts unit scales throughout the camera ancestor chain", () => {
 
 test("returns the entity with the first non-unit ancestor scale", () => {
     const scalesByEntityId = new Map([
-        ["camera", [1, 1, 1]],
-        ["parent", [2, 1, 1]],
+        ["camera", new Vector3(1, 1, 1)],
+        ["parent", new Vector3(2, 1, 1)],
         ["root", [3, 1, 1]],
     ]);
     const parentByChildId = new Map([
@@ -51,6 +52,14 @@ test("classifies malformed scale data separately from non-unit scale", () => {
         entityId: "camera",
         kind: "malformed-scale",
     });
+    assert.deepEqual(
+        FindActiveCameraScaleViolation(
+            "camera",
+            () => null,
+            () => new Vector3(Number.NaN, 1, 1),
+        ),
+        { entityId: "camera", kind: "malformed-scale" },
+    );
 });
 
 test("detects cycles while walking camera ancestors", () => {

@@ -38,12 +38,12 @@ export function RegisterCoreComponents(registry) {
                 position: ReadVector3(
                     transform.position,
                     "Transform position",
-                ),
+                ).ToArray(),
                 rotation: ReadVector3(
                     transform.rotation,
                     "Transform rotation",
-                ),
-                scale: ReadVector3(transform.scale, "Transform scale"),
+                ).ToArray(),
+                scale: ReadVector3(transform.scale, "Transform scale").ToArray(),
             }),
         },
     );

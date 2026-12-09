@@ -104,6 +104,8 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 | `Shutdown()` | Unconfigures the canvas and destroys cached buffers, textures, depth resources, and the device |
 
 - Initialization rejects browsers without WebGPU, an adapter, or a WebGPU canvas context
+- `SetRenderItems()` requires `Matrix4` view, projection, and model matrices, and `Vector3` light direction and camera position; light color stays a three-value array
+- Matrices and vectors reach the uniform buffers through `WriteTo()`
 - Each draw uses a triangle-list pipeline, shared per-frame camera and light uniforms, per-draw model and normal matrices, and a material bind group
 - Material bind groups carry base-color and metallic-roughness texture/sampler data and PBR factors; missing textures use shared fallback textures
 - Image uploads generate a complete mip chain with linear mip filtering

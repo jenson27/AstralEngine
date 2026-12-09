@@ -1,55 +1,131 @@
+import { InstallArrayAccessGuards } from "./array-access-guards.js";
+
 export class Vector2 {
-    static Add(left, right, out = new Array(2)) {
-        out[0] = left[0] + right[0];
-        out[1] = left[1] + right[1];
-        return out;
+    constructor(x = 0, y = 0) {
+        this.x = x;
+        this.y = y;
     }
 
-    static Subtract(left, right, out = new Array(2)) {
-        out[0] = left[0] - right[0];
-        out[1] = left[1] - right[1];
-        return out;
+    static FromArray(values, offset = 0) {
+        return new Vector2(values[offset], values[offset + 1]);
     }
 
-    static Scale(vector, amount, out = new Array(2)) {
-        out[0] = vector[0] * amount;
-        out[1] = vector[1] * amount;
-        return out;
+    Set(x, y) {
+        this.x = x;
+        this.y = y;
+        return this;
     }
 
-    static Lerp(start, end, alpha, out = new Array(2)) {
-        for (let axis = 0; axis < 2; axis += 1) {
-            out[axis] = start[axis] + (end[axis] - start[axis]) * alpha;
+    CopyFrom(vector) {
+        return this.Set(vector.x, vector.y);
+    }
+
+    Clone() {
+        return new Vector2(this.x, this.y);
+    }
+
+    GetAxis(axis) {
+        if (axis === 0) {
+            return this.x;
         }
-        return out;
+        if (axis === 1) {
+            return this.y;
+        }
+        throw new RangeError("Vector2 axis must be 0 or 1.");
     }
 
-    static Dot(left, right) {
-        return left[0] * right[0] + left[1] * right[1];
+    SetAxis(axis, value) {
+        if (axis === 0) {
+            this.x = value;
+        } else if (axis === 1) {
+            this.y = value;
+        } else {
+            throw new RangeError("Vector2 axis must be 0 or 1.");
+        }
+        return this;
     }
 
-    static Cross(left, right) {
-        return left[0] * right[1] - left[1] * right[0];
+    Add(vector) {
+        return this.AddInto(vector, new Vector2());
     }
 
-    static LengthSquared(vector) {
-        return this.Dot(vector, vector);
+    AddInto(vector, out) {
+        return out.Set(this.x + vector.x, this.y + vector.y);
     }
 
-    static Length(vector) {
-        return Math.sqrt(this.LengthSquared(vector));
+    Subtract(vector) {
+        return this.SubtractInto(vector, new Vector2());
     }
 
-    static Normalize(vector, fallback = [1, 0], out = new Array(2)) {
-        const length = this.Length(vector);
+    SubtractInto(vector, out) {
+        return out.Set(this.x - vector.x, this.y - vector.y);
+    }
+
+    Scale(amount) {
+        return this.ScaleInto(amount, new Vector2());
+    }
+
+    ScaleInto(amount, out) {
+        return out.Set(this.x * amount, this.y * amount);
+    }
+
+    Lerp(end, alpha) {
+        return this.LerpInto(end, alpha, new Vector2());
+    }
+
+    LerpInto(end, alpha, out) {
+        return out.Set(
+            this.x + (end.x - this.x) * alpha,
+            this.y + (end.y - this.y) * alpha,
+        );
+    }
+
+    Dot(vector) {
+        return this.x * vector.x + this.y * vector.y;
+    }
+
+    // Returns the scalar z component of the 3D cross product.
+    Cross(vector) {
+        return this.x * vector.y - this.y * vector.x;
+    }
+
+    LengthSquared() {
+        return this.Dot(this);
+    }
+
+    Length() {
+        return Math.sqrt(this.LengthSquared());
+    }
+
+    Normalize(fallback = DEFAULT_NORMALIZE_FALLBACK) {
+        return this.NormalizeInto(fallback, new Vector2());
+    }
+
+    NormalizeInto(fallback, out) {
+        const length = this.Length();
         if (length > 1e-12) {
-            out[0] = vector[0] / length;
-            out[1] = vector[1] / length;
-            return out;
+            return out.Set(this.x / length, this.y / length);
         }
 
-        out[0] = fallback[0];
-        out[1] = fallback[1];
-        return out;
+        return out.Set(fallback.x, fallback.y);
+    }
+
+    ToArray() {
+        return [this.x, this.y];
+    }
+
+    // JSON.stringify() calls toJSON() by this exact name.
+    toJSON() {
+        return this.ToArray();
+    }
+
+    WriteTo(target, offset = 0) {
+        target[offset] = this.x;
+        target[offset + 1] = this.y;
+        return target;
     }
 }
+
+const DEFAULT_NORMALIZE_FALLBACK = Object.freeze(new Vector2(1, 0));
+
+InstallArrayAccessGuards(Vector2.prototype, 2, "Vector2");

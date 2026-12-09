@@ -136,7 +136,10 @@ Character controller component data uses version `1`:
 - Dynamic bodies integrate linear and angular velocity. Contact impulses can change both velocities.
 - `physics.ApplyForce(entityId, force)` and `physics.ApplyImpulse(entityId, impulse)` affect dynamic bodies.
 - `physics.SetLinearVelocity(entityId, velocity)` and `physics.SetAngularVelocity(entityId, velocity)` set dynamic body velocity.
-- `physics.SetGravity(gravity)` queues a gravity change. `physics.GetGravity()` returns the current or queued value.
+- `physics.SetGravity(gravity)` queues a gravity change. `physics.GetGravity()` returns a new `Vector3` with the current or queued value.
+- Vector inputs to commands and queries accept an `[x, y, z]` array or a `Vector3`. They are validated and copied with `ReadVector3()`.
+- Query hits, contact events, and body results hold new `Vector3` objects. Body rotation inside the world is a `Quaternion`; component rotation stays Euler angles in a `Vector3`.
+- `PhysicsSystem3D` writes body results into the existing component vectors with `CopyFrom()`.
 - `physics.Raycast(options)`, `physics.Overlap(options)`, and `physics.ShapeCast(options)` read the synchronized query snapshot.
 - Queries see the initialized scene, refresh after game systems before the character controller, and refresh again after the physics step.
 - `physics.DrainEvents()` returns and clears events from the latest completed step.
@@ -159,7 +162,8 @@ Character controller component data uses version `1`:
 - A cooked collider asset uses type `astral-physics-collider`, version `1`.
 - The editor cooker reads a GLB model asset and creates convex hull or static mesh geometry with source model and hash metadata.
 - Collider shapes can reference cooked geometry with `physicsAssetId` and `geometryIndex`.
-- The browser registers `PhysicsColliderLoader` as `physics:collider`. It validates cooked asset data when it loads.
+- The browser registers `PhysicsColliderLoader` as `physics:collider`. It validates cooked asset data when it loads, then `CreateRuntimePhysicsColliderAsset3D()` converts vertices, bounds, and centers of mass to `Vector3` values.
+- Cooked collider files keep `[x, y, z]` arrays. The editor cooker converts its `Vector3` output back to arrays before it validates and saves the file.
 - `assets/settings/physics-layers.json` contains 32 fixed layer slots. Slot `0` is named `Default`; other layer names must be unique.
 - A collider's `layer` selects one slot. Its `collisionMask` selects the layer slots it can interact with.
 - The editor provides collider cooking, layer settings, and component inspector panels.

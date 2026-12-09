@@ -33,6 +33,11 @@ function GetProjectRelativePath(url) {
     return path;
 }
 
+// Primitive transforms are a Float32Array today; a Matrix4 keeps the same values in elements.
+function GetTransformElements(transform) {
+    return transform?.elements ?? transform;
+}
+
 function TransformPosition(transform, x, y, z) {
     const w =
         transform[3] * x +
@@ -62,11 +67,12 @@ function ReadPrimitiveGeometry(primitive, sourcePrimitiveIndex) {
     if (positions.length === 0 || positions.length % 3 !== 0) {
         throw new TypeError(`GLB primitive ${sourcePrimitiveIndex} has invalid positions.`);
     }
+    const transform = GetTransformElements(primitive.transform);
     const vertices = [];
     for (let index = 0; index < positions.length; index += 3) {
         vertices.push(
             TransformPosition(
-                primitive.transform,
+                transform,
                 positions[index],
                 positions[index + 1],
                 positions[index + 2],
@@ -80,7 +86,7 @@ function ReadPrimitiveGeometry(primitive, sourcePrimitiveIndex) {
     if (indices.length === 0 || indices.length % 3 !== 0) {
         throw new TypeError(`GLB primitive ${sourcePrimitiveIndex} must contain triangles.`);
     }
-    if (HasMirroredTransform(primitive.transform)) {
+    if (HasMirroredTransform(transform)) {
         for (let index = 0; index < indices.length; index += 3) {
             [indices[index + 1], indices[index + 2]] = [
                 indices[index + 2],
@@ -89,6 +95,44 @@ function ReadPrimitiveGeometry(primitive, sourcePrimitiveIndex) {
         }
     }
     return { vertices, indices };
+}
+
+// The cooked file stores plain arrays; the cookers return Vector3 values.
+function ToJsonBounds(bounds) {
+    return {
+        minimum: bounds.minimum.ToArray(),
+        maximum: bounds.maximum.ToArray(),
+    };
+}
+
+function ToJsonBvhNode(node) {
+    if (Array.isArray(node.triangleIndices)) {
+        return { ...node, bounds: ToJsonBounds(node.bounds) };
+    }
+    return {
+        ...node,
+        bounds: ToJsonBounds(node.bounds),
+        left: ToJsonBvhNode(node.left),
+        right: ToJsonBvhNode(node.right),
+    };
+}
+
+function ToJsonConvexHull(hull) {
+    return {
+        ...hull,
+        vertices: hull.vertices.map((vertex) => vertex.ToArray()),
+        bounds: ToJsonBounds(hull.bounds),
+        centerOfMass: hull.centerOfMass.ToArray(),
+    };
+}
+
+function ToJsonStaticMesh(mesh) {
+    return {
+        ...mesh,
+        vertices: mesh.vertices.map((vertex) => vertex.ToArray()),
+        bounds: ToJsonBounds(mesh.bounds),
+        bvh: ToJsonBvhNode(mesh.bvh),
+    };
 }
 
 function GetSourceShapeChoices(asset) {
@@ -268,15 +312,15 @@ export class PhysicsColliderCookerController {
             if (primitive.shape === "convex") {
                 convexHulls.push({
                     sourcePrimitiveIndex: primitive.sourcePrimitiveIndex,
-                    ...CookConvexCollider3D(primitive.vertices),
+                    ...ToJsonConvexHull(CookConvexCollider3D(primitive.vertices)),
                 });
             } else if (primitive.shape === "staticMesh") {
                 staticMeshes.push({
                     sourcePrimitiveIndex: primitive.sourcePrimitiveIndex,
-                    ...CookStaticMeshCollider3D(
+                    ...ToJsonStaticMesh(CookStaticMeshCollider3D(
                         primitive.vertices,
                         primitive.indices,
-                    ),
+                    )),
                 });
             } else if (primitive.shape !== "ignore") {
                 throw new TypeError(`Unknown collision shape choice: ${primitive.shape}.`);

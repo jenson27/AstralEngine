@@ -90,8 +90,8 @@ function GetNearestHorizontalDistances(bodies) {
             nearestDistance = Math.min(
                 nearestDistance,
                 Math.hypot(
-                    body.position[0] - candidate.position[0],
-                    body.position[2] - candidate.position[2],
+                    body.position.x - candidate.position.x,
+                    body.position.z - candidate.position.z,
                 ),
             );
         }
@@ -144,26 +144,18 @@ test("performance scene loads physics-only and matches across broadphases", () =
                 strategy,
                 physicsEntityIds.map((entityId) => ({
                     entityId,
-                    position: [
-                        ...scene.EntityManager.GetComponent(entityId, Transform)
-                            .position,
-                    ],
-                    rotation: [
-                        ...scene.EntityManager.GetComponent(entityId, Transform)
-                            .rotation,
-                    ],
-                    linearVelocity: [
-                        ...scene.EntityManager.GetComponent(
-                            entityId,
-                            PhysicsBody3D,
-                        ).linearVelocity,
-                    ],
-                    angularVelocity: [
-                        ...scene.EntityManager.GetComponent(
-                            entityId,
-                            PhysicsBody3D,
-                        ).angularVelocity,
-                    ],
+                    position: scene.EntityManager.GetComponent(entityId, Transform)
+                        .position.ToArray(),
+                    rotation: scene.EntityManager.GetComponent(entityId, Transform)
+                        .rotation.ToArray(),
+                    linearVelocity: scene.EntityManager.GetComponent(
+                        entityId,
+                        PhysicsBody3D,
+                    ).linearVelocity.ToArray(),
+                    angularVelocity: scene.EntityManager.GetComponent(
+                        entityId,
+                        PhysicsBody3D,
+                    ).angularVelocity.ToArray(),
                 })),
             );
         } finally {
@@ -264,7 +256,7 @@ test("physics stress scene covers sparse, clustered, stacked, and moving proxies
             0,
         );
         const movingBodyCount = dynamicBodies.filter(({ body }) =>
-            body.linearVelocity.some((value) => value !== 0),
+            body.linearVelocity.ToArray().some((value) => value !== 0),
         ).length;
         const compoundBodyCount = dynamicBodies.filter(
             ({ colliders }) => colliders.length > 1,
@@ -280,9 +272,9 @@ test("physics stress scene covers sparse, clustered, stacked, and moving proxies
                 entityId,
                 Transform,
             ).position;
-            const towerKey = `${position[0]},${position[2]}`;
+            const towerKey = `${position.x},${position.z}`;
             const positions = stackPositionsByTower.get(towerKey) ?? [];
-            positions.push(position[1]);
+            positions.push(position.y);
             stackPositionsByTower.set(towerKey, positions);
         }
         const { queries } = CreatePhysicsQueryBenchmarkWorkloadFromScene(scene);
@@ -412,16 +404,12 @@ test("physics stress scene simulation matches across collision broadphases", () 
                 strategy,
                 entityIds.map((entityId) => ({
                     entityId,
-                    position: [
-                        ...scene.EntityManager.GetComponent(entityId, Transform)
-                            .position,
-                    ],
-                    velocity: [
-                        ...scene.EntityManager.GetComponent(
-                            entityId,
-                            PhysicsBody3D,
-                        ).linearVelocity,
-                    ],
+                    position: scene.EntityManager.GetComponent(entityId, Transform)
+                        .position.ToArray(),
+                    velocity: scene.EntityManager.GetComponent(
+                        entityId,
+                        PhysicsBody3D,
+                    ).linearVelocity.ToArray(),
                 })),
             );
         } finally {
@@ -462,7 +450,7 @@ test("physics stress scene keeps its moving cohort active during measurement", (
         const warmupPositions = new Map(
             movingBodies.map(({ entityId }) => [
                 entityId,
-                scene.EntityManager.GetComponent(entityId, Transform).position[0],
+                scene.EntityManager.GetComponent(entityId, Transform).position.x,
             ]),
         );
         for (let step = 60; step < 300; step += 1) {
@@ -476,7 +464,7 @@ test("physics stress scene keeps its moving cohort active during measurement", (
                 Transform,
             ).position;
             assert.ok(
-                Math.abs(current[0] - warmupPositions.get(entityId)) > 0.5,
+                Math.abs(current.x - warmupPositions.get(entityId)) > 0.5,
                 `${scene.EntityManager.GetEntityName(entityId)} should move during sampled frames`,
             );
         }

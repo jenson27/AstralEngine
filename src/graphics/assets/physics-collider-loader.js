@@ -1,5 +1,8 @@
 import { AstralLogger } from "../../diagnostics/logger.js";
-import { ValidatePhysicsColliderAsset3D } from "../../physics/3d/shapes/physics-collider-asset-3d.js";
+import {
+    CreateRuntimePhysicsColliderAsset3D,
+    ValidatePhysicsColliderAsset3D,
+} from "../../physics/3d/shapes/physics-collider-asset-3d.js";
 
 export class PhysicsColliderLoader {
     constructor(fetcher = globalThis.fetch?.bind(globalThis)) {
@@ -23,7 +26,9 @@ export class PhysicsColliderLoader {
             if (!response?.ok) {
                 throw new Error(`Could not load physics collider asset. HTTP ${response?.status ?? "unknown"}.`);
             }
-            return ValidatePhysicsColliderAsset3D(await response.json());
+            return CreateRuntimePhysicsColliderAsset3D(
+                ValidatePhysicsColliderAsset3D(await response.json()),
+            );
         } catch (error) {
             AstralLogger.Error("Physics collider asset load failed.", {
                 assetId,

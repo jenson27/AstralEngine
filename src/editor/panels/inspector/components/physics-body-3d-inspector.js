@@ -8,8 +8,8 @@ function CopySettings(physicsBody) {
     return {
         bodyType: physicsBody.bodyType,
         mass: physicsBody.mass,
-        linearVelocity: [...physicsBody.linearVelocity],
-        angularVelocity: [...physicsBody.angularVelocity],
+        linearVelocity: physicsBody.linearVelocity.ToArray(),
+        angularVelocity: physicsBody.angularVelocity.ToArray(),
         ccdEnabled: physicsBody.ccdEnabled,
         allowSleep: physicsBody.allowSleep,
     };
@@ -103,13 +103,13 @@ function Sync({ component }) {
             ? "enabled"
             : "disabled",
         ...Object.fromEntries(
-            component.angularVelocity.map((value, axis) => [
+            component.angularVelocity.ToArray().map((value, axis) => [
                 `${FIELD_PREFIX}angularVelocity.${axis}`,
                 value,
             ]),
         ),
         ...Object.fromEntries(
-            component.linearVelocity.map((value, axis) => [
+            component.linearVelocity.ToArray().map((value, axis) => [
                 `${FIELD_PREFIX}linearVelocity.${axis}`,
                 value,
             ]),

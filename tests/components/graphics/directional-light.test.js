@@ -24,7 +24,7 @@ test("serializes and restores version 1 directional light data", () => {
 
     const restored = registry.DeserializeComponent(record).component;
     assert.ok(restored instanceof DirectionalLight);
-    assert.deepEqual(restored.Direction, [0, 1, 0]);
+    assert.deepEqual(restored.Direction.ToArray(), [0, 1, 0]);
     assert.deepEqual(restored.Color, [1, 0.5, 0.25]);
     assert.equal(restored.Intensity, 4);
 });

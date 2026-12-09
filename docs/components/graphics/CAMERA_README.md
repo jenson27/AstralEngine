@@ -23,7 +23,8 @@
 - `nearPlane` - Near clipping distance; default is `0.1`
 - `farPlane` - Far clipping distance; default is `100`
 - `UpdateMatrices()` and `UpdateMatricesFromWorldMatrix()` return `{ viewMatrix, projectionMatrix }`
-- The returned matrix arrays are owned and reused by the `Camera`; copy them to retain a snapshot
+- The returned `Matrix4` objects are owned and reused by the `Camera`; call `Clone()` to retain a snapshot
+- `UpdateMatrices()` reads the transform's `Vector3` position and Euler rotation; `UpdateMatricesFromWorldMatrix()` requires a `Matrix4`
 - The projection matrix is recomputed when field of view, aspect ratio, near plane, or far plane changes
 - Invalid perspective values or a non-positive aspect ratio throw
 - The world-matrix path requires an invertible camera transform; zero scale can make it fail

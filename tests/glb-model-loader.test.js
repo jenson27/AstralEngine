@@ -222,7 +222,7 @@ test("loads a static GLB through the asset manager with texture and material dat
         Array.from(model.Primitives[0].mesh.GetIndices()),
         [0, 1, 2],
     );
-    assert.equal(model.Primitives[0].transform[12], 3);
+    assert.equal(model.Primitives[0].transform.elements[12], 3);
     assert.deepEqual(
         Array.from(model.Primitives[0].mesh.GetUVs()),
         [0, 0, 1, 0, 0, 1],
@@ -296,7 +296,7 @@ test("loads common static PBR attributes, sampler settings, mask alpha, and impo
 
     const lease = await manager.Acquire("model:test");
     const { mesh, material, transform } = lease.Asset.Primitives[0];
-    assert.ok(Math.abs(transform[12] - 0.03) < 1e-6);
+    assert.ok(Math.abs(transform.elements[12] - 0.03) < 1e-6);
     assert.deepEqual(Array.from(mesh.GetIndices()), [0, 1, 2]);
     assert.deepEqual(Array.from(mesh.GetNormals()), [0, 0, 1, 0, 0, 1, 0, 0, 1]);
     assert.deepEqual(Array.from(mesh.GetTexCoord1()), [0, 0, 1, 0, 0, 1]);
@@ -374,12 +374,12 @@ test("shares indexed mesh data across nodes and keeps nested transforms", async 
     const lease = await manager.Acquire("model:test");
     const [nestedPrimitive, secondPrimitive] = lease.Asset.Primitives;
     assert.strictEqual(nestedPrimitive.mesh, secondPrimitive.mesh);
-    assert.equal(nestedPrimitive.transform[12], 3);
-    assert.equal(nestedPrimitive.transform[13], 2);
-    assert.ok(Math.abs(nestedPrimitive.transform[0]) < 1e-6);
-    assert.ok(Math.abs(nestedPrimitive.transform[1] - 2) < 1e-6);
-    assert.ok(Math.abs(nestedPrimitive.transform[4] + 3) < 1e-6);
-    assert.equal(secondPrimitive.transform[14], 4);
+    assert.equal(nestedPrimitive.transform.elements[12], 3);
+    assert.equal(nestedPrimitive.transform.elements[13], 2);
+    assert.ok(Math.abs(nestedPrimitive.transform.elements[0]) < 1e-6);
+    assert.ok(Math.abs(nestedPrimitive.transform.elements[1] - 2) < 1e-6);
+    assert.ok(Math.abs(nestedPrimitive.transform.elements[4] + 3) < 1e-6);
+    assert.equal(secondPrimitive.transform.elements[14], 4);
     await lease.Release();
 });
 

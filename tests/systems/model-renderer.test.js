@@ -11,6 +11,7 @@ import { Profiler } from "../../src/diagnostics/profiling/profiler.js";
 import { Material } from "../../src/graphics/material.js";
 import { Mesh } from "../../src/graphics/mesh.js";
 import { ModelAsset } from "../../src/graphics/model-asset.js";
+import { Matrix4 } from "../../src/math/matrix4.js";
 import { RenderSystem } from "../../src/systems/render-system.js";
 import { TransformHierarchySystem } from "../../src/systems/transform-hierarchy-system.js";
 
@@ -24,7 +25,7 @@ function CreateModelHandle(assetId = "model:test") {
         {
             mesh,
             material: new Material(null),
-            transform: new Float32Array([
+            transform: Matrix4.FromArray([
                 1, 0, 0, 0,
                 0, 1, 0, 0,
                 0, 0, 1, 0,
@@ -67,8 +68,8 @@ test("prepares model primitives with the entity world transform", () => {
 
     const modelEntityId = scene.EntityManager.CreateEntity();
     const transform = new Transform();
-    transform.position[0] = 4;
-    transform.position[1] = 2;
+    transform.position.x = 4;
+    transform.position.y = 2;
     scene.EntityManager.AddComponent(modelEntityId, Transform, transform);
     scene.EntityManager.AddComponent(
         modelEntityId,
@@ -100,8 +101,8 @@ test("prepares model primitives with the entity world transform", () => {
         assert.ok(
             renderItems[0].materialsBySlot.default instanceof Material,
         );
-        assert.equal(renderItems[0].modelMatrix[12], 4);
-        assert.equal(renderItems[0].modelMatrix[13], 2);
+        assert.equal(renderItems[0].modelMatrix.elements[12], 4);
+        assert.equal(renderItems[0].modelMatrix.elements[13], 2);
 
         const profileFrame = profiler.EndFrame();
         const modelScope = profileFrame.scopes.find(

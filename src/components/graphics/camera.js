@@ -25,8 +25,8 @@ export class Camera {
         this.nearPlane = 0.1;
         this.farPlane = 100;
 
-        this._viewMatrix = new Float32Array(16);
-        this._projectionMatrix = new Float32Array(16);
+        this._viewMatrix = new Matrix4();
+        this._projectionMatrix = new Matrix4();
         this._projectionParameters = null;
     }
 
@@ -48,7 +48,7 @@ export class Camera {
     }
 
     UpdateMatrices(transform, aspectRatio) {
-        Matrix4.ViewFromTransform(
+        Matrix4.ViewFromTransformInto(
             transform.position,
             transform.rotation,
             this._viewMatrix,
@@ -58,7 +58,7 @@ export class Camera {
     }
 
     UpdateMatricesFromWorldMatrix(worldMatrix, aspectRatio) {
-        Matrix4.ViewFromWorld(worldMatrix, this._viewMatrix);
+        Matrix4.ViewFromWorldInto(worldMatrix, this._viewMatrix);
 
         return this._UpdateProjectionMatrix(aspectRatio);
     }
@@ -77,7 +77,7 @@ export class Camera {
 
         if (projectionChanged) {
             if (this.projectionType === "perspective") {
-                Matrix4.Perspective(
+                Matrix4.PerspectiveInto(
                     this.fieldOfView,
                     aspectRatio,
                     this.nearPlane,
@@ -85,7 +85,7 @@ export class Camera {
                     this._projectionMatrix,
                 );
             } else {
-                Matrix4.Orthographic(
+                Matrix4.OrthographicInto(
                     this.orthographicSize,
                     aspectRatio,
                     this.nearPlane,

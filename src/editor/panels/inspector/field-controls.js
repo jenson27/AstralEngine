@@ -1,3 +1,4 @@
+import { Vector3 } from "../../../math/vector3.js";
 import { CreateElement } from "../../ui/dom-utils.js";
 
 export function CreateFieldError(fieldId) {
@@ -87,7 +88,9 @@ export function CreateVectorFields(
             group,
             ["X", "Y", "Z"][axis],
             `${fieldName}.${axis}`,
-            formatValue(vector[axis]),
+            formatValue(
+                vector instanceof Vector3 ? vector.GetAxis(axis) : vector[axis],
+            ),
         );
     }
 

@@ -87,6 +87,7 @@ The serialization layer converts registered JavaScript objects to versioned reco
 - `colliderSet3D` - Sphere and box collider shapes with offsets
 
 - Vectors must contain exactly three finite numbers
+- Serialized vectors are `[x, y, z]` arrays; deserialization converts them to `Vector3` values with `ReadVector3()`, and serialization converts them back with `ToArray()`
 - Camera and controller settings are validated on both serialization and deserialization
 - `meshRenderer` serialization requires non-empty asset IDs on its handles
 - `modelRenderer` serialization requires a non-empty model asset ID on its handle

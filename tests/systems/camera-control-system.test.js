@@ -7,7 +7,6 @@ import { Transform } from "../../src/components/transform.js";
 import { InputManager } from "../../src/core/input/input-manager.js";
 import { Scene } from "../../src/core/scene/scene.js";
 import { SystemPhase } from "../../src/core/scene/system-scheduler.js";
-import { Matrix4 } from "../../src/math/matrix4.js";
 import { CameraControlSystem } from "../../src/systems/camera-control-system.js";
 
 const controllerSettings = {
@@ -74,7 +73,7 @@ function CreateCameraScene({
     if (parentRotation !== null) {
         const parentEntityId = scene.EntityManager.CreateEntity();
         parentTransform = new Transform();
-        parentTransform.rotation = [...parentRotation];
+        parentTransform.rotation.Set(...parentRotation);
         scene.EntityManager.AddComponent(
             parentEntityId,
             Transform,
@@ -112,7 +111,7 @@ test("moves forward using fixed delta time", () => {
     try {
         scene.FixedUpdate(0.5, 0.5);
 
-        assert.deepEqual(transform.position, [0, 0, -2]);
+        assert.deepEqual(transform.position.ToArray(), [0, 0, -2]);
     } finally {
         scene.Dispose();
     }
@@ -127,14 +126,13 @@ test("keeps camera movement horizontal under a tilted parent", () => {
     try {
         scene.FixedUpdate(0.5, 0.5);
 
-        const cameraWorldMatrix = Matrix4.Multiply(
-            parentTransform.GetModelMatrix(),
+        const cameraWorldMatrix = parentTransform.GetModelMatrix().Multiply(
             transform.GetModelMatrix(),
         );
 
-        assert.ok(Math.abs(cameraWorldMatrix[12]) < 1e-6);
-        assert.ok(Math.abs(cameraWorldMatrix[13]) < 1e-6);
-        assert.ok(Math.abs(cameraWorldMatrix[14] + 2) < 1e-6);
+        assert.ok(Math.abs(cameraWorldMatrix.elements[12]) < 1e-6);
+        assert.ok(Math.abs(cameraWorldMatrix.elements[13]) < 1e-6);
+        assert.ok(Math.abs(cameraWorldMatrix.elements[14] + 2) < 1e-6);
     } finally {
         scene.Dispose();
     }
@@ -150,8 +148,8 @@ test("normalizes diagonal movement and applies the run multiplier", () => {
 
         const expectedOffset = 8 / Math.sqrt(2);
 
-        assert.ok(Math.abs(transform.position[0] - expectedOffset) < 1e-10);
-        assert.ok(Math.abs(transform.position[2] + expectedOffset) < 1e-10);
+        assert.ok(Math.abs(transform.position.x - expectedOffset) < 1e-10);
+        assert.ok(Math.abs(transform.position.z + expectedOffset) < 1e-10);
     } finally {
         scene.Dispose();
     }
@@ -168,10 +166,10 @@ test("applies pointer look only while pointer lock is active", () => {
         lockedScene.scene.FixedUpdate(1 / 60, 1 / 60);
 
         assert.ok(
-            Math.abs(lockedScene.transform.rotation[0] - 0.01) < 1e-10,
+            Math.abs(lockedScene.transform.rotation.x - 0.01) < 1e-10,
         );
         assert.ok(
-            Math.abs(lockedScene.transform.rotation[1] + 0.02) < 1e-10,
+            Math.abs(lockedScene.transform.rotation.y + 0.02) < 1e-10,
         );
     } finally {
         lockedScene.scene.Dispose();
@@ -186,7 +184,7 @@ test("applies pointer look only while pointer lock is active", () => {
     try {
         unlockedScene.scene.FixedUpdate(1 / 60, 1 / 60);
 
-        assert.deepEqual(unlockedScene.transform.rotation, [0, 0, 0]);
+        assert.deepEqual(unlockedScene.transform.rotation.ToArray(), [0, 0, 0]);
     } finally {
         unlockedScene.scene.Dispose();
     }
@@ -203,12 +201,12 @@ test("clamps camera pitch to the configured limit", () => {
         },
     });
 
-    transform.rotation[0] = 0.49;
+    transform.rotation.x = 0.49;
 
     try {
         scene.FixedUpdate(1 / 60, 1 / 60);
 
-        assert.equal(transform.rotation[0], 0.5);
+        assert.equal(transform.rotation.x, 0.5);
     } finally {
         scene.Dispose();
     }

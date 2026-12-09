@@ -1,6 +1,8 @@
 import { Material } from "../../material.js";
 import { Matrix4 } from "../../../math/matrix4.js";
 import { Mesh } from "../../mesh.js";
+import { Quaternion } from "../../../math/quaternion.js";
+import { Vector3 } from "../../../math/vector3.js";
 import {
     ReadColors,
     ReadIndices,
@@ -45,7 +47,7 @@ function ReadNodeTransform(node, nodeIndex) {
         ) {
             throw new Error(`Node ${nodeIndex} matrix must be an affine transform.`);
         }
-        return new Float32Array(values);
+        return Matrix4.FromArray(values);
     }
 
     const translation = ValidateVector(node.translation, 3, [0, 0, 0], `Node ${nodeIndex} translation`);
@@ -55,7 +57,11 @@ function ReadNodeTransform(node, nodeIndex) {
     if (quaternionLength === 0) {
         throw new RangeError(`Node ${nodeIndex} rotation quaternion cannot be zero.`);
     }
-    return Matrix4.FromQuaternionTRS(translation, rotation, scale);
+    return Matrix4.FromQuaternionTRS(
+        Vector3.FromArray(translation),
+        Quaternion.FromArray(rotation),
+        Vector3.FromArray(scale),
+    );
 }
 
 function ReadSampler(document, texture, textureIndex) {
@@ -355,8 +361,7 @@ async function VisitNode(context, nodeIndex, parentTransform) {
     context.activeNodes.add(index);
     context.visitedNodes.add(index);
     const node = RequireObject(context.nodes[index], `Node ${index}`);
-    const worldTransform = Matrix4.Multiply(
-        parentTransform,
+    const worldTransform = parentTransform.Multiply(
         ReadNodeTransform(node, index),
     );
     if (node.skin !== undefined) {
@@ -455,9 +460,9 @@ export async function BuildGlbScene({ document, buffers, loadImage, onWarning = 
     };
     context.resolveMaterial = CreateMaterialResolver(context);
     const importRoot = Matrix4.FromTRS(
-        [0, 0, 0],
-        [0, 0, 0],
-        [importScale, importScale, importScale],
+        new Vector3(0, 0, 0),
+        new Vector3(0, 0, 0),
+        new Vector3(importScale, importScale, importScale),
     );
     for (const rootNodeIndex of scene.nodes) {
         await VisitNode(context, rootNodeIndex, importRoot);

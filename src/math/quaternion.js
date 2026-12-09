@@ -1,8 +1,31 @@
+import { InstallArrayAccessGuards } from "./array-access-guards.js";
+import { Vector3 } from "./vector3.js";
+
 export class Quaternion {
-    static FromEuler(rotation, out = new Array(4)) {
-        const halfX = rotation[0] * 0.5;
-        const halfY = rotation[1] * 0.5;
-        const halfZ = rotation[2] * 0.5;
+    constructor(x = 0, y = 0, z = 0, w = 1) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        this.w = w;
+    }
+
+    static FromArray(values, offset = 0) {
+        return new Quaternion(
+            values[offset],
+            values[offset + 1],
+            values[offset + 2],
+            values[offset + 3],
+        );
+    }
+
+    static FromEuler(rotation) {
+        return Quaternion.FromEulerInto(rotation, new Quaternion());
+    }
+
+    static FromEulerInto(rotation, out) {
+        const halfX = rotation.x * 0.5;
+        const halfY = rotation.y * 0.5;
+        const halfZ = rotation.z * 0.5;
         const sineX = Math.sin(halfX);
         const cosineX = Math.cos(halfX);
         const sineY = Math.sin(halfY);
@@ -10,122 +33,185 @@ export class Quaternion {
         const sineZ = Math.sin(halfZ);
         const cosineZ = Math.cos(halfZ);
 
-        out[0] =
+        out.Set(
             sineX * cosineY * cosineZ -
-            cosineX * sineY * sineZ;
-        out[1] =
+                cosineX * sineY * sineZ,
             cosineX * sineY * cosineZ +
-            sineX * cosineY * sineZ;
-        out[2] =
+                sineX * cosineY * sineZ,
             cosineX * cosineY * sineZ -
-            sineX * sineY * cosineZ;
-        out[3] =
+                sineX * sineY * cosineZ,
             cosineX * cosineY * cosineZ +
-            sineX * sineY * sineZ;
-        return this.Normalize(out, out);
+                sineX * sineY * sineZ,
+        );
+        return out.NormalizeInto(out);
     }
 
-    static Normalize(quaternion, out = new Array(4)) {
-        const length = Math.hypot(...quaternion);
-        if (!Number.isFinite(length) || length <= 1e-12) {
-            out[0] = 0;
-            out[1] = 0;
-            out[2] = 0;
-            out[3] = 1;
-            return out;
+    static AngularVelocity(previous, current, deltaTime) {
+        return Quaternion.AngularVelocityInto(
+            previous,
+            current,
+            deltaTime,
+            new Vector3(),
+        );
+    }
+
+    static AngularVelocityInto(previous, current, deltaTime, out) {
+        if (!Number.isFinite(deltaTime) || deltaTime <= 0) {
+            throw new RangeError("Angular velocity delta time must be positive.");
         }
 
-        const x = quaternion[0];
-        const y = quaternion[1];
-        const z = quaternion[2];
-        const w = quaternion[3];
-        out[0] = x / length;
-        out[1] = y / length;
-        out[2] = z / length;
-        out[3] = w / length;
-        return out;
+        const delta = current.MultiplyInto(
+            previous.ConjugateInto(DELTA_SCRATCH),
+            DELTA_SCRATCH,
+        );
+        if (delta.w < 0) {
+            delta.Set(-delta.x, -delta.y, -delta.z, -delta.w);
+        }
+
+        const scalar = Math.max(-1, Math.min(1, delta.w));
+        const angle = 2 * Math.acos(scalar);
+        const sine = Math.sqrt(Math.max(1 - scalar * scalar, 0));
+        if (sine < 1e-8 || angle < 1e-8) {
+            return out.Set(0, 0, 0);
+        }
+
+        const scale = angle / (sine * deltaTime);
+        return out.Set(delta.x * scale, delta.y * scale, delta.z * scale);
     }
 
-    static ToEuler(quaternion, out = new Array(3)) {
-        const normalized = this.Normalize(quaternion);
-        const x = normalized[0];
-        const y = normalized[1];
-        const z = normalized[2];
-        const w = normalized[3];
+    Set(x, y, z, w) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        this.w = w;
+        return this;
+    }
+
+    CopyFrom(quaternion) {
+        return this.Set(quaternion.x, quaternion.y, quaternion.z, quaternion.w);
+    }
+
+    Clone() {
+        return new Quaternion(this.x, this.y, this.z, this.w);
+    }
+
+    Normalize() {
+        return this.NormalizeInto(new Quaternion());
+    }
+
+    NormalizeInto(out) {
+        const length = Math.hypot(this.x, this.y, this.z, this.w);
+        if (!Number.isFinite(length) || length <= 1e-12) {
+            return out.Set(0, 0, 0, 1);
+        }
+
+        return out.Set(
+            this.x / length,
+            this.y / length,
+            this.z / length,
+            this.w / length,
+        );
+    }
+
+    ToEuler() {
+        return this.ToEulerInto(new Vector3());
+    }
+
+    ToEulerInto(out) {
+        const normalized = this.NormalizeInto(EULER_SCRATCH);
+        const x = normalized.x;
+        const y = normalized.y;
+        const z = normalized.z;
+        const w = normalized.w;
         const pitchInput = 2 * (w * y - z * x);
 
-        out[0] = Math.atan2(
-            2 * (w * x + y * z),
-            1 - 2 * (x * x + y * y),
+        return out.Set(
+            Math.atan2(
+                2 * (w * x + y * z),
+                1 - 2 * (x * x + y * y),
+            ),
+            Math.asin(Math.max(-1, Math.min(1, pitchInput))),
+            Math.atan2(
+                2 * (w * z + x * y),
+                1 - 2 * (y * y + z * z),
+            ),
         );
-        out[1] = Math.asin(Math.max(-1, Math.min(1, pitchInput)));
-        out[2] = Math.atan2(
-            2 * (w * z + x * y),
-            1 - 2 * (y * y + z * z),
-        );
-        return out;
     }
 
-    static Multiply(left, right, out = new Array(4)) {
+    Multiply(right) {
+        return this.MultiplyInto(right, new Quaternion());
+    }
+
+    MultiplyInto(right, out) {
         const x =
-            left[3] * right[0] + left[0] * right[3] +
-            left[1] * right[2] - left[2] * right[1];
+            this.w * right.x + this.x * right.w +
+            this.y * right.z - this.z * right.y;
         const y =
-            left[3] * right[1] - left[0] * right[2] +
-            left[1] * right[3] + left[2] * right[0];
+            this.w * right.y - this.x * right.z +
+            this.y * right.w + this.z * right.x;
         const z =
-            left[3] * right[2] + left[0] * right[1] -
-            left[1] * right[0] + left[2] * right[3];
+            this.w * right.z + this.x * right.y -
+            this.y * right.x + this.z * right.w;
         const w =
-            left[3] * right[3] - left[0] * right[0] -
-            left[1] * right[1] - left[2] * right[2];
-        out[0] = x;
-        out[1] = y;
-        out[2] = z;
-        out[3] = w;
-        return this.Normalize(out, out);
+            this.w * right.w - this.x * right.x -
+            this.y * right.y - this.z * right.z;
+        return out.Set(x, y, z, w).NormalizeInto(out);
     }
 
-    static Conjugate(quaternion, out = new Array(4)) {
-        out[0] = -quaternion[0];
-        out[1] = -quaternion[1];
-        out[2] = -quaternion[2];
-        out[3] = quaternion[3];
-        return out;
+    Conjugate() {
+        return this.ConjugateInto(new Quaternion());
     }
 
-    static Rotate(quaternion, vector, out = new Array(3)) {
-        const q = this.Normalize(quaternion);
-        const x = q[0];
-        const y = q[1];
-        const z = q[2];
-        const w = q[3];
-        const vectorX = vector[0];
-        const vectorY = vector[1];
-        const vectorZ = vector[2];
+    ConjugateInto(out) {
+        return out.Set(-this.x, -this.y, -this.z, this.w);
+    }
+
+    Rotate(vector) {
+        return this.RotateInto(vector, new Vector3());
+    }
+
+    RotateInto(vector, out) {
+        const rotation = this.NormalizeInto(ROTATE_SCRATCH);
+        const x = rotation.x;
+        const y = rotation.y;
+        const z = rotation.z;
+        const w = rotation.w;
+        const vectorX = vector.x;
+        const vectorY = vector.y;
+        const vectorZ = vector.z;
         const tx = 2 * (y * vectorZ - z * vectorY);
         const ty = 2 * (z * vectorX - x * vectorZ);
         const tz = 2 * (x * vectorY - y * vectorX);
 
-        out[0] = vectorX + w * tx + y * tz - z * ty;
-        out[1] = vectorY + w * ty + z * tx - x * tz;
-        out[2] = vectorZ + w * tz + x * ty - y * tx;
-        return out;
+        return out.Set(
+            vectorX + w * tx + y * tz - z * ty,
+            vectorY + w * ty + z * tx - x * tz,
+            vectorZ + w * tz + x * ty - y * tx,
+        );
     }
 
-    static InverseRotate(quaternion, vector, out = new Array(3)) {
-        const q = this.Normalize(quaternion);
-        return this.Rotate([-q[0], -q[1], -q[2], q[3]], vector, out);
+    InverseRotate(vector) {
+        return this.InverseRotateInto(vector, new Vector3());
     }
 
-    static Integrate(quaternion, angularVelocity, deltaTime, out = new Array(4)) {
-        const x = quaternion[0];
-        const y = quaternion[1];
-        const z = quaternion[2];
-        const w = quaternion[3];
-        const angularX = angularVelocity[0];
-        const angularY = angularVelocity[1];
-        const angularZ = angularVelocity[2];
+    InverseRotateInto(vector, out) {
+        return this.NormalizeInto(INVERSE_SCRATCH)
+            .ConjugateInto(INVERSE_SCRATCH)
+            .RotateInto(vector, out);
+    }
+
+    Integrate(angularVelocity, deltaTime) {
+        return this.IntegrateInto(angularVelocity, deltaTime, new Quaternion());
+    }
+
+    IntegrateInto(angularVelocity, deltaTime, out) {
+        const x = this.x;
+        const y = this.y;
+        const z = this.z;
+        const w = this.w;
+        const angularX = angularVelocity.x;
+        const angularY = angularVelocity.y;
+        const angularZ = angularVelocity.z;
         const derivativeX =
             w * angularX + angularY * z - angularZ * y;
         const derivativeY =
@@ -135,87 +221,95 @@ export class Quaternion {
         const derivativeW =
             -angularX * x - angularY * y - angularZ * z;
 
-        out[0] = x + 0.5 * derivativeX * deltaTime;
-        out[1] = y + 0.5 * derivativeY * deltaTime;
-        out[2] = z + 0.5 * derivativeZ * deltaTime;
-        out[3] = w + 0.5 * derivativeW * deltaTime;
-        return this.Normalize(out, out);
+        return out.Set(
+            x + 0.5 * derivativeX * deltaTime,
+            y + 0.5 * derivativeY * deltaTime,
+            z + 0.5 * derivativeZ * deltaTime,
+            w + 0.5 * derivativeW * deltaTime,
+        ).NormalizeInto(out);
     }
 
-    static AngularVelocity(previous, current, deltaTime, out = new Array(3)) {
-        if (!Number.isFinite(deltaTime) || deltaTime <= 0) {
-            throw new RangeError("Angular velocity delta time must be positive.");
-        }
-
-        const delta = this.Multiply(current, this.Conjugate(previous));
-        if (delta[3] < 0) {
-            for (let index = 0; index < 4; index += 1) {
-                delta[index] = -delta[index];
-            }
-        }
-
-        const scalar = Math.max(-1, Math.min(1, delta[3]));
-        const angle = 2 * Math.acos(scalar);
-        const sine = Math.sqrt(Math.max(1 - scalar * scalar, 0));
-        if (sine < 1e-8 || angle < 1e-8) {
-            out[0] = 0;
-            out[1] = 0;
-            out[2] = 0;
-            return out;
-        }
-
-        const scale = angle / (sine * deltaTime);
-        out[0] = delta[0] * scale;
-        out[1] = delta[1] * scale;
-        out[2] = delta[2] * scale;
-        return out;
-    }
-
-    static Axes(quaternion) {
+    Axes() {
         return [
-            this.Rotate(quaternion, [1, 0, 0]),
-            this.Rotate(quaternion, [0, 1, 0]),
-            this.Rotate(quaternion, [0, 0, 1]),
+            this.Rotate(new Vector3(1, 0, 0)),
+            this.Rotate(new Vector3(0, 1, 0)),
+            this.Rotate(new Vector3(0, 0, 1)),
         ];
     }
 
-    static Slerp(start, end, alpha, out = new Array(4)) {
+    Slerp(end, alpha) {
+        return this.SlerpInto(end, alpha, new Quaternion());
+    }
+
+    SlerpInto(end, alpha, out) {
         if (!Number.isFinite(alpha) || alpha < 0 || alpha > 1) {
             throw new RangeError(
                 "Quaternion interpolation alpha must be between 0 and 1.",
             );
         }
 
-        const startValues = [start[0], start[1], start[2], start[3]];
-        let endValues = [end[0], end[1], end[2], end[3]];
-        let dot = startValues.reduce(
-            (sum, value, index) => sum + value * endValues[index],
-            0,
-        );
+        const startX = this.x;
+        const startY = this.y;
+        const startZ = this.z;
+        const startW = this.w;
+        let endX = end.x;
+        let endY = end.y;
+        let endZ = end.z;
+        let endW = end.w;
+        let dot =
+            startX * endX + startY * endY + startZ * endZ + startW * endW;
 
         if (dot < 0) {
             dot = -dot;
-            endValues = endValues.map((value) => -value);
+            endX = -endX;
+            endY = -endY;
+            endZ = -endZ;
+            endW = -endW;
         }
 
         if (dot > 0.9995) {
-            for (let index = 0; index < 4; index += 1) {
-                out[index] =
-                    startValues[index] +
-                    (endValues[index] - startValues[index]) * alpha;
-            }
-            return this.Normalize(out, out);
+            return out.Set(
+                startX + (endX - startX) * alpha,
+                startY + (endY - startY) * alpha,
+                startZ + (endZ - startZ) * alpha,
+                startW + (endW - startW) * alpha,
+            ).NormalizeInto(out);
         }
 
         const angle = Math.acos(Math.min(1, dot));
         const sineAngle = Math.sin(angle);
         const startWeight = Math.sin((1 - alpha) * angle) / sineAngle;
         const endWeight = Math.sin(alpha * angle) / sineAngle;
-        for (let index = 0; index < 4; index += 1) {
-            out[index] =
-                startValues[index] * startWeight +
-                endValues[index] * endWeight;
-        }
-        return out;
+        return out.Set(
+            startX * startWeight + endX * endWeight,
+            startY * startWeight + endY * endWeight,
+            startZ * startWeight + endZ * endWeight,
+            startW * startWeight + endW * endWeight,
+        );
+    }
+
+    ToArray() {
+        return [this.x, this.y, this.z, this.w];
+    }
+
+    // JSON.stringify() calls toJSON() by this exact name.
+    toJSON() {
+        return this.ToArray();
+    }
+
+    WriteTo(target, offset = 0) {
+        target[offset] = this.x;
+        target[offset + 1] = this.y;
+        target[offset + 2] = this.z;
+        target[offset + 3] = this.w;
+        return target;
     }
 }
+
+// Work buffers for single method calls. They are never returned.
+const DELTA_SCRATCH = new Quaternion();
+const EULER_SCRATCH = new Quaternion();
+const ROTATE_SCRATCH = new Quaternion();
+const INVERSE_SCRATCH = new Quaternion();
+
+InstallArrayAccessGuards(Quaternion.prototype, 4, "Quaternion");

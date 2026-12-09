@@ -8,8 +8,8 @@ import { ReadVector3 } from "../../math/vector-input.js";
 function SerializeColliderShape(shape) {
     const serialized = {
         shape: shape.shape,
-        offset: ReadVector3(shape.offset, "Collider offset"),
-        rotation: ReadVector3(shape.rotation, "Collider rotation"),
+        offset: ReadVector3(shape.offset, "Collider offset").ToArray(),
+        rotation: ReadVector3(shape.rotation, "Collider rotation").ToArray(),
         friction: shape.friction,
         restitution: shape.restitution,
         isTrigger: shape.isTrigger,
@@ -22,13 +22,13 @@ function SerializeColliderShape(shape) {
         serialized.halfExtents = ReadVector3(
             shape.halfExtents,
             "Collider half extents",
-        );
+        ).ToArray();
     } else if (shape.physicsAssetId) {
         serialized.physicsAssetId = shape.physicsAssetId;
         serialized.geometryIndex = shape.geometryIndex;
     } else {
         serialized.vertices = shape.vertices.map((vertex) =>
-            ReadVector3(vertex, "Collider vertex"),
+            ReadVector3(vertex, "Collider vertex").ToArray(),
         );
         if (shape.shape === "staticMesh") {
             serialized.indices = [...shape.indices];
@@ -49,11 +49,11 @@ export function RegisterPhysicsComponents(registry) {
                 linearVelocity: ReadVector3(
                     physicsBody.linearVelocity,
                     "Physics body linear velocity",
-                ),
+                ).ToArray(),
                 angularVelocity: ReadVector3(
                     physicsBody.angularVelocity,
                     "Physics body angular velocity",
-                ),
+                ).ToArray(),
                 ccdEnabled: physicsBody.ccdEnabled,
                 allowSleep: physicsBody.allowSleep,
             }),

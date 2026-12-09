@@ -1,4 +1,5 @@
 import { Camera } from "../../components/graphics/camera.js";
+import { Matrix4 } from "../../math/matrix4.js";
 
 const LOOK_SENSITIVITY = 0.003;
 const DEFAULT_FOCUS_DISTANCE = 10;
@@ -48,7 +49,7 @@ export class EditorCamera {
         this._forward = [0, 0, -1];
         this._right = [1, 0, 0];
         this._up = [0, 1, 0];
-        this._worldMatrix = new Float32Array(16);
+        this._worldMatrix = new Matrix4();
 
         this._camera = new Camera();
         this._camera.SetSettings({
@@ -78,9 +79,9 @@ export class EditorCamera {
         worldMatrix,
         focusDistance = DEFAULT_FOCUS_DISTANCE,
     ) {
-        let forwardX = -worldMatrix[8];
-        let forwardY = -worldMatrix[9];
-        let forwardZ = -worldMatrix[10];
+        let forwardX = -worldMatrix.elements[8];
+        let forwardY = -worldMatrix.elements[9];
+        let forwardZ = -worldMatrix.elements[10];
         const forwardLength = Math.hypot(forwardX, forwardY, forwardZ);
 
         forwardX /= forwardLength;
@@ -92,9 +93,9 @@ export class EditorCamera {
 
         return new EditorCamera({
             position: [
-                worldMatrix[12],
-                worldMatrix[13],
-                worldMatrix[14],
+                worldMatrix.elements[12],
+                worldMatrix.elements[13],
+                worldMatrix.elements[14],
             ],
             yaw,
             pitch,
@@ -293,21 +294,21 @@ export class EditorCamera {
         const cosinePitch = Math.cos(this._pitch);
         const worldMatrix = this._worldMatrix;
 
-        worldMatrix[0] = cosineYaw;
-        worldMatrix[1] = 0;
-        worldMatrix[2] = -sineYaw;
-        worldMatrix[3] = 0;
-        worldMatrix[4] = sineYaw * sinePitch;
-        worldMatrix[5] = cosinePitch;
-        worldMatrix[6] = cosineYaw * sinePitch;
-        worldMatrix[7] = 0;
-        worldMatrix[8] = sineYaw * cosinePitch;
-        worldMatrix[9] = -sinePitch;
-        worldMatrix[10] = cosineYaw * cosinePitch;
-        worldMatrix[11] = 0;
-        worldMatrix[12] = this._position[0];
-        worldMatrix[13] = this._position[1];
-        worldMatrix[14] = this._position[2];
-        worldMatrix[15] = 1;
+        worldMatrix.elements[0] = cosineYaw;
+        worldMatrix.elements[1] = 0;
+        worldMatrix.elements[2] = -sineYaw;
+        worldMatrix.elements[3] = 0;
+        worldMatrix.elements[4] = sineYaw * sinePitch;
+        worldMatrix.elements[5] = cosinePitch;
+        worldMatrix.elements[6] = cosineYaw * sinePitch;
+        worldMatrix.elements[7] = 0;
+        worldMatrix.elements[8] = sineYaw * cosinePitch;
+        worldMatrix.elements[9] = -sinePitch;
+        worldMatrix.elements[10] = cosineYaw * cosinePitch;
+        worldMatrix.elements[11] = 0;
+        worldMatrix.elements[12] = this._position[0];
+        worldMatrix.elements[13] = this._position[1];
+        worldMatrix.elements[14] = this._position[2];
+        worldMatrix.elements[15] = 1;
     }
 }

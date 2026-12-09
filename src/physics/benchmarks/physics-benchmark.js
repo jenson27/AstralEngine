@@ -12,6 +12,7 @@ import {
     CreatePhysicsWorldForBenchmark,
 } from "../../physics/3d/physics-world-3d.js";
 import { PhysicsBroadphaseStrategy } from "../../physics/3d/collision/physics-broadphase-3d.js";
+import { Vector3 } from "../../math/vector3.js";
 import { PhysicsSystem3D } from "../../systems/physics-system-3d.js";
 
 export const PhysicsBaselineBodyCounts = Object.freeze([16, 64, 256]);
@@ -110,7 +111,7 @@ function AddPhysicsBody(
 ) {
     entityId = scene.EntityManager.CreateEntity(entityId, name);
     const transform = new Transform();
-    transform.position.splice(0, 3, ...position);
+    transform.position.CopyFrom(Vector3.FromArray(position));
 
     scene.EntityManager.AddComponent(entityId, Transform, transform);
     scene.EntityManager.AddComponent(
@@ -387,9 +388,9 @@ export function CreatePhysicsQueryBenchmarkWorkloadFromScene(scene) {
                 scene.EntityManager.GetComponent(entityId, PhysicsBody3D)
                     .bodyType === PhysicsBodyType.Dynamic,
         )
-        .map((entityId) => [
-            ...scene.EntityManager.GetComponent(entityId, Transform).position,
-        ]);
+        .map((entityId) =>
+            scene.EntityManager.GetComponent(entityId, Transform).position.ToArray(),
+        );
     if (positions.length === 0) {
         throw new RangeError(
             "Physics query benchmark scene needs a dynamic body.",

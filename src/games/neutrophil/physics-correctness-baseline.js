@@ -6,6 +6,7 @@ import {
 import { Transform } from "../../components/transform.js";
 import { Scene } from "../../core/scene/scene.js";
 import { SystemPhase } from "../../core/scene/system-scheduler.js";
+import { Vector3 } from "../../math/vector3.js";
 import { HitPoints } from "./components/hit-points.js";
 import { PlayerControlled } from "./components/player-controlled.js";
 import { PhysicsSystem3D } from "../../systems/physics-system-3d.js";
@@ -25,7 +26,7 @@ function AddPhysicsBody(
 ) {
     const entityId = scene.EntityManager.CreateEntity(undefined, name);
     const transform = new Transform();
-    transform.position.splice(0, 3, ...position);
+    transform.position.CopyFrom(Vector3.FromArray(position));
 
     scene.EntityManager.AddComponent(entityId, Transform, transform);
     scene.EntityManager.AddComponent(

@@ -1,13 +1,22 @@
+import { Vector3 } from "./vector3.js";
+
+// Bounds are plain objects: { minimum: Vector3, maximum: Vector3 }.
 export class Bounds3 {
     static FromPoints(points) {
-        const minimum = [Infinity, Infinity, Infinity];
-        const maximum = [-Infinity, -Infinity, -Infinity];
+        const minimum = new Vector3(Infinity, Infinity, Infinity);
+        const maximum = new Vector3(-Infinity, -Infinity, -Infinity);
 
         for (const point of points) {
-            for (let axis = 0; axis < 3; axis += 1) {
-                minimum[axis] = Math.min(minimum[axis], point[axis]);
-                maximum[axis] = Math.max(maximum[axis], point[axis]);
-            }
+            minimum.Set(
+                Math.min(minimum.x, point.x),
+                Math.min(minimum.y, point.y),
+                Math.min(minimum.z, point.z),
+            );
+            maximum.Set(
+                Math.max(maximum.x, point.x),
+                Math.max(maximum.y, point.y),
+                Math.max(maximum.z, point.z),
+            );
         }
 
         return { minimum, maximum };
@@ -15,33 +24,37 @@ export class Bounds3 {
 
     static Union(left, right) {
         return {
-            minimum: left.minimum.map((value, axis) =>
-                Math.min(value, right.minimum[axis]),
+            minimum: new Vector3(
+                Math.min(left.minimum.x, right.minimum.x),
+                Math.min(left.minimum.y, right.minimum.y),
+                Math.min(left.minimum.z, right.minimum.z),
             ),
-            maximum: left.maximum.map((value, axis) =>
-                Math.max(value, right.maximum[axis]),
+            maximum: new Vector3(
+                Math.max(left.maximum.x, right.maximum.x),
+                Math.max(left.maximum.y, right.maximum.y),
+                Math.max(left.maximum.z, right.maximum.z),
             ),
         };
     }
 
+    // Touching bounds count as overlapping.
     static Overlaps(left, right) {
-        for (let axis = 0; axis < 3; axis += 1) {
-            if (
-                left.maximum[axis] < right.minimum[axis] ||
-                right.maximum[axis] < left.minimum[axis]
-            ) {
-                return false;
-            }
-        }
-        return true;
+        return !(
+            left.maximum.x < right.minimum.x ||
+            right.maximum.x < left.minimum.x ||
+            left.maximum.y < right.minimum.y ||
+            right.maximum.y < left.minimum.y ||
+            left.maximum.z < right.minimum.z ||
+            right.maximum.z < left.minimum.z
+        );
     }
 
     static GetCorners(bounds) {
         const corners = [];
-        for (const x of [bounds.minimum[0], bounds.maximum[0]]) {
-            for (const y of [bounds.minimum[1], bounds.maximum[1]]) {
-                for (const z of [bounds.minimum[2], bounds.maximum[2]]) {
-                    corners.push([x, y, z]);
+        for (const x of [bounds.minimum.x, bounds.maximum.x]) {
+            for (const y of [bounds.minimum.y, bounds.maximum.y]) {
+                for (const z of [bounds.minimum.z, bounds.maximum.z]) {
+                    corners.push(new Vector3(x, y, z));
                 }
             }
         }

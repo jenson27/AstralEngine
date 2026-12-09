@@ -1,63 +1,163 @@
+import { InstallArrayAccessGuards } from "./array-access-guards.js";
+
 export class Vector3 {
-    static Add(left, right, out = new Array(3)) {
-        out[0] = left[0] + right[0];
-        out[1] = left[1] + right[1];
-        out[2] = left[2] + right[2];
-        return out;
+    constructor(x = 0, y = 0, z = 0) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
     }
 
-    static Subtract(left, right, out = new Array(3)) {
-        out[0] = left[0] - right[0];
-        out[1] = left[1] - right[1];
-        out[2] = left[2] - right[2];
-        return out;
+    static FromArray(values, offset = 0) {
+        return new Vector3(
+            values[offset],
+            values[offset + 1],
+            values[offset + 2],
+        );
     }
 
-    static Scale(vector, amount, out = new Array(3)) {
-        out[0] = vector[0] * amount;
-        out[1] = vector[1] * amount;
-        out[2] = vector[2] * amount;
-        return out;
+    Set(x, y, z) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        return this;
     }
 
-    static Lerp(start, end, alpha, out = new Array(3)) {
-        for (let axis = 0; axis < 3; axis += 1) {
-            out[axis] = start[axis] + (end[axis] - start[axis]) * alpha;
+    CopyFrom(vector) {
+        return this.Set(vector.x, vector.y, vector.z);
+    }
+
+    Clone() {
+        return new Vector3(this.x, this.y, this.z);
+    }
+
+    GetAxis(axis) {
+        if (axis === 0) {
+            return this.x;
         }
-        return out;
+        if (axis === 1) {
+            return this.y;
+        }
+        if (axis === 2) {
+            return this.z;
+        }
+        throw new RangeError("Vector3 axis must be 0, 1, or 2.");
     }
 
-    static Dot(left, right) {
-        return left[0] * right[0] + left[1] * right[1] + left[2] * right[2];
+    SetAxis(axis, value) {
+        if (axis === 0) {
+            this.x = value;
+        } else if (axis === 1) {
+            this.y = value;
+        } else if (axis === 2) {
+            this.z = value;
+        } else {
+            throw new RangeError("Vector3 axis must be 0, 1, or 2.");
+        }
+        return this;
     }
 
-    static Cross(left, right, out = new Array(3)) {
-        out[0] = left[1] * right[2] - left[2] * right[1];
-        out[1] = left[2] * right[0] - left[0] * right[2];
-        out[2] = left[0] * right[1] - left[1] * right[0];
-        return out;
+    Add(vector) {
+        return this.AddInto(vector, new Vector3());
     }
 
-    static LengthSquared(vector) {
-        return this.Dot(vector, vector);
+    AddInto(vector, out) {
+        return out.Set(
+            this.x + vector.x,
+            this.y + vector.y,
+            this.z + vector.z,
+        );
     }
 
-    static Length(vector) {
-        return Math.sqrt(this.LengthSquared(vector));
+    Subtract(vector) {
+        return this.SubtractInto(vector, new Vector3());
     }
 
-    static Normalize(vector, fallback = [1, 0, 0], out = new Array(3)) {
-        const length = this.Length(vector);
+    SubtractInto(vector, out) {
+        return out.Set(
+            this.x - vector.x,
+            this.y - vector.y,
+            this.z - vector.z,
+        );
+    }
+
+    Scale(amount) {
+        return this.ScaleInto(amount, new Vector3());
+    }
+
+    ScaleInto(amount, out) {
+        return out.Set(this.x * amount, this.y * amount, this.z * amount);
+    }
+
+    Lerp(end, alpha) {
+        return this.LerpInto(end, alpha, new Vector3());
+    }
+
+    LerpInto(end, alpha, out) {
+        return out.Set(
+            this.x + (end.x - this.x) * alpha,
+            this.y + (end.y - this.y) * alpha,
+            this.z + (end.z - this.z) * alpha,
+        );
+    }
+
+    Dot(vector) {
+        return this.x * vector.x + this.y * vector.y + this.z * vector.z;
+    }
+
+    Cross(vector) {
+        return this.CrossInto(vector, new Vector3());
+    }
+
+    CrossInto(vector, out) {
+        return out.Set(
+            this.y * vector.z - this.z * vector.y,
+            this.z * vector.x - this.x * vector.z,
+            this.x * vector.y - this.y * vector.x,
+        );
+    }
+
+    LengthSquared() {
+        return this.Dot(this);
+    }
+
+    Length() {
+        return Math.sqrt(this.LengthSquared());
+    }
+
+    Normalize(fallback = DEFAULT_NORMALIZE_FALLBACK) {
+        return this.NormalizeInto(fallback, new Vector3());
+    }
+
+    NormalizeInto(fallback, out) {
+        const length = this.Length();
         if (length > 1e-12) {
-            out[0] = vector[0] / length;
-            out[1] = vector[1] / length;
-            out[2] = vector[2] / length;
-            return out;
+            return out.Set(
+                this.x / length,
+                this.y / length,
+                this.z / length,
+            );
         }
 
-        out[0] = fallback[0];
-        out[1] = fallback[1];
-        out[2] = fallback[2];
-        return out;
+        return out.Set(fallback.x, fallback.y, fallback.z);
+    }
+
+    ToArray() {
+        return [this.x, this.y, this.z];
+    }
+
+    // JSON.stringify() calls toJSON() by this exact name.
+    toJSON() {
+        return this.ToArray();
+    }
+
+    WriteTo(target, offset = 0) {
+        target[offset] = this.x;
+        target[offset + 1] = this.y;
+        target[offset + 2] = this.z;
+        return target;
     }
 }
+
+const DEFAULT_NORMALIZE_FALLBACK = Object.freeze(new Vector3(1, 0, 0));
+
+InstallArrayAccessGuards(Vector3.prototype, 3, "Vector3");

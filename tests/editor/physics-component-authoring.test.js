@@ -74,7 +74,7 @@ test("Inspector edits body and multiple collider settings", async () => {
     });
     assert.equal(body.bodyType, "static");
     assert.equal(body.mass, 3);
-    assert.equal(body.angularVelocity[1], 2);
+    assert.equal(body.angularVelocity.y, 2);
     assert.equal(body.ccdEnabled, true);
     assert.equal(body.allowSleep, false);
 
@@ -108,8 +108,8 @@ test("Inspector edits body and multiple collider settings", async () => {
     );
     assert.equal(colliders.shapes.length, 2);
     assert.equal(colliders.shapes[1].shape, "box");
-    assert.equal(colliders.shapes[1].halfExtents[1], 2);
-    assert.equal(colliders.shapes[1].rotation[2], 0.5);
+    assert.equal(colliders.shapes[1].halfExtents.y, 2);
+    assert.equal(colliders.shapes[1].rotation.z, 0.5);
     assert.equal(colliders.shapes[1].friction, 0.8);
     assert.equal(colliders.shapes[1].restitution, 0.25);
     assert.equal(colliders.shapes[1].isTrigger, true);

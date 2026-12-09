@@ -23,7 +23,7 @@ test("Neutrophil gameplay entities can use the engine physics system", () => {
 
     try {
         scene.FixedUpdate(1 / 60, 1 / 60);
-        assert.ok(transform.position[1] < 0);
+        assert.ok(transform.position.y < 0);
     } finally {
         scene.Dispose();
     }

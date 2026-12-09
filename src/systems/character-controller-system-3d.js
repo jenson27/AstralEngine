@@ -7,7 +7,7 @@ import { ReadVector3 } from "../math/vector-input.js";
 
 import { ProfileScope } from "../diagnostics/profiling/profiler.js";
 
-const UP = [0, 1, 0];
+const UP = Object.freeze(new Vector3(0, 1, 0));
 const DISTANCE_EPSILON = 1e-6;
 const GROUND_PROBE_DISTANCE = 0.05;
 const MAX_MOVE_ITERATIONS = 4;
@@ -17,12 +17,12 @@ function GetCapsuleShape(controller) {
         shape: "capsule",
         radius: controller.radius,
         height: controller.height,
-        offset: [0, controller.height * 0.5, 0],
+        offset: new Vector3(0, controller.height * 0.5, 0),
     };
 }
 
 function GetQueryPosition(position, controller) {
-    return Vector3.Add(position, [0, controller.skin, 0]);
+    return position.Add(new Vector3(0, controller.skin, 0));
 }
 
 function CreateQueryOptions(entityId) {
@@ -55,33 +55,32 @@ function IsWalkable(normal, controller) {
     const minimumUpDot = Math.cos(
         (controller.maxSlopeDegrees * Math.PI) / 180,
     );
-    return normal[1] >= minimumUpDot;
+    return normal.y >= minimumUpDot;
 }
 
 function GetSlideNormal(normal, isWalkable) {
-    if (isWalkable || normal[1] < 0) {
+    if (isWalkable || normal.y < 0) {
         return normal;
     }
-    return Vector3.Normalize([normal[0], 0, normal[2]], normal);
+    return new Vector3(normal.x, 0, normal.z).Normalize(normal);
 }
 
 function AdvanceToSkin(position, displacement, hit, skin) {
-    const distance = Vector3.Length(displacement);
+    const distance = displacement.Length();
     if (distance <= DISTANCE_EPSILON) {
-        return { position, remaining: [0, 0, 0] };
+        return { position, remaining: new Vector3(0, 0, 0) };
     }
     const safeDistance = Math.max(0, Math.min(distance, hit.distance - skin));
     const fraction = safeDistance / distance;
-    let nextPosition = Vector3.Add(position, Vector3.Scale(displacement, fraction));
+    let nextPosition = position.Add(displacement.Scale(fraction));
     if (hit.distance < skin) {
-        nextPosition = Vector3.Add(
-            nextPosition,
-            Vector3.Scale(Vector3.Normalize(hit.normal, UP), skin - hit.distance),
+        nextPosition = nextPosition.Add(
+            hit.normal.Normalize(UP).Scale(skin - hit.distance),
         );
     }
     return {
         position: nextPosition,
-        remaining: Vector3.Scale(displacement, 1 - fraction),
+        remaining: displacement.Scale(1 - fraction),
     };
 }
 
@@ -92,16 +91,17 @@ function QueuePush(physics, controller, hit, desiredVelocity, pushState) {
     ) {
         return;
     }
-    const direction = Vector3.Normalize(
-        [desiredVelocity[0], 0, desiredVelocity[2]],
-        [0, 0, 0],
-    );
-    if (Vector3.Length(direction) <= DISTANCE_EPSILON) {
+    const direction = new Vector3(
+        desiredVelocity.x,
+        0,
+        desiredVelocity.z,
+    ).Normalize(new Vector3(0, 0, 0));
+    if (direction.Length() <= DISTANCE_EPSILON) {
         return;
     }
     physics.ApplyImpulse(
         hit.entityId,
-        Vector3.Scale(direction, controller.maxPushImpulse),
+        direction.Scale(controller.maxPushImpulse),
     );
     pushState.entities.add(hit.entityId);
 }
@@ -117,13 +117,13 @@ function TryStepUp(
     if (controller.stepHeight <= 0) {
         return null;
     }
-    const horizontal = [remaining[0], 0, remaining[2]];
-    const horizontalLength = Vector3.Length(horizontal);
+    const horizontal = new Vector3(remaining.x, 0, remaining.z);
+    const horizontalLength = horizontal.Length();
     if (horizontalLength <= DISTANCE_EPSILON) {
         return null;
     }
 
-    let raisedPosition = Vector3.Add(position, [0, controller.stepHeight, 0]);
+    let raisedPosition = position.Add(new Vector3(0, controller.stepHeight, 0));
     if (Overlap(physics, controller, entityId, raisedPosition, rotation).length > 0) {
         return null;
     }
@@ -151,13 +151,13 @@ function TryStepUp(
         );
         raisedPosition = advanced.position;
     } else {
-        raisedPosition = Vector3.Add(raisedPosition, horizontal);
+        raisedPosition = raisedPosition.Add(horizontal);
     }
 
     const downDistance = controller.stepHeight +
         controller.skin +
         GROUND_PROBE_DISTANCE;
-    const downDisplacement = [0, -downDistance, 0];
+    const downDisplacement = new Vector3(0, -downDistance, 0);
     const groundHit = ShapeCast(
         physics,
         controller,
@@ -179,7 +179,7 @@ function TryStepUp(
 
 function ProbeGround(physics, controller, entityId, position, rotation) {
     const distance = controller.skin + GROUND_PROBE_DISTANCE;
-    const displacement = [0, -distance, 0];
+    const displacement = new Vector3(0, -distance, 0);
     const hit = ShapeCast(
         physics,
         controller,
@@ -199,7 +199,7 @@ function ProbeGround(physics, controller, entityId, position, rotation) {
             controller.skin,
         ).position,
         isGrounded: true,
-        groundNormal: Vector3.Normalize(hit.normal, UP),
+        groundNormal: hit.normal.Normalize(UP),
     };
 }
 
@@ -212,26 +212,26 @@ function MoveController(
     gravity,
 ) {
     const intent = controller._ConsumeStepIntent();
-    const rotation = [0, transform.rotation[1], 0];
+    const rotation = new Vector3(0, transform.rotation.y, 0);
     const wasGrounded = controller.IsGrounded;
     let verticalVelocity = controller._verticalVelocity;
     if (intent.jumpRequested && wasGrounded) {
         verticalVelocity = intent.jumpSpeed;
     }
-    verticalVelocity += gravity[1] * deltaTime;
+    verticalVelocity += gravity.y * deltaTime;
 
-    let position = [...transform.position];
-    let remaining = [
-        intent.desiredPlanarVelocity[0] * deltaTime,
+    let position = transform.position.Clone();
+    let remaining = new Vector3(
+        intent.desiredPlanarVelocity.x * deltaTime,
         verticalVelocity * deltaTime,
-        intent.desiredPlanarVelocity[2] * deltaTime,
-    ];
+        intent.desiredPlanarVelocity.z * deltaTime,
+    );
     const pushState = {
         entities: new Set(),
     };
 
     for (let iteration = 0; iteration < MAX_MOVE_ITERATIONS; iteration += 1) {
-        if (Vector3.Length(remaining) <= DISTANCE_EPSILON) {
+        if (remaining.Length() <= DISTANCE_EPSILON) {
             break;
         }
         const hit = ShapeCast(
@@ -243,12 +243,12 @@ function MoveController(
             remaining,
         );
         if (!hit) {
-            position = Vector3.Add(position, remaining);
-            remaining = [0, 0, 0];
+            position = position.Add(remaining);
+            remaining = new Vector3(0, 0, 0);
             break;
         }
 
-        const normal = Vector3.Normalize(hit.normal, UP);
+        const normal = hit.normal.Normalize(UP);
         const isWalkable = IsWalkable(normal, controller);
         QueuePush(
             physics,
@@ -269,7 +269,7 @@ function MoveController(
             if (steppedPosition) {
                 position = steppedPosition;
                 verticalVelocity = 0;
-                remaining = [0, 0, 0];
+                remaining = new Vector3(0, 0, 0);
                 break;
             }
         }
@@ -282,19 +282,18 @@ function MoveController(
         );
         position = advanced.position;
         remaining = advanced.remaining;
-        if (normal[1] < 0 && verticalVelocity > 0) {
+        if (normal.y < 0 && verticalVelocity > 0) {
             verticalVelocity = 0;
         }
 
         const slideNormal = GetSlideNormal(normal, isWalkable);
-        const intoSurface = Vector3.Dot(remaining, slideNormal);
+        const intoSurface = remaining.Dot(slideNormal);
         if (intoSurface < 0) {
-            remaining = Vector3.Subtract(
-                remaining,
-                Vector3.Scale(slideNormal, intoSurface),
+            remaining = remaining.Subtract(
+                slideNormal.Scale(intoSurface),
             );
         }
-        if (Vector3.Length(advanced.remaining) <= DISTANCE_EPSILON) {
+        if (advanced.remaining.Length() <= DISTANCE_EPSILON) {
             break;
         }
     }
@@ -311,7 +310,7 @@ function MoveController(
     if (isGrounded) {
         verticalVelocity = 0;
     }
-    transform.position.splice(0, transform.position.length, ...position);
+    transform.position.CopyFrom(position);
     controller._SetStepState(
         verticalVelocity,
         isGrounded,

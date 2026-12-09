@@ -5,6 +5,7 @@ import { Parent } from "../src/components/parent.js";
 import { Transform } from "../src/components/transform.js";
 import { Scene } from "../src/core/scene/scene.js";
 import { SystemPhase } from "../src/core/scene/system-scheduler.js";
+import { Vector3 } from "../src/math/vector3.js";
 
 class Marker {}
 
@@ -270,14 +271,37 @@ test("rejects non-unit scale changes on active camera ancestors", () => {
     scene.Dispose();
 });
 
+test("writes SetTransform values into the existing Transform vectors", () => {
+    const scene = new Scene("set-transform-test");
+    const entityId = AddTransformEntity(scene);
+    const transform = scene.EntityManager.GetComponent(entityId, Transform);
+    const { position, rotation, scale } = transform;
+    scene.Initialize();
+
+    scene.SetTransform(entityId, {
+        position: [1, 2, 3],
+        rotation: new Vector3(0.1, 0.2, 0.3),
+        scale: [2, 2, 2],
+    });
+
+    assert.strictEqual(transform.position, position);
+    assert.strictEqual(transform.rotation, rotation);
+    assert.strictEqual(transform.scale, scale);
+    assert.deepEqual(position.ToArray(), [1, 2, 3]);
+    assert.deepEqual(rotation.ToArray(), [0.1, 0.2, 0.3]);
+    assert.deepEqual(scale.ToArray(), [2, 2, 2]);
+
+    scene.Dispose();
+});
+
 test("rejects parenting the active camera under a non-unit scale", () => {
     const scene = new Scene("active-camera-reparent-scale-test");
     const parentEntityId = AddTransformEntity(scene);
-    scene.EntityManager.GetComponent(parentEntityId, Transform).scale = [
+    scene.EntityManager.GetComponent(parentEntityId, Transform).scale.Set(
         2,
         1,
         1,
-    ];
+    );
     const cameraEntityId = AddCameraEntity(scene);
 
     scene.SetActiveCameraEntity(cameraEntityId);
