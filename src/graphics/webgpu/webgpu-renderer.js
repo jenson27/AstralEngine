@@ -115,8 +115,8 @@ export class WebGPURenderer {
         const pipelineResources = await this._CreateMainPipeline(signal);
         this._CreateTextureSamplers();
         this._CreateResourceCache(pipelineResources);
-        await this._InitializeSpriteRenderer(signal);
         // Sequential, so Shutdown() never runs while a sub-renderer is still creating buffers.
+        await this._InitializeSpriteRenderer(signal);
         await this._InitializeSceneGridRenderer(signal);
         this._InitializeFrameResources();
         this._InitializeTransformResources();
