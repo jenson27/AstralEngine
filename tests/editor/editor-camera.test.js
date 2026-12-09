@@ -1,0 +1,345 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Camera } from "../../src/components/graphics/camera.js";
+import { EditorCamera } from "../../src/editor/viewport/editor-camera.js";
+import { Matrix4 } from "../../src/math/matrix4.js";
+
+const MAX_PITCH = Math.PI / 2 - 0.01;
+
+function CreateCamera(overrides = {}) {
+    return new EditorCamera({
+        position: [0, 0, 0],
+        yaw: 0,
+        pitch: 0,
+        ...overrides,
+    });
+}
+
+function AssertVectorClose(actual, expected, tolerance = 1e-6) {
+    assert.equal(actual.length, expected.length);
+    for (let index = 0; index < expected.length; index += 1) {
+        assert.ok(
+            Math.abs(actual[index] - expected[index]) <= tolerance,
+            `Expected ${actual[index]} to be close to ${expected[index]}.`,
+        );
+    }
+}
+
+function AssertMatrixClose(actual, expected, tolerance = 1e-6) {
+    assert.equal(actual.length, expected.length);
+    for (let index = 0; index < expected.length; index += 1) {
+        assert.ok(
+            Math.abs(actual[index] - expected[index]) <= tolerance,
+            `Expected matrix value ${actual[index]} to be close to ${expected[index]}.`,
+        );
+    }
+}
+
+function AssertWorldMatrixMatchesCamera(camera) {
+    const worldMatrix = camera.GetView().worldMatrix;
+
+    AssertVectorClose(
+        [worldMatrix[12], worldMatrix[13], worldMatrix[14]],
+        camera.Position,
+    );
+    AssertVectorClose(
+        [-worldMatrix[8], -worldMatrix[9], -worldMatrix[10]],
+        camera.Forward,
+    );
+}
+
+test("FromWorldMatrix restores the position, angles, and world matrix", () => {
+    const worldMatrix = Matrix4.FromTRS(
+        [1, 2, 3],
+        [0.3, 1.2, 0],
+        [1, 1, 1],
+    );
+
+    const camera = EditorCamera.FromWorldMatrix(worldMatrix);
+
+    AssertVectorClose(camera.Position, [1, 2, 3]);
+    assert.ok(Math.abs(camera.Pitch - 0.3) <= 1e-6);
+    assert.ok(Math.abs(camera.Yaw - 1.2) <= 1e-6);
+    AssertMatrixClose(camera.GetView().worldMatrix, worldMatrix);
+});
+
+test("FromWorldMatrix derives its orientation from the forward column and drops roll", () => {
+    const position = [2, -1, 4];
+    const sourceMatrix = Matrix4.FromTRS(
+        position,
+        [0.3, 1.2, 0.8],
+        [1, 1, 1],
+    );
+    const forwardLength = Math.hypot(
+        sourceMatrix[8],
+        sourceMatrix[9],
+        sourceMatrix[10],
+    );
+    const forward = [
+        -sourceMatrix[8] / forwardLength,
+        -sourceMatrix[9] / forwardLength,
+        -sourceMatrix[10] / forwardLength,
+    ];
+    const pitch = Math.asin(Math.max(-1, Math.min(1, forward[1])));
+    const yaw = Math.atan2(-forward[0], -forward[2]);
+    const expectedWorldMatrix = Matrix4.FromTRS(
+        position,
+        [pitch, yaw, 0],
+        [1, 1, 1],
+    );
+
+    const camera = EditorCamera.FromWorldMatrix(sourceMatrix);
+
+    assert.ok(Math.abs(camera.Pitch - pitch) <= 1e-6);
+    assert.ok(Math.abs(camera.Yaw - yaw) <= 1e-6);
+    AssertMatrixClose(camera.GetView().worldMatrix, expectedWorldMatrix);
+});
+
+test("the negated world matrix forward column equals Forward", () => {
+    const camera = EditorCamera.FromWorldMatrix(
+        Matrix4.FromTRS([0, 0, 0], [0.7, -0.25, 0], [1, 1, 1]),
+    );
+    const worldMatrix = camera.GetView().worldMatrix;
+
+    AssertVectorClose(
+        [-worldMatrix[8], -worldMatrix[9], -worldMatrix[10]],
+        camera.Forward,
+    );
+});
+
+test("Look keeps position and Orbit keeps pivot and distance", () => {
+    const camera = CreateCamera();
+    const position = camera.Position;
+
+    camera.Look(100, 20);
+
+    AssertVectorClose(camera.Position, position);
+
+    const pivot = camera.Pivot;
+    const focusDistance = camera.FocusDistance;
+    const positionBeforeOrbit = camera.Position;
+
+    camera.Orbit(-30, 15);
+
+    AssertVectorClose(camera.Pivot, pivot);
+    assert.equal(camera.FocusDistance, focusDistance);
+    assert.notDeepEqual(camera.Position, positionBeforeOrbit);
+});
+
+test("Look clamps pitch to both limits", () => {
+    const camera = CreateCamera();
+
+    camera.Look(0, -10000);
+    assert.equal(camera.Pitch, MAX_PITCH);
+
+    camera.Look(0, 20000);
+    assert.equal(camera.Pitch, -MAX_PITCH);
+});
+
+test("Pan moves the pivot along right and up using the perspective field of view", () => {
+    const camera = CreateCamera();
+    const pivot = camera.Pivot;
+    const unitsPerPixel =
+        (2 * camera.FocusDistance * Math.tan(Math.PI / 6)) / 100;
+
+    camera.Pan(4, 3, 100);
+
+    AssertVectorClose(
+        camera.Pivot,
+        [
+            pivot[0] - 4 * unitsPerPixel,
+            pivot[1] + 3 * unitsPerPixel,
+            pivot[2],
+        ],
+    );
+});
+
+test("Pan rejects a viewport height that is not greater than zero", () => {
+    const camera = CreateCamera();
+
+    assert.throws(() => camera.Pan(0, 0, 0), RangeError);
+});
+
+test("Dolly scales focus distance and clamps it to both limits", () => {
+    const camera = CreateCamera();
+    const pivot = camera.Pivot;
+
+    camera.Dolly(1);
+    assert.equal(camera.FocusDistance, 11);
+    AssertVectorClose(camera.Pivot, pivot);
+
+    const nearCamera = CreateCamera({ focusDistance: 0.2 });
+    nearCamera.Dolly(-10000);
+    assert.equal(nearCamera.FocusDistance, 0.1);
+
+    const farCamera = CreateCamera({ focusDistance: 10 });
+    farCamera.Dolly(10000);
+    assert.equal(farCamera.FocusDistance, 1000);
+});
+
+test("Fly moves position and pivot together and triples fast movement", () => {
+    const normalCamera = CreateCamera();
+    const fastCamera = CreateCamera();
+    const positionBefore = normalCamera.Position;
+    const pivotBefore = normalCamera.Pivot;
+
+    normalCamera.Fly(
+        { forward: 1, right: 0, up: 0 },
+        1,
+        false,
+    );
+    fastCamera.Fly(
+        { forward: 1, right: 0, up: 0 },
+        1,
+        true,
+    );
+
+    const positionDelta = normalCamera.Position.map(
+        (value, index) => value - positionBefore[index],
+    );
+    const pivotDelta = normalCamera.Pivot.map(
+        (value, index) => value - pivotBefore[index],
+    );
+    const fastDelta = fastCamera.Position.map(
+        (value, index) => value - positionBefore[index],
+    );
+
+    AssertVectorClose(positionDelta, pivotDelta);
+    AssertVectorClose(
+        fastDelta,
+        positionDelta.map((value) => value * 3),
+    );
+});
+
+test("Fly normalizes diagonal input", () => {
+    const camera = CreateCamera();
+
+    camera.Fly(
+        { forward: 1, right: 1, up: 0 },
+        1,
+        false,
+    );
+
+    const component = 5 / Math.sqrt(2);
+    AssertVectorClose(camera.Position, [component, 0, -component]);
+    assert.ok(Math.abs(Math.hypot(...camera.Position) - 5) <= 1e-6);
+});
+
+test("ChangeFlySpeed raises speed for a negative step and clamps both limits", () => {
+    const camera = CreateCamera();
+
+    camera.ChangeFlySpeed(-1);
+    assert.equal(camera.FlySpeed, 5.5);
+
+    camera.ChangeFlySpeed(-10000);
+    assert.equal(camera.FlySpeed, 100);
+
+    camera.ChangeFlySpeed(10000);
+    assert.equal(camera.FlySpeed, 0.1);
+});
+
+test("Frame copies the point, sets the frame distance, and keeps the angles", () => {
+    const camera = CreateCamera({
+        yaw: 0.6,
+        pitch: -0.2,
+        focusDistance: 20,
+    });
+    const point = [3, 4, 5];
+    const yaw = camera.Yaw;
+    const pitch = camera.Pitch;
+
+    camera.Frame(point);
+    point[0] = 100;
+
+    AssertVectorClose(camera.Pivot, [3, 4, 5]);
+    assert.equal(camera.FocusDistance, 5);
+    assert.equal(camera.Yaw, yaw);
+    assert.equal(camera.Pitch, pitch);
+});
+
+test("GetView returns one frozen view object with a configured Camera", () => {
+    const camera = CreateCamera();
+    const view = camera.GetView();
+
+    assert.strictEqual(camera.GetView(), view);
+    assert.equal(Object.isFrozen(view), true);
+    assert.ok(view.camera instanceof Camera);
+    assert.equal(view.camera.projectionType, "perspective");
+    assert.equal(view.camera.fieldOfView, Math.PI / 3);
+    assert.equal(view.camera.orthographicSize, 5);
+    assert.equal(view.camera.nearPlane, 0.1);
+    assert.equal(view.camera.farPlane, 1000);
+});
+
+test("Position, Pivot, and Forward getters return independent copies", () => {
+    const camera = CreateCamera({ yaw: 0.4, pitch: 0.2 });
+    const position = camera.Position;
+    const pivot = camera.Pivot;
+    const forward = camera.Forward;
+
+    position[0] = 100;
+    pivot[1] = 100;
+    forward[2] = 100;
+
+    assert.notEqual(camera.Position[0], 100);
+    assert.notEqual(camera.Pivot[1], 100);
+    assert.notEqual(camera.Forward[2], 100);
+    assert.notStrictEqual(camera.Position, position);
+    assert.notStrictEqual(camera.Pivot, pivot);
+    assert.notStrictEqual(camera.Forward, forward);
+});
+
+test("the constructor clamps pitch and focus distance", () => {
+    const camera = CreateCamera({
+        pitch: Math.PI,
+        focusDistance: 2000,
+    });
+
+    assert.equal(camera.Pitch, MAX_PITCH);
+    assert.equal(camera.FocusDistance, 1000);
+});
+
+test("the constructor rejects non-finite values with RangeError", () => {
+    const invalidConfigurations = [
+        { position: [NaN, 0, 0], yaw: 0, pitch: 0 },
+        { position: [0, Infinity, 0], yaw: 0, pitch: 0 },
+        { position: [0, 0, -Infinity], yaw: 0, pitch: 0 },
+        { position: [0, 0, 0], yaw: NaN, pitch: 0 },
+        { position: [0, 0, 0], yaw: 0, pitch: Infinity },
+        {
+            position: [0, 0, 0],
+            yaw: 0,
+            pitch: 0,
+            focusDistance: -Infinity,
+        },
+    ];
+
+    for (const configuration of invalidConfigurations) {
+        assert.throws(
+            () => new EditorCamera(configuration),
+            RangeError,
+        );
+    }
+});
+
+test("pose changes update the cached world matrix in place", () => {
+    const camera = CreateCamera();
+    const view = camera.GetView();
+    const worldMatrix = view.worldMatrix;
+    const poseChanges = [
+        () => camera.Look(1, 2),
+        () => camera.Orbit(2, -1),
+        () => camera.Pan(1, 2, 100),
+        () => camera.Dolly(1),
+        () => camera.Fly({ forward: 1, right: 0, up: 1 }, 0.1, false),
+        () => camera.Frame([1, 2, 3]),
+    ];
+
+    for (const poseChange of poseChanges) {
+        poseChange();
+
+        assert.strictEqual(camera.GetView(), view);
+        assert.strictEqual(view.worldMatrix, worldMatrix);
+        AssertWorldMatrixMatchesCamera(camera);
+    }
+});
