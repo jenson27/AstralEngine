@@ -6,7 +6,9 @@ import { Material } from "../material.js";
 import { GpuTimingTracker } from "./gpu-timing-tracker.js";
 import { WebGpuResourceCache } from "./webgpu-resource-cache.js";
 import { WebGpuSpriteRenderer } from "./webgpu-sprite-renderer.js";
+import { WebGpuSceneGridRenderer } from "./webgpu-scene-grid-renderer.js";
 import { CreateWebGpuPipeline } from "./webgpu-pipeline-builder.js";
+import { LoadShaderCode } from "./webgpu-pipeline-helpers.js";
 import { Matrix4 } from "../../math/matrix4.js";
 
 const shaderUrl = new URL("../shaders/triangle.wgsl", import.meta.url);
@@ -20,7 +22,18 @@ function ThrowIfAborted(signal) {
 }
 
 export class WebGPURenderer {
-    constructor(canvas, memoryTracker = null, profiler = null) {
+    constructor(
+        canvas,
+        memoryTracker = null,
+        profiler = null,
+        { enableSceneGrid = false } = {},
+    ) {
+        if (typeof enableSceneGrid !== "boolean") {
+            throw new TypeError(
+                "WebGPURenderer enableSceneGrid must be a boolean.",
+            );
+        }
+
         if (
             memoryTracker !== null &&
             (typeof memoryTracker.TrackResource !== "function" ||
@@ -43,6 +56,12 @@ export class WebGPURenderer {
 
         this._canvas = canvas;
         this._memoryTracker = memoryTracker;
+        this._gpuResourceCallbacks = Object.freeze({
+            trackGpuResource: (label, resourceType, bytes) =>
+                this._TrackGpuResource(label, resourceType, bytes),
+            destroyGpuResource: (resource, memoryToken) =>
+                this._DestroyTrackedResource(resource, memoryToken),
+        });
         this._profiler = profiler;
         this._gpuTimingTracker = new GpuTimingTracker(
             profiler,
@@ -54,6 +73,8 @@ export class WebGPURenderer {
         this._pipeline = null;
         this._gpuResourceCache = null;
         this._spriteRenderer = null;
+        this._sceneGridRenderer = null;
+        this._isSceneGridEnabled = enableSceneGrid;
         this._drawItems = [];
         this._frameBindGroupLayout = null;
         this._transformBindGroupLayout = null;
@@ -91,10 +112,20 @@ export class WebGPURenderer {
         await this._InitializeDevice(signal);
         ThrowIfAborted(signal);
         this._ConfigureCanvasContext();
+        const pipelineResources = await this._CreateMainPipeline(signal);
+        this._CreateTextureSamplers();
+        this._CreateResourceCache(pipelineResources);
+        await this._InitializeSpriteRenderer(signal);
+        // Sequential, so Shutdown() never runs while a sub-renderer is still creating buffers.
+        await this._InitializeSceneGridRenderer(signal);
+        this._InitializeFrameResources();
+        this._InitializeTransformResources();
+    }
 
+    async _CreateMainPipeline(signal) {
         const [shaderCode, mipmapShaderCode] = await Promise.all([
-            this._LoadShader(shaderUrl, "triangle", signal),
-            this._LoadShader(mipmapShaderUrl, "mipmap", signal),
+            LoadShaderCode(shaderUrl, "triangle", signal),
+            LoadShaderCode(mipmapShaderUrl, "mipmap", signal),
         ]);
         ThrowIfAborted(signal);
 
@@ -115,6 +146,10 @@ export class WebGPURenderer {
             pipelineResources.transformBindGroupLayout;
         this._materialBindGroupLayout =
             pipelineResources.materialBindGroupLayout;
+        return pipelineResources;
+    }
+
+    _CreateTextureSamplers() {
         this._textureSampler = this._device.createSampler({
             addressModeU: "repeat",
             addressModeV: "repeat",
@@ -130,6 +165,9 @@ export class WebGPURenderer {
             mipmapFilter: "nearest",
             lodMaxClamp: 0,
         });
+    }
+
+    _CreateResourceCache(pipelineResources) {
         this._gpuResourceCache = new WebGpuResourceCache({
             device: this._device,
             materialBindGroupLayout: this._materialBindGroupLayout,
@@ -137,26 +175,36 @@ export class WebGPURenderer {
             linearTextureSampler: this._linearTextureSampler,
             mipmapPipeline: pipelineResources.mipmapPipeline,
             linearMipmapPipeline: pipelineResources.linearMipmapPipeline,
-            trackGpuResource: (label, resourceType, bytes) =>
-                this._TrackGpuResource(label, resourceType, bytes),
-            destroyGpuResource: (resource, memoryToken) =>
-                this._DestroyTrackedResource(resource, memoryToken),
+            ...this._gpuResourceCallbacks,
         });
+    }
+
+    async _InitializeSpriteRenderer(signal) {
         this._spriteRenderer = new WebGpuSpriteRenderer({
             device: this._device,
             format: this._format,
             depthFormat: this._depthFormat,
             resourceCache: this._gpuResourceCache,
             memoryTracker: this._memoryTracker,
-            trackGpuResource: (label, resourceType, bytes) =>
-                this._TrackGpuResource(label, resourceType, bytes),
-            destroyGpuResource: (resource, memoryToken) =>
-                this._DestroyTrackedResource(resource, memoryToken),
+            ...this._gpuResourceCallbacks,
         });
         await this._spriteRenderer.Initialize({ signal });
         ThrowIfAborted(signal);
-        this._InitializeFrameResources();
-        this._InitializeTransformResources();
+    }
+
+    async _InitializeSceneGridRenderer(signal) {
+        if (!this._isSceneGridEnabled) {
+            return;
+        }
+
+        this._sceneGridRenderer = new WebGpuSceneGridRenderer({
+            device: this._device,
+            format: this._format,
+            depthFormat: this._depthFormat,
+            ...this._gpuResourceCallbacks,
+        });
+        await this._sceneGridRenderer.Initialize({ signal });
+        ThrowIfAborted(signal);
     }
 
     async _InitializeDevice(signal) {
@@ -221,18 +269,6 @@ export class WebGPURenderer {
         });
 
         this.EnsureDepthTexture();
-    }
-
-    async _LoadShader(url, shaderName, signal) {
-        const shaderResponse = await fetch(url, { signal });
-
-        if (!shaderResponse.ok) {
-            throw new Error(
-                `Could not load ${shaderName} shader. HTTP ${shaderResponse.status}.`,
-            );
-        }
-
-        return shaderResponse.text();
     }
 
     _InitializeTransformResources() {
@@ -300,14 +336,7 @@ export class WebGPURenderer {
         const floatsPerDraw =
             this._uniformStride / Float32Array.BYTES_PER_ELEMENT;
 
-        this._frameData.set(viewMatrix, 0);
-        this._frameData.set(projectionMatrix, 16);
-        this._frameData.set(frameLighting.lightDirection, 32);
-        this._frameData[35] = 0;
-        this._frameData.set(frameLighting.lightColor, 36);
-        this._frameData[39] = frameLighting.lightIntensity;
-        this._frameData.set(frameLighting.cameraPosition, 40);
-        this._frameData[43] = 1;
+        this._WriteFrameData(viewMatrix, projectionMatrix, frameLighting);
 
         this._BuildDrawItems(renderItems, floatsPerDraw, activeResources);
         this._WriteFrameBuffers(renderItems.length, floatsPerDraw);
@@ -316,10 +345,44 @@ export class WebGPURenderer {
             viewMatrix,
             projectionMatrix,
         );
+        this._sceneGridRenderer?.SetFrame(
+            viewMatrix,
+            projectionMatrix,
+            frameLighting.cameraPosition,
+        );
         this._PruneRenderResources(
             activeResources.meshes,
             activeResources.materials,
         );
+    }
+
+    _WriteFrameData(viewMatrix, projectionMatrix, frameLighting) {
+        this._frameData.set(viewMatrix, 0);
+        this._frameData.set(projectionMatrix, 16);
+        this._frameData.set(frameLighting.lightDirection, 32);
+        this._frameData[35] = 0;
+        this._frameData.set(frameLighting.lightColor, 36);
+        this._frameData[39] = frameLighting.lightIntensity;
+        this._frameData.set(frameLighting.cameraPosition, 40);
+        this._frameData[43] = 1;
+    }
+
+    SetSceneGridVisible(visible) {
+        this._RequireSceneGridRenderer().SetVisible(visible);
+    }
+
+    SetSceneGridCellSize(cellSize) {
+        this._RequireSceneGridRenderer().SetCellSize(cellSize);
+    }
+
+    _RequireSceneGridRenderer() {
+        if (!this._isSceneGridEnabled) {
+            throw new Error("Scene grid is not enabled for this renderer.");
+        }
+        if (!this._sceneGridRenderer) {
+            throw new Error("Renderer is not initialized.");
+        }
+        return this._sceneGridRenderer;
     }
 
     _ReadFrameLighting(lighting) {
@@ -439,6 +502,7 @@ export class WebGPURenderer {
     ClearRenderItems() {
         this._drawItems.length = 0;
         this._spriteRenderer?.ClearRenderItems();
+        this._sceneGridRenderer?.ClearFrame();
         this._PruneRenderResources(
             EMPTY_RESOURCE_SET,
             EMPTY_RESOURCE_SET,
@@ -588,9 +652,21 @@ export class WebGPURenderer {
         const frameNumber = this._profiler?.CurrentFrameNumber;
         const timingFrame = this._gpuTimingTracker.BeginFrame();
         const commandEncoder = this._device.createCommandEncoder();
+        const renderPass = this._BeginFramePass(commandEncoder, timingFrame);
+
+        // Opaque meshes first, then the editor grid, then alpha-blended sprites.
+        this._DrawMeshes(renderPass);
+        this._sceneGridRenderer?.Draw(renderPass);
+        this._spriteRenderer?.Draw(renderPass);
+        renderPass.end();
+
+        this._SubmitFrame(commandEncoder, timingFrame, frameNumber);
+    }
+
+    _BeginFramePass(commandEncoder, timingFrame) {
         const canvasTexture = this._context.getCurrentTexture();
 
-        const renderPass = commandEncoder.beginRenderPass({
+        return commandEncoder.beginRenderPass({
             colorAttachments: [
                 {
                     view: canvasTexture.createView(),
@@ -607,7 +683,9 @@ export class WebGPURenderer {
             },
             timestampWrites: timingFrame?.TimestampWrites,
         });
+    }
 
+    _DrawMeshes(renderPass) {
         renderPass.setPipeline(this._pipeline);
         renderPass.setBindGroup(0, this._frameBindGroup);
 
@@ -635,11 +713,9 @@ export class WebGPURenderer {
                 );
             }
         }
+    }
 
-        this._spriteRenderer?.Draw(renderPass);
-
-        renderPass.end();
-
+    _SubmitFrame(commandEncoder, timingFrame, frameNumber) {
         timingFrame?.Resolve(commandEncoder);
 
         try {
@@ -658,6 +734,8 @@ export class WebGPURenderer {
         this._gpuTimingTracker.Destroy();
         this._spriteRenderer?.Dispose();
         this._spriteRenderer = null;
+        this._sceneGridRenderer?.Dispose();
+        this._sceneGridRenderer = null;
         this._gpuResourceCache?.Dispose();
         this._gpuResourceCache = null;
         this._drawItems.length = 0;

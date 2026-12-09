@@ -177,6 +177,10 @@ export class BrowserRuntime {
             GpuTiming: this._gpuTiming,
             NotifyManifestReloadMayProceed: () =>
                 this._hotReloadClient?.NotifyManifestReloadMayProceed(),
+            SetSceneGridVisible: (visible) =>
+                this._renderer.SetSceneGridVisible(visible),
+            SetSceneGridCellSize: (cellSize) =>
+                this._renderer.SetSceneGridCellSize(cellSize),
         });
     }
 

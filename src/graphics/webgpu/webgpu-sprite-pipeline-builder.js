@@ -1,3 +1,8 @@
+import {
+    ALPHA_BLEND_STATE,
+    LoadShaderCode,
+} from "./webgpu-pipeline-helpers.js";
+
 export async function CreateWebGpuSpritePipeline({
     device,
     format,
@@ -5,12 +10,8 @@ export async function CreateWebGpuSpritePipeline({
     shaderUrl,
     signal,
 }) {
-    const response = await fetch(shaderUrl, { signal });
-    if (!response.ok) {
-        throw new Error(`Could not load sprite shader. HTTP ${response.status}.`);
-    }
     const shaderModule = device.createShaderModule({
-        code: await response.text(),
+        code: await LoadShaderCode(shaderUrl, "sprite", signal),
     });
     const frameBindGroupLayout = device.createBindGroupLayout({
         entries: [
@@ -76,18 +77,7 @@ export async function CreateWebGpuSpritePipeline({
             targets: [
                 {
                     format,
-                    blend: {
-                        color: {
-                            srcFactor: "src-alpha",
-                            dstFactor: "one-minus-src-alpha",
-                            operation: "add",
-                        },
-                        alpha: {
-                            srcFactor: "one",
-                            dstFactor: "one-minus-src-alpha",
-                            operation: "add",
-                        },
-                    },
+                    blend: ALPHA_BLEND_STATE,
                 },
             ],
         },

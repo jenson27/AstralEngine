@@ -28,8 +28,14 @@
         "jump": {
             "bindings": [{ "device": "keyboard", "code": "Space" }]
         },
-        "run": {
+        "moveUp": {
+            "bindings": [{ "device": "keyboard", "code": "Space" }]
+        },
+        "moveDown": {
             "bindings": [{ "device": "keyboard", "code": "ShiftLeft" }]
+        },
+        "run": {
+            "bindings": [{ "device": "keyboard", "code": "KeyR" }]
         },
         "attack": {
             "bindings": [{ "device": "keyboard", "code": "KeyF" }]

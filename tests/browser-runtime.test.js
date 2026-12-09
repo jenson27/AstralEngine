@@ -42,6 +42,12 @@ function CreateRuntimeFixture({
         Render() {
             calls.push("renderer.render");
         },
+        SetSceneGridVisible(visible) {
+            calls.push(["renderer.scene-grid-visible", visible]);
+        },
+        SetSceneGridCellSize(cellSize) {
+            calls.push(["renderer.scene-grid-cell-size", cellSize]);
+        },
         ClearRenderItems() {
             calls.push("renderer.clear");
         },
@@ -179,6 +185,31 @@ test("coordinates runtime startup, frame work, and ordered disposal", async () =
         "renderer.shutdown",
         "platform.stop",
     ]);
+});
+
+test("editor grid capabilities forward settings to the renderer", async () => {
+    const fixture = CreateRuntimeFixture();
+    await fixture.runtime.Start();
+
+    const editorCapabilities = fixture.runtime.GetEditorCapabilities();
+    editorCapabilities.SetSceneGridVisible(true);
+    editorCapabilities.SetSceneGridVisible(false);
+    editorCapabilities.SetSceneGridCellSize(0.5);
+
+    assert.deepEqual(
+        fixture.calls.filter(
+            (call) =>
+                Array.isArray(call) &&
+                call[0].startsWith("renderer.scene-grid-"),
+        ),
+        [
+            ["renderer.scene-grid-visible", true],
+            ["renderer.scene-grid-visible", false],
+            ["renderer.scene-grid-cell-size", 0.5],
+        ],
+    );
+
+    await fixture.runtime.Dispose();
 });
 
 test("cleans initialized modules after renderer startup fails", async () => {

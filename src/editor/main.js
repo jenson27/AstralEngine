@@ -15,7 +15,10 @@ import { EditorSceneAssetTracker } from "./scene/editor-scene-asset-tracker.js";
 import { EditorSceneWorkspace } from "./scene/editor-scene-workspace.js";
 import { EditorSceneChangePolicy } from "./scene/editor-scene-change-policy.js";
 import { EditorPlayModeController } from "./scene/editor-play-mode-controller.js";
+import { EditorSceneGridSettings } from "./state/editor-scene-grid-settings.js";
+import { EditorSceneGridSync } from "./scene/editor-scene-grid-sync.js";
 import { EditorPlayModeToolbar } from "./ui/editor-play-mode-toolbar.js";
+import { EditorSceneGridControls } from "./ui/editor-scene-grid-controls.js";
 import { EditorEntityNameResolver } from "./scene/editor-entity-name-resolver.js";
 import { EditorSceneDocumentController } from "./scene/editor-scene-document-controller.js";
 import { EditorDocumentWorkspace } from "./documents/editor-document-workspace.js";
@@ -38,6 +41,7 @@ const profiler = new Profiler();
 const memoryTracker = new MemoryTracker();
 const editorShell = new EditorShell(root);
 const editorSelection = new EditorSelection();
+const editorSceneGridSettings = new EditorSceneGridSettings();
 const editorCommandHistory = new EditorCommandHistory();
 const editorComponentCatalog = CreateEditorComponentAuthoringCatalog();
 NeutrophilGame.RegisterEditorComponents(editorComponentCatalog);
@@ -52,6 +56,8 @@ let editorSceneAssetTracker = null;
 let editorSceneWorkspace = null;
 let editorPlayModeController = null;
 let editorPlayModeToolbar = null;
+let editorSceneGridSync = null;
+let editorSceneGridControls = null;
 let editorEntityNameResolver = null;
 let editorSceneDocumentController = null;
 let disposeProjectMenuAutoClose = null;
@@ -78,6 +84,10 @@ function DisposeEditor() {
     isDisposed = true;
     editorPlayModeToolbar?.Dispose();
     editorPlayModeToolbar = null;
+    editorSceneGridControls?.Dispose();
+    editorSceneGridControls = null;
+    editorSceneGridSync?.Dispose();
+    editorSceneGridSync = null;
     startupAbortController.abort();
     editorPlayModeController?.Dispose();
     editorPlayModeController = null;
@@ -180,6 +190,22 @@ async function MountRunningApplication(runningApplication) {
         canvas,
     });
     editorPlayModeToolbar.Mount();
+    editorSceneGridSync = new EditorSceneGridSync({
+        settings: editorSceneGridSettings,
+        playMode: editorPlayModeController,
+        setGridVisible: (visible) =>
+            runningApplication.SetSceneGridVisible(visible),
+        setGridCellSize: (cellSize) =>
+            runningApplication.SetSceneGridCellSize(cellSize),
+        logger: AstralLogger,
+    });
+    editorSceneGridSync.Mount();
+    editorSceneGridControls = new EditorSceneGridControls({
+        rootElement: root,
+        settings: editorSceneGridSettings,
+        playMode: editorPlayModeController,
+    });
+    editorSceneGridControls.Mount();
     editorSceneDocumentController = new EditorSceneDocumentController({
         rootElement: root,
         workspace: editorSceneWorkspace,

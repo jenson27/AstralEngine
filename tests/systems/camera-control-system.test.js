@@ -32,8 +32,14 @@ const actionMap = {
         moveRight: {
             bindings: [{ device: "keyboard", code: "KeyD" }],
         },
-        run: {
+        moveUp: {
+            bindings: [{ device: "keyboard", code: "Space" }],
+        },
+        moveDown: {
             bindings: [{ device: "keyboard", code: "ShiftLeft" }],
+        },
+        run: {
+            bindings: [{ device: "keyboard", code: "KeyR" }],
         },
     },
 };
@@ -136,7 +142,7 @@ test("keeps camera movement horizontal under a tilted parent", () => {
 
 test("normalizes diagonal movement and applies the run multiplier", () => {
     const { scene, transform } = CreateCameraScene({
-        keysDown: ["KeyW", "KeyD", "ShiftLeft"],
+        keysDown: ["KeyW", "KeyD", "KeyR"],
     });
 
     try {

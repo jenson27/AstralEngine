@@ -75,6 +75,18 @@
           ></nav>
           <div id="editor-scene-document-view" class="editor-scene-document-view">
             <canvas id="game-canvas" aria-label="Game view" tabindex="0"></canvas>
+            <div class="editor-scene-grid-controls" role="toolbar" aria-label="Scene grid">
+              <button type="button" data-role="scene-grid-toggle" aria-pressed="true" title="Show or hide the scene grid">Grid</button>
+              <select data-role="scene-grid-size" aria-label="Grid size" title="Grid cell size in world units">
+                <option value="0.1">0.1</option>
+                <option value="0.25">0.25</option>
+                <option value="0.5">0.5</option>
+                <option value="1" selected>1</option>
+                <option value="2">2</option>
+                <option value="5">5</option>
+                <option value="10">10</option>
+              </select>
+            </div>
             <div class="editor-empty-scene" data-role="empty-scene" hidden>
               No scene is open. Double-click a scene in Asset Browser or import a scene.
             </div>

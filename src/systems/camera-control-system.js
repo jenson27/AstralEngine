@@ -8,6 +8,8 @@ const requiredActionNames = [
     "moveBackward",
     "moveLeft",
     "moveRight",
+    "moveUp",
+    "moveDown",
     "run",
 ];
 
@@ -95,12 +97,20 @@ export class CameraControlSystem {
         let rightInput =
             (this._input.IsActionDown("moveRight") ? 1 : 0) -
             (this._input.IsActionDown("moveLeft") ? 1 : 0);
+        let verticalInput =
+            (this._input.IsActionDown("moveUp") ? 1 : 0) -
+            (this._input.IsActionDown("moveDown") ? 1 : 0);
 
-        const inputLength = Math.hypot(forwardInput, rightInput);
+        const inputLength = Math.hypot(
+            forwardInput,
+            rightInput,
+            verticalInput,
+        );
 
         if (inputLength > 1) {
             forwardInput /= inputLength;
             rightInput /= inputLength;
+            verticalInput /= inputLength;
         }
 
         if (inputLength === 0) {
@@ -115,22 +125,24 @@ export class CameraControlSystem {
             runMultiplier *
             deltaTime;
 
-        this._MoveInWorldPlane(
+        this._MoveInWorld(
             scene,
             cameraEntityId,
             transform,
             forwardInput,
             rightInput,
+            verticalInput,
             distance,
         );
     }
 
-    _MoveInWorldPlane(
+    _MoveInWorld(
         scene,
         cameraEntityId,
         transform,
         forwardInput,
         rightInput,
+        verticalInput,
         distance,
     ) {
         const cameraWorldMatrix = this._BuildWorldMatrix(
@@ -139,24 +151,30 @@ export class CameraControlSystem {
             this._cameraWorldMatrix,
         );
 
-        if (!this._GetHorizontalForwardDirection(cameraWorldMatrix)) {
-            return;
+        let worldDeltaX = 0;
+        let worldDeltaZ = 0;
+
+        if (forwardInput !== 0 || rightInput !== 0) {
+            if (this._GetHorizontalForwardDirection(cameraWorldMatrix)) {
+                const forwardX = this._forwardDirection.x;
+                const forwardZ = this._forwardDirection.z;
+                const rightX = -forwardZ;
+                const rightZ = forwardX;
+                worldDeltaX =
+                    (forwardX * forwardInput + rightX * rightInput) * distance;
+                worldDeltaZ =
+                    (forwardZ * forwardInput + rightZ * rightInput) * distance;
+            }
         }
 
-        const forwardX = this._forwardDirection.x;
-        const forwardZ = this._forwardDirection.z;
-        const rightX = -forwardZ;
-        const rightZ = forwardX;
-        const worldDeltaX =
-            (forwardX * forwardInput + rightX * rightInput) * distance;
-        const worldDeltaZ =
-            (forwardZ * forwardInput + rightZ * rightInput) * distance;
+        const worldDeltaY = verticalInput * distance;
 
         this._ApplyWorldMovement(
             scene,
             cameraEntityId,
             transform,
             worldDeltaX,
+            worldDeltaY,
             worldDeltaZ,
         );
     }
@@ -188,6 +206,7 @@ export class CameraControlSystem {
         cameraEntityId,
         transform,
         worldDeltaX,
+        worldDeltaY,
         worldDeltaZ,
     ) {
         const parent = scene.EntityManager.GetComponent(
@@ -197,6 +216,7 @@ export class CameraControlSystem {
 
         if (!parent) {
             transform.position[0] += worldDeltaX;
+            transform.position[1] += worldDeltaY;
             transform.position[2] += worldDeltaZ;
             return;
         }
@@ -215,12 +235,15 @@ export class CameraControlSystem {
         const inverseParent = this._inverseParentWorldMatrix;
         transform.position[0] +=
             inverseParent[0] * worldDeltaX +
+            inverseParent[4] * worldDeltaY +
             inverseParent[8] * worldDeltaZ;
         transform.position[1] +=
             inverseParent[1] * worldDeltaX +
+            inverseParent[5] * worldDeltaY +
             inverseParent[9] * worldDeltaZ;
         transform.position[2] +=
             inverseParent[2] * worldDeltaX +
+            inverseParent[6] * worldDeltaY +
             inverseParent[10] * worldDeltaZ;
     }
 

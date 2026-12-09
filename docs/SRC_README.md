@@ -35,6 +35,7 @@
 ## Other systems
 
 - [Graphics](graphics/GRAPHICS_README.md) - Mesh data, materials, loaders, and the WebGPU renderer
+- [Scene Grid](graphics/SCENE_GRID_README.md) - Editor viewport grid rendering and controls
 - [GLB Assets](graphics/GLB_ASSETS_README.md) - Supported static GLB content and manifest setup
 - [Serialization](serialization/SERIALIZATION_README.md) - Versioned records, JSON rules, and scene documents
 

@@ -213,6 +213,59 @@
     cursor: not-allowed;
 }
 
+.editor-scene-grid-controls {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.18rem;
+    border: 1px solid #303946;
+    border-radius: 0.5rem;
+    background: #12161d;
+}
+
+.editor-scene-grid-controls button,
+.editor-scene-grid-controls select {
+    height: 2rem;
+    border: 1px solid transparent;
+    border-radius: 0.3rem;
+    padding: 0 0.55rem;
+    color: #e5eaf2;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+    transition:
+        border-color 120ms ease,
+        background-color 120ms ease;
+}
+
+.editor-scene-grid-controls button {
+    width: auto;
+}
+
+.editor-scene-grid-controls select {
+    min-width: 5rem;
+}
+
+.editor-scene-grid-controls button:hover:not(:disabled),
+.editor-scene-grid-controls select:hover:not(:disabled),
+.editor-scene-grid-controls button:focus-visible,
+.editor-scene-grid-controls select:focus-visible,
+.editor-scene-grid-controls button[aria-pressed="true"] {
+    border-color: #72b7ff;
+    background: #303c4d;
+    outline: none;
+}
+
+.editor-scene-grid-controls button:disabled,
+.editor-scene-grid-controls select:disabled {
+    color: #788495;
+    cursor: not-allowed;
+}
+
 .editor-menu {
     position: relative;
 }
