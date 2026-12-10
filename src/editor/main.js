@@ -20,6 +20,8 @@ import {
 } from "./scene/editor-play-mode-controller.js";
 import { EditorSceneCameras } from "./viewport/editor-scene-cameras.js";
 import { EditorCameraInput } from "./viewport/editor-camera-input.js";
+import { EditorMoveGizmo } from "./viewport/editor-move-gizmo.js";
+import { EditorMoveGizmoInput } from "./viewport/editor-move-gizmo-input.js";
 import { EditorSceneGridSettings } from "./state/editor-scene-grid-settings.js";
 import { EditorSceneGridSync } from "./scene/editor-scene-grid-sync.js";
 import { EditorPlayModeToolbar } from "./ui/editor-play-mode-toolbar.js";
@@ -61,6 +63,8 @@ let editorSceneAssetTracker = null;
 let editorSceneWorkspace = null;
 let editorPlayModeController = null;
 let editorSceneCameras = null;
+let editorMoveGizmo = null;
+let editorMoveGizmoInput = null;
 let editorCameraInput = null;
 let editorPlayModeToolbar = null;
 let editorSceneGridSync = null;
@@ -89,6 +93,17 @@ function DisposeEditor() {
         return;
     }
     isDisposed = true;
+    editorMoveGizmoInput?.Dispose();
+    editorMoveGizmoInput = null;
+    try {
+        application?.SetTransformGizmoSource(null);
+    } catch (error) {
+        AstralLogger.Error(
+            "Could not clear the transform gizmo source.",
+            error,
+        );
+    }
+    editorMoveGizmo = null;
     editorPlayModeToolbar?.Dispose();
     editorPlayModeToolbar = null;
     editorSceneGridControls?.Dispose();
@@ -177,6 +192,25 @@ async function MountRunningApplication(runningApplication) {
     editorSceneCameras = new EditorSceneCameras({
         playMode: editorPlayModeController,
     });
+    editorMoveGizmo = new EditorMoveGizmo({
+        canvas,
+        cameras: editorSceneCameras,
+        sceneManager: runningApplication.SceneManager,
+        playMode: editorPlayModeController,
+        selection: editorSelection,
+    });
+    runningApplication.SetTransformGizmoSource(
+        () => editorMoveGizmo.GetDrawState(),
+    );
+    editorMoveGizmoInput = new EditorMoveGizmoInput({
+        canvas,
+        gizmo: editorMoveGizmo,
+        authoring: editorSceneAuthoringController,
+        sceneManager: runningApplication.SceneManager,
+        selection: editorSelection,
+        playMode: editorPlayModeController,
+    });
+    editorMoveGizmoInput.Mount();
     editorCameraInput = new EditorCameraInput({
         canvas,
         cameras: editorSceneCameras,

@@ -6,6 +6,7 @@ import { Transform } from "../../src/components/transform.js";
 import { CreateComponentTypeMetadata } from "../../src/core/ecs/component-type-metadata.js";
 import { CreateSceneComponentRegistry } from "../../src/components/register-scene-components.js";
 import { SceneLoader } from "../../src/core/scene/scene-loader.js";
+import { SystemPhase } from "../../src/core/scene/system-scheduler.js";
 import { EditorCommandHistory } from "../../src/editor/state/editor-command-history.js";
 import { EditorSelection } from "../../src/editor/state/editor-selection.js";
 import {
@@ -13,6 +14,8 @@ import {
     EditorComponentAuthoringCatalog,
 } from "../../src/editor/component-authoring/catalog.js";
 import { EditorSceneAuthoringController } from "../../src/editor/scene/scene-authoring-controller.js";
+import { Vector3 } from "../../src/math/vector3.js";
+import { TransformHierarchySystem } from "../../src/systems/transform-hierarchy-system.js";
 
 const CAMERA_ENTITY_ID = "10203040-aaaa-4aaa-8aaa-102030405060";
 const ROOT_ENTITY_ID = "20304050-bbbb-4bbb-9bbb-203040506070";
@@ -90,10 +93,14 @@ function CreateSceneDocument() {
     };
 }
 
-function CreateHarness(context, componentCatalog = CreateEditorComponentAuthoringCatalog()) {
+function CreateHarness(
+    context,
+    componentCatalog = CreateEditorComponentAuthoringCatalog(),
+    systems = [],
+) {
     const scene = new SceneLoader(
         CreateSceneComponentRegistry(),
-    ).LoadData(CreateSceneDocument());
+    ).LoadData(CreateSceneDocument(), { systems });
     const history = new EditorCommandHistory();
     const selection = new EditorSelection();
     const sceneManager = {
@@ -122,6 +129,173 @@ function CreateDeferred() {
     });
     return { promise, resolve };
 }
+
+test("moves transforms live and stays busy during a drag", (context) => {
+    const { scene, controller } = CreateHarness(context);
+    const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
+    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
+
+    assert.equal(controller.IsBusy, true);
+    drag.Update(new Vector3(2, 3, 4));
+
+    assert.deepEqual(transform.position.ToArray(), [2, 3, 4]);
+    assert.equal(controller.IsBusy, true);
+
+    drag.Commit();
+    assert.equal(controller.IsBusy, false);
+});
+
+test("commits one labeled transform history entry", async (context) => {
+    const { scene, history, controller } = CreateHarness(context);
+    const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
+    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
+
+    drag.Update(new Vector3(1, 0, 0));
+    drag.Commit();
+
+    assert.equal(history.CanUndo, true);
+    assert.equal(history.UndoLabel, "Move Transform");
+    assert.equal(await history.Undo(), true);
+    assert.deepEqual(transform.position.ToArray(), [0, 0, 0]);
+    assert.equal(history.CanUndo, false);
+    assert.equal(await history.Redo(), true);
+    assert.deepEqual(transform.position.ToArray(), [1, 0, 0]);
+});
+
+test("releases the busy state before transform history listeners are notified", (context) => {
+    const { scene, history, controller } = CreateHarness(context);
+    let observedEdit = false;
+    const unsubscribe = history.Subscribe((_history, change) => {
+        if (change?.type !== "edit") {
+            return;
+        }
+
+        observedEdit = true;
+        assert.equal(controller.IsBusy, false);
+    });
+    context.after(unsubscribe);
+
+    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
+    drag.Update(new Vector3(1, 0, 0));
+    drag.Commit();
+
+    assert.equal(observedEdit, true);
+});
+
+test("cancels a transform drag without recording history", (context) => {
+    const { scene, history, controller } = CreateHarness(context);
+    const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
+    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
+
+    drag.Update(new Vector3(5, 6, 7));
+    drag.Cancel();
+
+    assert.deepEqual(transform.position.ToArray(), [0, 0, 0]);
+    assert.equal(history.CanUndo, false);
+    assert.equal(controller.IsBusy, false);
+});
+
+test("commits an unchanged transform drag without history", (context) => {
+    const { scene, history, controller } = CreateHarness(context);
+    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
+
+    drag.Commit();
+
+    assert.equal(history.CanUndo, false);
+    assert.equal(controller.IsBusy, false);
+});
+
+test("finishes transform drags once and rejects later updates", (context) => {
+    const { scene, controller } = CreateHarness(context);
+    const committed = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
+
+    committed.Update(new Vector3(2, 0, 0));
+    committed.Commit();
+    committed.Commit();
+    assert.throws(() => committed.Update(new Vector3(3, 0, 0)), /drag has ended/);
+
+    const cancelled = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
+    cancelled.Update(new Vector3(4, 0, 0));
+    cancelled.Cancel();
+    cancelled.Cancel();
+    assert.throws(() => cancelled.Update(new Vector3(5, 0, 0)), /drag has ended/);
+    assert.equal(controller.IsBusy, false);
+});
+
+test("rejects transform drags while busy, for inactive scenes, and without a transform", (context) => {
+    const { scene, controller } = CreateHarness(context);
+    const openDrag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
+    assert.throws(
+        () => controller.BeginTransformDrag(scene, CHILD_ENTITY_ID),
+        /current editor action/,
+    );
+    openDrag.Cancel();
+
+    const inactiveScene = new SceneLoader(
+        CreateSceneComponentRegistry(),
+    ).LoadData(CreateSceneDocument());
+    context.after(() => inactiveScene.Dispose());
+    assert.throws(
+        () => controller.BeginTransformDrag(inactiveScene, ROOT_ENTITY_ID),
+        /active scene/,
+    );
+    assert.throws(
+        () => controller.BeginTransformDrag(scene, EMPTY_ENTITY_ID),
+        /Entity must have a Transform component/,
+    );
+});
+
+test("moves parented entities by the requested world-space delta", (context) => {
+    const { scene, controller } = CreateHarness(
+        context,
+        undefined,
+        [
+            {
+                phase: SystemPhase.PrepareRender,
+                system: new TransformHierarchySystem(),
+            },
+        ],
+    );
+    const entityManager = scene.EntityManager;
+    const parentTransform = entityManager.GetComponent(ROOT_ENTITY_ID, Transform);
+    const childTransform = entityManager.GetComponent(CHILD_ENTITY_ID, Transform);
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(5, 0, 0),
+        rotation: new Vector3(0, Math.PI / 2, 0),
+        scale: new Vector3(2, 2, 2),
+    });
+    scene.PrepareRender(1, 1);
+
+    const startWorld = [
+        childTransform.WorldMatrix.elements[12],
+        childTransform.WorldMatrix.elements[13],
+        childTransform.WorldMatrix.elements[14],
+    ];
+    const drag = controller.BeginTransformDrag(scene, CHILD_ENTITY_ID);
+    drag.Update(new Vector3(startWorld[0] + 1, startWorld[1], startWorld[2]));
+
+    const parentWorld = parentTransform.WorldMatrix.elements;
+    const localPosition = childTransform.position;
+    const movedWorld = [
+        parentWorld[0] * localPosition.x +
+            parentWorld[4] * localPosition.y +
+            parentWorld[8] * localPosition.z +
+            parentWorld[12],
+        parentWorld[1] * localPosition.x +
+            parentWorld[5] * localPosition.y +
+            parentWorld[9] * localPosition.z +
+            parentWorld[13],
+        parentWorld[2] * localPosition.x +
+            parentWorld[6] * localPosition.y +
+            parentWorld[10] * localPosition.z +
+            parentWorld[14],
+    ];
+
+    assert.ok(Math.abs(movedWorld[0] - startWorld[0] - 1) < 1e-10);
+    assert.ok(Math.abs(movedWorld[1] - startWorld[1]) < 1e-10);
+    assert.ok(Math.abs(movedWorld[2] - startWorld[2]) < 1e-10);
+    drag.Cancel();
+});
 
 test("creates entities and supports undo and redo", async (context) => {
     const { scene, history, selection, controller } = CreateHarness(context);

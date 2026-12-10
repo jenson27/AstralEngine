@@ -2,13 +2,14 @@
 
 ## Purpose
 
-The math module provides vector, matrix, quaternion, and bounds classes, plus vector-input validation, for transforms, cameras, graphics, and physics. Runtime code holds these class objects; scene JSON, cooked collider files, and GPU buffers keep plain numbers, and conversion happens at a few named seams. The module does not own scene transform or camera state; the `Transform` component and camera systems own that state, while the renderer consumes the resulting matrices. See [Transform](../components/TRANSFORM_README.md) and [Camera](../components/graphics/CAMERA_README.md) for context.
+The math module provides vector, matrix, quaternion, ray, and bounds classes, plus vector-input validation, for transforms, cameras, graphics, and physics. Runtime code holds these class objects; scene JSON, cooked collider files, and GPU buffers keep plain numbers, and conversion happens at a few named seams. The module does not own scene transform or camera state; the `Transform` component and camera systems own that state, while the renderer consumes the resulting matrices. See [Transform](../components/TRANSFORM_README.md) and [Camera](../components/graphics/CAMERA_README.md) for context.
 
 ## Main parts and responsibilities
 
 | Part | Responsibility |
 | --- | --- |
 | `Vector2` / `Vector3` | Store `x`, `y` (and `z`) and provide vector arithmetic |
+| `Ray3` / `ClosestParameterToLine()` | Store a ray and return the parameter of the nearest point on a line |
 | `Vector3.UnitX` / `UnitY` / `UnitZ` | Shared frozen unit axes; write into a copy instead |
 | `Vector3.FromArray()` / `ToArray()` / `toJSON()` | Convert between vectors and plain arrays |
 | `ReadVector3Array()` | Validate vector input and return a plain-array copy for JSON output |
@@ -34,6 +35,7 @@ The math module provides vector, matrix, quaternion, and bounds classes, plus ve
 | `Matrix4.ViewFromTransform()` / `ViewFromWorld()` | Build a camera view matrix from a transform or a world matrix |
 | `Matrix4.Perspective()` / `Orthographic()` | Build perspective or orthographic projection matrices |
 | `Matrix4.NormalFromWorld()` | Builds a normal matrix from a world matrix |
+| `Matrix4.TransformDirection()` / `TransformDirectionInto()` | Multiply a direction by the upper 3 × 3, ignore translation, and return or write a `Vector3` |
 | `Multiply()` on each matrix class | Returns `this × right` |
 | `Identity()` / `FromArray()` on each matrix class | Create an identity matrix or copy values from an array |
 | `Bounds3.FromPoints()` / `Union()` | Create bounds from points or combine two bounds |
@@ -82,6 +84,14 @@ The math module provides vector, matrix, quaternion, and bounds classes, plus ve
 - The default fallback is `(1, 0)` for `Vector2` and `(1, 0, 0)` for `Vector3`
 - `Lerp` uses `start + (end - start) * alpha`; it does not clamp `alpha`, so values outside `[0, 1]` extrapolate
 - `GetAxis()` and `SetAxis()` throw `RangeError` for an axis outside the vector
+
+## Rays
+
+- `Ray3` stores its `origin` and `direction` vectors; defaults are `(0, 0, 0)` and `(0, 0, -1)`
+- `ClosestParameterToLine(lineOrigin, lineDirection)` returns `t` for `lineOrigin + lineDirection * t`, at the closest point between the line and the ray's direction line
+- It returns `null` when the direction vectors are nearly parallel, including a zero-length direction
+- Scaling either direction leaves the closest point unchanged; scaling `lineDirection` changes the returned parameter because `t` uses that vector's length
+- The closest-point calculation uses the infinite line along the ray direction; it does not clamp the closest pair to the ray's forward half
 
 ## Bounds operations
 
@@ -139,6 +149,7 @@ The math module provides vector, matrix, quaternion, and bounds classes, plus ve
 
 - `src/math/vector2.js`
 - `src/math/vector3.js`
+- `src/math/ray3.js`
 - `src/math/quaternion.js`
 - `src/math/matrix2.js`
 - `src/math/matrix3.js`

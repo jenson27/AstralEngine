@@ -2,6 +2,7 @@ import { Transform } from "../components/transform.js";
 import { Parent } from "../components/parent.js";
 import { CameraController } from "../components/graphics/camera-controller.js";
 import { Matrix4 } from "../math/matrix4.js";
+import { Vector3 } from "../math/vector3.js";
 
 const requiredActionNames = [
     "moveForward",
@@ -34,6 +35,8 @@ export class CameraControlSystem {
         this._parentWorldMatrix = new Matrix4();
         this._inverseParentWorldMatrix = new Matrix4();
         this._matrixScratch = new Matrix4();
+        this._worldDelta = new Vector3();
+        this._localDelta = new Vector3();
         this._forwardDirection = { x: 0, z: 0 };
     }
 
@@ -232,19 +235,12 @@ export class CameraControlSystem {
             this._inverseParentWorldMatrix,
         );
 
-        const inverseParent = this._inverseParentWorldMatrix.elements;
-        transform.position.x +=
-            inverseParent[0] * worldDeltaX +
-            inverseParent[4] * worldDeltaY +
-            inverseParent[8] * worldDeltaZ;
-        transform.position.y +=
-            inverseParent[1] * worldDeltaX +
-            inverseParent[5] * worldDeltaY +
-            inverseParent[9] * worldDeltaZ;
-        transform.position.z +=
-            inverseParent[2] * worldDeltaX +
-            inverseParent[6] * worldDeltaY +
-            inverseParent[10] * worldDeltaZ;
+        this._worldDelta.Set(worldDeltaX, worldDeltaY, worldDeltaZ);
+        this._inverseParentWorldMatrix.TransformDirectionInto(
+            this._worldDelta,
+            this._localDelta,
+        );
+        transform.position.AddInto(this._localDelta, transform.position);
     }
 
     _BuildWorldMatrix(scene, entityId, outputMatrix) {

@@ -18,6 +18,12 @@ function Clamp(value, minimum, maximum) {
     return Math.max(minimum, Math.min(maximum, value));
 }
 
+function RequireViewportSize(width, height) {
+    if (!(width > 0) || !(height > 0)) {
+        throw new RangeError("Viewport size must be greater than zero.");
+    }
+}
+
 export class EditorCamera {
     constructor({
         position,
@@ -55,6 +61,7 @@ export class EditorCamera {
         this._right = new Vector3(1, 0, 0);
         this._up = new Vector3(0, 1, 0);
         this._scratch = new Vector3();
+        this._projectionScratch = new Vector3();
         this._worldMatrix = new Matrix4();
 
         this._camera = new Camera();
@@ -65,6 +72,7 @@ export class EditorCamera {
             nearPlane: 0.1,
             farPlane: 1000,
         });
+        this._tanHalfFieldOfView = Math.tan(this._camera.fieldOfView / 2);
 
         this._UpdateBasis();
         this._UpdatePivotFromPosition();
@@ -138,15 +146,7 @@ export class EditorCamera {
     }
 
     Pan(deltaX, deltaY, viewportHeight) {
-        if (!(viewportHeight > 0)) {
-            throw new RangeError("Viewport height must be greater than zero.");
-        }
-
-        const unitsPerPixel =
-            (2 *
-                this._focusDistance *
-                Math.tan(this._camera.fieldOfView / 2)) /
-            viewportHeight;
+        const unitsPerPixel = this.GetWorldUnitsPerPixel(this._focusDistance, viewportHeight);
         const horizontal = -deltaX * unitsPerPixel;
         const vertical = deltaY * unitsPerPixel;
 
@@ -220,6 +220,105 @@ export class EditorCamera {
         this._pivot.CopyFrom(point);
         this._focusDistance = FRAME_DISTANCE;
         this._UpdatePositionFromPivot();
+    }
+
+    ScreenPointToRayInto(
+        screenX,
+        screenY,
+        viewportWidth,
+        viewportHeight,
+        outRay,
+    ) {
+        RequireViewportSize(viewportWidth, viewportHeight);
+
+        const ndcX = (2 * screenX) / viewportWidth - 1;
+        const ndcY = 1 - (2 * screenY) / viewportHeight;
+        const aspect = viewportWidth / viewportHeight;
+        const horizontal =
+            ndcX * this._tanHalfFieldOfView * aspect;
+        const vertical = ndcY * this._tanHalfFieldOfView;
+
+        this._projectionScratch.Set(
+            this._forward.x +
+                this._right.x * horizontal +
+                this._up.x * vertical,
+            this._forward.y +
+                this._right.y * horizontal +
+                this._up.y * vertical,
+            this._forward.z +
+                this._right.z * horizontal +
+                this._up.z * vertical,
+        );
+        this._projectionScratch.NormalizeInto(
+            outRay.direction,
+            this._forward,
+        );
+        outRay.origin.CopyFrom(this._position);
+        return outRay;
+    }
+
+    GetViewDepth(point) {
+        const offsetX = point.x - this._position.x;
+        const offsetY = point.y - this._position.y;
+        const offsetZ = point.z - this._position.z;
+
+        return (
+            offsetX * this._forward.x +
+            offsetY * this._forward.y +
+            offsetZ * this._forward.z
+        );
+    }
+
+    GetWorldUnitsPerPixel(viewDepth, viewportHeight) {
+        if (!(viewportHeight > 0)) {
+            throw new RangeError(
+                "Viewport size must be greater than zero.",
+            );
+        }
+
+        return (
+            (2 * viewDepth * this._tanHalfFieldOfView) /
+            viewportHeight
+        );
+    }
+
+    WorldToScreenInto(
+        point,
+        viewportWidth,
+        viewportHeight,
+        outScreen,
+    ) {
+        RequireViewportSize(viewportWidth, viewportHeight);
+
+        const offsetX = point.x - this._position.x;
+        const offsetY = point.y - this._position.y;
+        const offsetZ = point.z - this._position.z;
+        const depth =
+            offsetX * this._forward.x +
+            offsetY * this._forward.y +
+            offsetZ * this._forward.z;
+
+        if (!(depth > this._camera.nearPlane)) {
+            return false;
+        }
+
+        const aspect = viewportWidth / viewportHeight;
+        const x =
+            (offsetX * this._right.x +
+                offsetY * this._right.y +
+                offsetZ * this._right.z) /
+            (depth * this._tanHalfFieldOfView * aspect);
+        const y =
+            (offsetX * this._up.x +
+                offsetY * this._up.y +
+                offsetZ * this._up.z) /
+            (depth * this._tanHalfFieldOfView);
+
+        outScreen.Set(
+            ((x + 1) / 2) * viewportWidth,
+            ((1 - y) / 2) * viewportHeight,
+        );
+        return true;
     }
 
     GetView() {

@@ -3,6 +3,7 @@ import { Transform } from "../../components/transform.js";
 import { Vector3 } from "../../math/vector3.js";
 import { EditorCameraFlyLoop } from "./editor-camera-fly-loop.js";
 import { PlayModeState } from "../scene/editor-play-mode-controller.js";
+import { GetCanvasWindow, SetEventListeners } from "./viewport-input.js";
 
 const WHEEL_OPTIONS = { passive: false };
 
@@ -93,16 +94,6 @@ function ResolveAnimationFrame(
     requestAnimationFrame,
     cancelAnimationFrame,
 ) {
-    if (
-        !window ||
-        typeof window.addEventListener !== "function" ||
-        typeof window.removeEventListener !== "function"
-    ) {
-        throw new TypeError(
-            "EditorCameraInput requires a canvas window.",
-        );
-    }
-
     const requestFrame =
         requestAnimationFrame ??
         window.requestAnimationFrame?.bind(window);
@@ -142,7 +133,7 @@ export class EditorCameraInput {
             logger,
         });
 
-        const window = canvas.ownerDocument?.defaultView;
+        const window = GetCanvasWindow(canvas, "EditorCameraInput");
         const { requestFrame, cancelFrame } = ResolveAnimationFrame(
             window,
             requestAnimationFrame,
@@ -193,7 +184,7 @@ export class EditorCameraInput {
         }
 
         this._hasMounted = true;
-        this._SetEventListeners(true);
+        SetEventListeners(this._eventListeners, true);
         this._unsubscribePlayMode = this._playMode.Subscribe(
             this._onPlayModeChange,
         );
@@ -212,19 +203,9 @@ export class EditorCameraInput {
             return;
         }
 
-        this._SetEventListeners(false);
+        SetEventListeners(this._eventListeners, false);
         this._unsubscribePlayMode?.();
         this._unsubscribePlayMode = null;
-    }
-
-    _SetEventListeners(shouldAdd) {
-        for (const [target, type, handler, options] of this._eventListeners) {
-            if (shouldAdd) {
-                target.addEventListener(type, handler, options);
-            } else {
-                target.removeEventListener(type, handler, options);
-            }
-        }
     }
 
     _HandlePointerDown(event) {

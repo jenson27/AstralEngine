@@ -3,6 +3,8 @@ import test from "node:test";
 import { Camera } from "../../src/components/graphics/camera.js";
 import { EditorCamera } from "../../src/editor/viewport/editor-camera.js";
 import { Matrix4 } from "../../src/math/matrix4.js";
+import { Ray3 } from "../../src/math/ray3.js";
+import { Vector2 } from "../../src/math/vector2.js";
 import { Vector3 } from "../../src/math/vector3.js";
 
 const MAX_PITCH = Math.PI / 2 - 0.01;
@@ -41,6 +43,15 @@ function AssertMatrixClose(actual, expected, tolerance = 1e-6) {
             `Expected matrix value ${actualElements[index]} to be close to ${expectedElements[index]}.`,
         );
     }
+}
+
+function AssertVector2Close(actual, expected, tolerance = 1e-6) {
+    assert.ok(
+        Math.abs(actual.x - expected.x) <= tolerance,
+    );
+    assert.ok(
+        Math.abs(actual.y - expected.y) <= tolerance,
+    );
 }
 
 function AssertWorldMatrixMatchesCamera(camera) {
@@ -372,4 +383,177 @@ test("pose changes update the cached world matrix in place", () => {
         assert.strictEqual(view.worldMatrix, worldMatrix);
         AssertWorldMatrixMatchesCamera(camera);
     }
+});
+
+test("ScreenPointToRayInto maps the center and corner pixels", () => {
+    const camera = CreateCamera({
+        position: new Vector3(1, 2, 3),
+        yaw: 0.4,
+        pitch: -0.2,
+    });
+    const ray = new Ray3();
+
+    assert.strictEqual(
+        camera.ScreenPointToRayInto(400, 300, 800, 600, ray),
+        ray,
+    );
+    AssertVectorClose(ray.origin, camera.Position);
+    AssertVectorClose(ray.direction, camera.Forward);
+
+    camera.ScreenPointToRayInto(0, 0, 800, 600, ray);
+
+    const right = new Vector3(
+        Math.cos(camera.Yaw),
+        0,
+        -Math.sin(camera.Yaw),
+    );
+    const up = right.Cross(camera.Forward);
+    const tanHalf = Math.tan(Math.PI / 6);
+    const expectedDirection = camera.Forward
+        .Add(right.Scale(-tanHalf * (800 / 600)))
+        .Add(up.Scale(tanHalf))
+        .Normalize();
+
+    AssertVectorClose(ray.direction, expectedDirection);
+});
+
+test("WorldToScreenInto projects forward points and round-trips screen rays", () => {
+    const camera = CreateCamera({
+        position: new Vector3(1, 2, 3),
+        yaw: 0.4,
+        pitch: -0.2,
+    });
+    const screen = new Vector2();
+    const forwardPoint = camera.Position.Add(
+        camera.Forward.Scale(10),
+    );
+
+    assert.equal(
+        camera.WorldToScreenInto(forwardPoint, 800, 600, screen),
+        true,
+    );
+    AssertVector2Close(screen, new Vector2(400, 300));
+    assert.ok(
+        Math.abs(camera.GetViewDepth(forwardPoint) - 10) <= 1e-6,
+    );
+
+    const ray = new Ray3();
+    camera.ScreenPointToRayInto(123, 456, 800, 600, ray);
+    const pointOnRay = ray.origin.Add(ray.direction.Scale(7));
+
+    assert.equal(
+        camera.WorldToScreenInto(pointOnRay, 800, 600, screen),
+        true,
+    );
+    AssertVector2Close(screen, new Vector2(123, 456));
+});
+
+test("WorldToScreenInto rejects points behind the near plane", () => {
+    const camera = CreateCamera({
+        position: new Vector3(1, 2, 3),
+        yaw: 0.4,
+        pitch: -0.2,
+    });
+    const position = camera.Position;
+    const forward = camera.Forward;
+    const screen = new Vector2();
+
+    assert.equal(
+        camera.WorldToScreenInto(
+            position.Subtract(forward),
+            800,
+            600,
+            screen,
+        ),
+        false,
+    );
+    assert.equal(
+        camera.WorldToScreenInto(
+            position.Add(forward.Scale(0.05)),
+            800,
+            600,
+            screen,
+        ),
+        false,
+    );
+});
+
+test("GetWorldUnitsPerPixel uses the perspective field of view", () => {
+    const camera = CreateCamera();
+    const expected = (2 * 10 * Math.tan(Math.PI / 6)) / 600;
+
+    assert.equal(camera.GetWorldUnitsPerPixel(10, 600), expected);
+});
+
+test("projection helpers reject invalid viewport sizes", () => {
+    const camera = CreateCamera();
+    const ray = new Ray3();
+    const screen = new Vector2();
+    const point = new Vector3(0, 0, -10);
+    const error = {
+        name: "RangeError",
+        message: "Viewport size must be greater than zero.",
+    };
+
+    for (const [width, height] of [[0, 600], [800, 0]]) {
+        assert.throws(
+            () => camera.ScreenPointToRayInto(
+                0,
+                0,
+                width,
+                height,
+                ray,
+            ),
+            error,
+        );
+        assert.throws(
+            () => camera.WorldToScreenInto(
+                point,
+                width,
+                height,
+                screen,
+            ),
+            error,
+        );
+    }
+
+    assert.throws(
+        () => camera.GetWorldUnitsPerPixel(10, 0),
+        error,
+    );
+});
+
+test("projection helpers leave the camera pose and world matrix unchanged", () => {
+    const camera = CreateCamera({
+        position: new Vector3(1, 2, 3),
+        yaw: 0.4,
+        pitch: -0.2,
+    });
+    const view = camera.GetView();
+    const worldMatrix = view.worldMatrix;
+    const matrixBefore = Array.from(worldMatrix.elements);
+    const positionBefore = camera.Position;
+    const pivotBefore = camera.Pivot;
+    const forwardBefore = camera.Forward;
+    const ray = new Ray3();
+    const screen = new Vector2();
+
+    camera.ScreenPointToRayInto(123, 456, 800, 600, ray);
+    camera.GetViewDepth(
+        positionBefore.Add(forwardBefore.Scale(10)),
+    );
+    camera.GetWorldUnitsPerPixel(10, 600);
+    camera.WorldToScreenInto(
+        positionBefore.Add(forwardBefore.Scale(10)),
+        800,
+        600,
+        screen,
+    );
+
+    assert.strictEqual(camera.GetView(), view);
+    assert.strictEqual(view.worldMatrix, worldMatrix);
+    assert.deepEqual(Array.from(worldMatrix.elements), matrixBefore);
+    AssertVectorClose(camera.Position, positionBefore);
+    AssertVectorClose(camera.Pivot, pivotBefore);
+    AssertVectorClose(camera.Forward, forwardBefore);
 });

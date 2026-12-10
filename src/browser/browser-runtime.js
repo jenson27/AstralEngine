@@ -181,6 +181,8 @@ export class BrowserRuntime {
                 this._renderer.SetSceneGridVisible(visible),
             SetSceneGridCellSize: (cellSize) =>
                 this._renderer.SetSceneGridCellSize(cellSize),
+            SetTransformGizmoSource: (source) =>
+                this._renderer.SetTransformGizmoSource(source),
         });
     }
 

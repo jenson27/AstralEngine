@@ -1,5 +1,8 @@
 import { Parent } from "../../components/parent.js";
 import { Transform } from "../../components/transform.js";
+import { Matrix4 } from "../../math/matrix4.js";
+import { Vector3 } from "../../math/vector3.js";
+import { EditorTransformDragSession } from "./editor-transform-drag-session.js";
 
 export class EditorSceneAuthoringController {
     constructor({
@@ -35,6 +38,32 @@ export class EditorSceneAuthoringController {
 
     get IsBusy() {
         return this._history.IsBusy || this._pendingOperations > 0;
+    }
+
+    BeginTransformDrag(scene, entityId) {
+        this._PrepareEdit(scene);
+
+        const entityManager = scene.EntityManager;
+        const transform = entityManager.GetComponent(entityId, Transform);
+        if (!transform) {
+            throw new Error("Entity must have a Transform component.");
+        }
+
+        const startWorldPosition = Vector3.FromArray(transform.WorldMatrix.elements, 12);
+        const inverseParentWorld = this._GetInverseParentWorld(entityManager, entityId);
+        const session = new EditorTransformDragSession({
+            scene,
+            entityId,
+            transform,
+            startWorldPosition,
+            inverseParentWorld,
+            onEnd: () => (this._pendingOperations -= 1),
+            onCommit: (startState, endPosition) =>
+                this._RecordTransformMove(scene, entityId, startState, endPosition),
+        });
+
+        this._pendingOperations += 1;
+        return session;
     }
 
     CreateEntity() {
@@ -456,6 +485,45 @@ export class EditorSceneAuthoringController {
             throw new Error("Wait for the current editor action to finish.");
         }
         this._history.SetScene(scene);
+    }
+
+    _ApplyTransform(scene, entityId, state) {
+        if (scene !== this._sceneManager.ActiveScene) {
+            throw new Error("Cannot apply history to an inactive scene.");
+        }
+
+        scene.SetTransform(entityId, state);
+    }
+
+    _GetInverseParentWorld(entityManager, entityId) {
+        const parent = entityManager.GetComponent(entityId, Parent);
+        if (!parent) {
+            return null;
+        }
+
+        const parentTransform = entityManager.GetComponent(
+            parent.ParentEntityId,
+            Transform,
+        );
+        return Matrix4.ViewFromWorldInto(
+            parentTransform.WorldMatrix,
+            new Matrix4(),
+        );
+    }
+
+    _RecordTransformMove(scene, entityId, startState, endPosition) {
+        const nextState = {
+            position: endPosition,
+            rotation: startState.rotation,
+            scale: startState.scale,
+        };
+        // The session never changes startState after construction.
+        this._history.RecordApplied({
+            scene,
+            label: "Move Transform",
+            undo: () => this._ApplyTransform(scene, entityId, startState),
+            redo: () => this._ApplyTransform(scene, entityId, nextState),
+        });
     }
 
     _GetComponentAssetIds(scene, entityId, componentType, component) {

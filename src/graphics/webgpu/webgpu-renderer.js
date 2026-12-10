@@ -7,6 +7,7 @@ import { GpuTimingTracker } from "./gpu-timing-tracker.js";
 import { WebGpuResourceCache } from "./webgpu-resource-cache.js";
 import { WebGpuSpriteRenderer } from "./webgpu-sprite-renderer.js";
 import { WebGpuSceneGridRenderer } from "./webgpu-scene-grid-renderer.js";
+import { WebGpuTransformGizmoRenderer } from "./webgpu-transform-gizmo-renderer.js";
 import { CreateWebGpuPipeline } from "./webgpu-pipeline-builder.js";
 import { LoadShaderCode } from "./webgpu-pipeline-helpers.js";
 import { Matrix4 } from "../../math/matrix4.js";
@@ -27,11 +28,11 @@ export class WebGPURenderer {
         canvas,
         memoryTracker = null,
         profiler = null,
-        { enableSceneGrid = false } = {},
+        { enableEditorOverlays = false } = {},
     ) {
-        if (typeof enableSceneGrid !== "boolean") {
+        if (typeof enableEditorOverlays !== "boolean") {
             throw new TypeError(
-                "WebGPURenderer enableSceneGrid must be a boolean.",
+                "WebGPURenderer enableEditorOverlays must be a boolean.",
             );
         }
 
@@ -75,7 +76,8 @@ export class WebGPURenderer {
         this._gpuResourceCache = null;
         this._spriteRenderer = null;
         this._sceneGridRenderer = null;
-        this._isSceneGridEnabled = enableSceneGrid;
+        this._transformGizmoRenderer = null;
+        this._areEditorOverlaysEnabled = enableEditorOverlays;
         this._drawItems = [];
         this._frameBindGroupLayout = null;
         this._transformBindGroupLayout = null;
@@ -118,7 +120,7 @@ export class WebGPURenderer {
         this._CreateResourceCache(pipelineResources);
         // Sequential, so Shutdown() never runs while a sub-renderer is still creating buffers.
         await this._InitializeSpriteRenderer(signal);
-        await this._InitializeSceneGridRenderer(signal);
+        await this._InitializeEditorOverlayRenderers(signal);
         this._InitializeFrameResources();
         this._InitializeTransformResources();
     }
@@ -193,8 +195,8 @@ export class WebGPURenderer {
         ThrowIfAborted(signal);
     }
 
-    async _InitializeSceneGridRenderer(signal) {
-        if (!this._isSceneGridEnabled) {
+    async _InitializeEditorOverlayRenderers(signal) {
+        if (!this._areEditorOverlaysEnabled) {
             return;
         }
 
@@ -205,6 +207,15 @@ export class WebGPURenderer {
             ...this._gpuResourceCallbacks,
         });
         await this._sceneGridRenderer.Initialize({ signal });
+        ThrowIfAborted(signal);
+
+        this._transformGizmoRenderer = new WebGpuTransformGizmoRenderer({
+            device: this._device,
+            format: this._format,
+            depthFormat: this._depthFormat,
+            ...this._gpuResourceCallbacks,
+        });
+        await this._transformGizmoRenderer.Initialize({ signal });
         ThrowIfAborted(signal);
     }
 
@@ -351,6 +362,11 @@ export class WebGPURenderer {
             projectionMatrix,
             frameLighting.cameraPosition,
         );
+        this._transformGizmoRenderer?.SetFrame(
+            viewMatrix,
+            projectionMatrix,
+            frameLighting.cameraPosition,
+        );
         this._PruneRenderResources(
             activeResources.meshes,
             activeResources.materials,
@@ -369,21 +385,27 @@ export class WebGPURenderer {
     }
 
     SetSceneGridVisible(visible) {
-        this._RequireSceneGridRenderer().SetVisible(visible);
+        this._RequireEditorOverlay(this._sceneGridRenderer).SetVisible(visible);
     }
 
     SetSceneGridCellSize(cellSize) {
-        this._RequireSceneGridRenderer().SetCellSize(cellSize);
+        this._RequireEditorOverlay(this._sceneGridRenderer).SetCellSize(cellSize);
     }
 
-    _RequireSceneGridRenderer() {
-        if (!this._isSceneGridEnabled) {
-            throw new Error("Scene grid is not enabled for this renderer.");
+    SetTransformGizmoSource(source) {
+        this._RequireEditorOverlay(this._transformGizmoRenderer).SetSource(source);
+    }
+
+    _RequireEditorOverlay(overlayRenderer) {
+        if (!this._areEditorOverlaysEnabled) {
+            throw new Error(
+                "Editor overlays are not enabled for this renderer.",
+            );
         }
-        if (!this._sceneGridRenderer) {
+        if (overlayRenderer === null) {
             throw new Error("Renderer is not initialized.");
         }
-        return this._sceneGridRenderer;
+        return overlayRenderer;
     }
 
     _ReadFrameLighting(lighting) {
@@ -504,6 +526,7 @@ export class WebGPURenderer {
         this._drawItems.length = 0;
         this._spriteRenderer?.ClearRenderItems();
         this._sceneGridRenderer?.ClearFrame();
+        this._transformGizmoRenderer?.ClearFrame();
         this._PruneRenderResources(
             EMPTY_RESOURCE_SET,
             EMPTY_RESOURCE_SET,
@@ -667,10 +690,11 @@ export class WebGPURenderer {
         const commandEncoder = this._device.createCommandEncoder();
         const renderPass = this._BeginFramePass(commandEncoder, timingFrame);
 
-        // Opaque meshes first, then the editor grid, then alpha-blended sprites.
+        // Opaque meshes, the editor grid, alpha-blended sprites, then the transform gizmo on top.
         this._DrawMeshes(renderPass);
         this._sceneGridRenderer?.Draw(renderPass);
         this._spriteRenderer?.Draw(renderPass);
+        this._transformGizmoRenderer?.Draw(renderPass);
         renderPass.end();
 
         this._SubmitFrame(commandEncoder, timingFrame, frameNumber);
@@ -747,6 +771,8 @@ export class WebGPURenderer {
         this._gpuTimingTracker.Destroy();
         this._spriteRenderer?.Dispose();
         this._spriteRenderer = null;
+        this._transformGizmoRenderer?.Dispose();
+        this._transformGizmoRenderer = null;
         this._sceneGridRenderer?.Dispose();
         this._sceneGridRenderer = null;
         this._gpuResourceCache?.Dispose();

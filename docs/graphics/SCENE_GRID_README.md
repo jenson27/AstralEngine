@@ -27,11 +27,11 @@ The scene grid draws a world-space reference grid in the editor viewport. `WebGp
 
 ## Renderer controls
 
-- `WebGPURenderer` accepts `{ enableSceneGrid }`; the value must be a boolean and defaults to `false`
+- `WebGPURenderer` accepts `{ enableEditorOverlays }`; the value must be a boolean and defaults to `false`
 - `StartBrowserEditor()` enables the grid for its renderer
 - `SetSceneGridVisible(visible)` requires a boolean
 - `SetSceneGridCellSize(cellSize)` requires a positive finite number
-- Both setter methods throw if the grid is not enabled for that renderer
+- Both setter methods throw `Editor overlays are not enabled for this renderer.` if overlays are not enabled
 - Both setter methods throw `Renderer is not initialized.` until `WebGPURenderer.Initialize()` creates the grid renderer
 - The browser game starts with the grid disabled unless its caller opts in
 

@@ -48,6 +48,9 @@ function CreateRuntimeFixture({
         SetSceneGridCellSize(cellSize) {
             calls.push(["renderer.scene-grid-cell-size", cellSize]);
         },
+        SetTransformGizmoSource(source) {
+            calls.push(["renderer.transform-gizmo-source", source]);
+        },
         ClearRenderItems() {
             calls.push("renderer.clear");
         },
@@ -209,6 +212,23 @@ test("editor grid capabilities forward settings to the renderer", async () => {
         ],
     );
 
+    await fixture.runtime.Dispose();
+});
+
+test("editor transform gizmo capability forwards its source to the renderer", async () => {
+    const fixture = CreateRuntimeFixture();
+    await fixture.runtime.Start();
+    const editorCapabilities = fixture.runtime.GetEditorCapabilities();
+    const source = () => null;
+
+    editorCapabilities.SetTransformGizmoSource(source);
+
+    assert.deepEqual(
+        fixture.calls.filter(
+            ([name]) => name === "renderer.transform-gizmo-source",
+        ),
+        [["renderer.transform-gizmo-source", source]],
+    );
     await fixture.runtime.Dispose();
 });
 

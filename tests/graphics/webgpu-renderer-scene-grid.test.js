@@ -238,11 +238,11 @@ test("default renderer does not load the grid shader and rejects grid settings",
     );
     assert.throws(
         () => renderer.SetSceneGridVisible(true),
-        { message: "Scene grid is not enabled for this renderer." },
+        { message: "Editor overlays are not enabled for this renderer." },
     );
     assert.throws(
         () => renderer.SetSceneGridCellSize(1),
-        { message: "Scene grid is not enabled for this renderer." },
+        { message: "Editor overlays are not enabled for this renderer." },
     );
 
     renderer.Shutdown();
@@ -250,7 +250,7 @@ test("default renderer does not load the grid shader and rejects grid settings",
 
 test("enabled renderer requires its grid renderer before setting grid values", (context) => {
     const environment = InstallWebGpuEnvironment(context);
-    const renderer = CreateRenderer(environment, { enableSceneGrid: true });
+    const renderer = CreateRenderer(environment, { enableEditorOverlays: true });
 
     assert.throws(
         () => renderer.SetSceneGridVisible(true),
@@ -270,14 +270,14 @@ test("renderer validates the grid option and setter values", async (context) => 
             CreateCanvas(environment.contextObject),
             environment.memoryTracker,
             null,
-            { enableSceneGrid: 1 },
+            { enableEditorOverlays: 1 },
         ),
         {
-            message: "WebGPURenderer enableSceneGrid must be a boolean.",
+            message: "WebGPURenderer enableEditorOverlays must be a boolean.",
         },
     );
 
-    const renderer = CreateRenderer(environment, { enableSceneGrid: true });
+    const renderer = CreateRenderer(environment, { enableEditorOverlays: true });
     await renderer.Initialize();
     assert.throws(
         () => renderer.SetSceneGridVisible("true"),
@@ -320,7 +320,7 @@ test("SetRenderItems rejects a view matrix that is not a Matrix4", async (contex
 
 test("enabled but hidden grid is not drawn", async (context) => {
     const environment = InstallWebGpuEnvironment(context);
-    const renderer = CreateRenderer(environment, { enableSceneGrid: true });
+    const renderer = CreateRenderer(environment, { enableEditorOverlays: true });
     await renderer.Initialize();
 
     renderer.SetRenderItems([], identityMatrix, identityMatrix, {
@@ -337,7 +337,7 @@ test("enabled but hidden grid is not drawn", async (context) => {
 
 test("visible grid draws between meshes and sprites", async (context) => {
     const environment = InstallWebGpuEnvironment(context);
-    const renderer = CreateRenderer(environment, { enableSceneGrid: true });
+    const renderer = CreateRenderer(environment, { enableEditorOverlays: true });
     await renderer.Initialize();
     renderer.SetSceneGridVisible(true);
 
@@ -360,7 +360,7 @@ test("visible grid draws between meshes and sprites", async (context) => {
 
 test("scene grid uses the default cell size when no size is set", async (context) => {
     const environment = InstallWebGpuEnvironment(context);
-    const renderer = CreateRenderer(environment, { enableSceneGrid: true });
+    const renderer = CreateRenderer(environment, { enableEditorOverlays: true });
     await renderer.Initialize();
 
     renderer.SetRenderItems([], identityMatrix, identityMatrix, {
@@ -378,7 +378,7 @@ test("scene grid uses the default cell size when no size is set", async (context
 
 test("scene grid cell size can be set after initialization", async (context) => {
     const environment = InstallWebGpuEnvironment(context);
-    const renderer = CreateRenderer(environment, { enableSceneGrid: true });
+    const renderer = CreateRenderer(environment, { enableEditorOverlays: true });
     await renderer.Initialize();
     renderer.SetSceneGridCellSize(0.5);
 
@@ -397,7 +397,7 @@ test("scene grid cell size can be set after initialization", async (context) => 
 
 test("clearing render items prevents the visible grid from drawing", async (context) => {
     const environment = InstallWebGpuEnvironment(context);
-    const renderer = CreateRenderer(environment, { enableSceneGrid: true });
+    const renderer = CreateRenderer(environment, { enableEditorOverlays: true });
     await renderer.Initialize();
     renderer.SetSceneGridVisible(true);
     renderer.SetRenderItems([], identityMatrix, identityMatrix, {
@@ -416,7 +416,7 @@ test("clearing render items prevents the visible grid from drawing", async (cont
 
 test("shutdown releases all tracked resources when the grid is enabled", async (context) => {
     const environment = InstallWebGpuEnvironment(context);
-    const renderer = CreateRenderer(environment, { enableSceneGrid: true });
+    const renderer = CreateRenderer(environment, { enableEditorOverlays: true });
     await renderer.Initialize();
 
     renderer.Shutdown();

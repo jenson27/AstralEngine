@@ -47,7 +47,7 @@ async function CreateRunningRuntime({
     isSimulationEnabled = null,
     getViewCamera = null,
     shouldLockPointer = () => true,
-    enableSceneGrid = false,
+    enableEditorOverlays = false,
     shouldDeferManifestReload = () => false,
     onManifestReloadDeferred = () => {},
     onManifestReloaded = () => {},
@@ -59,7 +59,7 @@ async function CreateRunningRuntime({
         canvas,
         memoryTracker,
         profiler,
-        { enableSceneGrid },
+        { enableEditorOverlays },
     );
     const runtime = new BrowserRuntime({
         platform,
@@ -130,7 +130,7 @@ export async function StartBrowserGame(options) {
 export async function StartBrowserEditor(options) {
     const runtime = await CreateRunningRuntime({
         ...options,
-        enableSceneGrid: true,
+        enableEditorOverlays: true,
     });
     return Object.freeze({
         ...runtime.GetEditorCapabilities(),

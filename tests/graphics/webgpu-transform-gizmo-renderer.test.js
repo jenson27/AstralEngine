@@ -1,0 +1,444 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { CreateArrowPositions } from "../../src/graphics/primitives/arrow.js";
+import {
+    WebGpuTransformGizmoRenderer,
+} from "../../src/graphics/webgpu/webgpu-transform-gizmo-renderer.js";
+import { Matrix4 } from "../../src/math/matrix4.js";
+import { Vector3 } from "../../src/math/vector3.js";
+
+function InstallWebGpuEnvironment(context) {
+    const previous = new Map(
+        ["fetch", "GPUBufferUsage", "GPUShaderStage"].map((name) => [
+            name,
+            Object.getOwnPropertyDescriptor(globalThis, name),
+        ]),
+    );
+    const bufferDescriptors = [];
+    const bindGroupDescriptors = [];
+    const buffers = [];
+    const destroyCalls = [];
+    const fetchCalls = [];
+    const pipeline = {};
+    const pipelineLayout = {};
+    const frameBindGroupLayout = {};
+    const frameBindGroup = {};
+    const shaderModule = {};
+    const trackCalls = [];
+    const writeCalls = [];
+
+    Object.defineProperty(globalThis, "fetch", {
+        configurable: true,
+        value: async (url, options) => {
+            fetchCalls.push({ url, options });
+            return { ok: true, status: 200, text: async () => "shader code" };
+        },
+    });
+    Object.defineProperty(globalThis, "GPUBufferUsage", {
+        configurable: true,
+        value: { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 },
+    });
+    Object.defineProperty(globalThis, "GPUShaderStage", {
+        configurable: true,
+        value: { VERTEX: 1 },
+    });
+
+    context.after(() => {
+        for (const [name, descriptor] of previous) {
+            if (descriptor) {
+                Object.defineProperty(globalThis, name, descriptor);
+            } else {
+                Reflect.deleteProperty(globalThis, name);
+            }
+        }
+    });
+
+    const device = {
+        queue: {
+            writeBuffer(buffer, offset, data) {
+                writeCalls.push({
+                    buffer,
+                    offset,
+                    data: new Float32Array(data),
+                });
+            },
+        },
+        createShaderModule() {
+            return shaderModule;
+        },
+        createBindGroupLayout() {
+            return frameBindGroupLayout;
+        },
+        createPipelineLayout() {
+            return pipelineLayout;
+        },
+        async createRenderPipelineAsync() {
+            return pipeline;
+        },
+        createBuffer(descriptor) {
+            bufferDescriptors.push(descriptor);
+            const buffer = { id: buffers.length };
+            buffers.push(buffer);
+            return buffer;
+        },
+        createBindGroup(descriptor) {
+            bindGroupDescriptors.push(descriptor);
+            return frameBindGroup;
+        },
+    };
+
+    return {
+        bindGroupDescriptors,
+        bufferDescriptors,
+        buffers,
+        destroyCalls,
+        device,
+        fetchCalls,
+        frameBindGroup,
+        frameBindGroupLayout,
+        pipeline,
+        pipelineLayout,
+        shaderModule,
+        trackCalls,
+        writeCalls,
+    };
+}
+
+function CreateRenderer(environment, logger = { Error() {} }) {
+    const memoryTokens = [];
+    const renderer = new WebGpuTransformGizmoRenderer({
+        device: environment.device,
+        format: "bgra8unorm",
+        depthFormat: "depth24plus",
+        trackGpuResource(...args) {
+            environment.trackCalls.push(args);
+            const token = { index: memoryTokens.length };
+            memoryTokens.push(token);
+            return token;
+        },
+        destroyGpuResource(buffer, token) {
+            environment.destroyCalls.push([buffer, token]);
+        },
+        logger,
+    });
+    return { memoryTokens, renderer };
+}
+
+function CreateRenderPass(calls) {
+    return {
+        setPipeline(pipeline) {
+            calls.push(["setPipeline", pipeline]);
+        },
+        setBindGroup(index, bindGroup) {
+            calls.push(["setBindGroup", index, bindGroup]);
+        },
+        setVertexBuffer(slot, buffer) {
+            calls.push(["setVertexBuffer", slot, buffer]);
+        },
+        draw(...args) {
+            calls.push(["draw", ...args]);
+        },
+    };
+}
+
+test("initialization creates and tracks both buffers and uploads arrow positions once", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const { memoryTokens, renderer } = CreateRenderer(environment);
+
+    await renderer.Initialize();
+
+    const arrowPositions = CreateArrowPositions();
+    assert.deepEqual(environment.bufferDescriptors, [
+        {
+            size: 192,
+            usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        },
+        {
+            size: arrowPositions.byteLength,
+            usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+        },
+    ]);
+    assert.deepEqual(environment.trackCalls, [
+        ["Transform gizmo frame uniform buffer", "GPUBuffer", 192],
+        [
+            "Transform gizmo arrow vertex buffer",
+            "GPUBuffer",
+            arrowPositions.byteLength,
+        ],
+    ]);
+    assert.equal(environment.writeCalls.length, 1);
+    assert.equal(environment.writeCalls[0].buffer, environment.buffers[1]);
+    assert.equal(environment.writeCalls[0].offset, 0);
+    assert.deepEqual(
+        Array.from(environment.writeCalls[0].data),
+        Array.from(arrowPositions),
+    );
+    assert.deepEqual(environment.bindGroupDescriptors, [
+        {
+            layout: environment.frameBindGroupLayout,
+            entries: [
+                {
+                    binding: 0,
+                    resource: {
+                        buffer: environment.buffers[0],
+                        size: 192,
+                    },
+                },
+            ],
+        },
+    ]);
+
+    renderer.Dispose();
+    assert.equal(memoryTokens.length, 2);
+});
+
+test("initialization rejects an aborted signal before creating buffers", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const { renderer } = CreateRenderer(environment);
+    const reason = new Error("cancelled");
+
+    await assert.rejects(
+        renderer.Initialize({ signal: { aborted: true, reason } }),
+        (error) => error === reason,
+    );
+    await assert.rejects(
+        renderer.Initialize({ signal: { aborted: true } }),
+        { message: "Transform gizmo initialization was aborted." },
+    );
+    assert.deepEqual(environment.bufferDescriptors, []);
+});
+
+test("dispose destroys the uniform and vertex buffers", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const { memoryTokens, renderer } = CreateRenderer(environment);
+    await renderer.Initialize();
+
+    renderer.Dispose();
+
+    assert.deepEqual(environment.destroyCalls, [
+        [environment.buffers[0], memoryTokens[0]],
+        [environment.buffers[1], memoryTokens[1]],
+    ]);
+});
+
+test("dispose does not throw before initialization", (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const { renderer } = CreateRenderer(environment);
+
+    assert.doesNotThrow(() => renderer.Dispose());
+});
+
+test("dispose cleans up after partial initialization", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const { memoryTokens, renderer } = CreateRenderer(environment);
+    const createBuffer = environment.device.createBuffer;
+    const failure = new Error("vertex buffer allocation failed");
+    let createCount = 0;
+    environment.device.createBuffer = (descriptor) => {
+        createCount += 1;
+        if (createCount === 2) {
+            throw failure;
+        }
+        return createBuffer(descriptor);
+    };
+
+    await assert.rejects(renderer.Initialize(), (error) => error === failure);
+    assert.doesNotThrow(() => renderer.Dispose());
+    assert.deepEqual(environment.destroyCalls, [
+        [environment.buffers[0], memoryTokens[0]],
+        [null, null],
+    ]);
+});
+
+test("source must be a function or null", (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const { renderer } = CreateRenderer(environment);
+
+    assert.doesNotThrow(() => renderer.SetSource(() => null));
+    assert.doesNotThrow(() => renderer.SetSource(null));
+    assert.throws(() => renderer.SetSource({}), { name: "TypeError" });
+});
+
+test("draw does nothing without a source or before a frame is set", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const { renderer } = CreateRenderer(environment);
+    await renderer.Initialize();
+    const calls = [];
+
+    renderer.Draw(CreateRenderPass(calls));
+    renderer.SetSource(() => ({}));
+    renderer.Draw(CreateRenderPass(calls));
+
+    assert.deepEqual(calls, []);
+});
+
+test("a null draw state hides the gizmo", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const { renderer } = CreateRenderer(environment);
+    await renderer.Initialize();
+    let sourceCalls = 0;
+    renderer.SetSource(() => {
+        sourceCalls += 1;
+        return null;
+    });
+
+    renderer.SetFrame(
+        Matrix4.Identity(),
+        Matrix4.Identity(),
+        new Vector3(),
+    );
+    const calls = [];
+    renderer.Draw(CreateRenderPass(calls));
+
+    assert.equal(sourceCalls, 1);
+    assert.equal(environment.writeCalls.length, 1);
+    assert.deepEqual(calls, []);
+});
+
+test("frame data is uploaded and axes draw farthest first", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const { renderer } = CreateRenderer(environment);
+    await renderer.Initialize();
+    const viewValues = Array.from({ length: 16 }, (_, index) => index + 1);
+    const projectionValues = Array.from({ length: 16 }, (_, index) => index + 101);
+    renderer.SetSource(() => ({
+        origin: new Vector3(1, 2, 3),
+        axisLength: 0.5,
+        visibleAxes: [true, true, true],
+        highlightedAxis: 1,
+    }));
+
+    renderer.SetFrame(
+        Matrix4.FromArray(viewValues),
+        Matrix4.FromArray(projectionValues),
+        new Vector3(10, 0, 0),
+    );
+    const calls = [];
+    renderer.Draw(CreateRenderPass(calls));
+
+    assert.equal(environment.writeCalls.length, 2);
+    const frame = environment.writeCalls[1].data;
+    assert.deepEqual(Array.from(frame.slice(0, 16)), viewValues);
+    assert.deepEqual(Array.from(frame.slice(16, 32)), projectionValues);
+    assert.deepEqual(Array.from(frame.slice(32, 36)), [1, 2, 3, 0.5]);
+    assert.deepEqual(Array.from(frame.slice(36, 40)), [
+        Math.fround(0.9), 0.25, 0.25, 1,
+    ]);
+    assert.deepEqual(Array.from(frame.slice(40, 44)), [
+        1, Math.fround(0.85), Math.fround(0.2), 1,
+    ]);
+    assert.deepEqual(Array.from(frame.slice(44, 48)), [
+        Math.fround(0.3), 0.5, Math.fround(0.95), 1,
+    ]);
+
+    assert.deepEqual(calls.slice(0, 3), [
+        ["setPipeline", environment.pipeline],
+        ["setBindGroup", 0, environment.frameBindGroup],
+        ["setVertexBuffer", 0, environment.buffers[1]],
+    ]);
+    const draws = calls.filter(([name]) => name === "draw");
+    assert.deepEqual(draws, [
+        ["draw", CreateArrowPositions().length / 3, 1, 0, 2],
+        ["draw", CreateArrowPositions().length / 3, 1, 0, 1],
+        ["draw", CreateArrowPositions().length / 3, 1, 0, 0],
+    ]);
+});
+
+test("equal X and Y sort keys keep X first and Z draws last", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const { renderer } = CreateRenderer(environment);
+    await renderer.Initialize();
+    renderer.SetSource(() => ({
+        origin: new Vector3(0, 0, 0),
+        axisLength: 1,
+        visibleAxes: [true, true, true],
+        highlightedAxis: null,
+    }));
+    const calls = [];
+
+    renderer.SetFrame(
+        Matrix4.Identity(),
+        Matrix4.Identity(),
+        new Vector3(1, 1, 10),
+    );
+    renderer.Draw(CreateRenderPass(calls));
+
+    const draws = calls.filter(([name]) => name === "draw");
+    assert.deepEqual(draws.map((call) => call[4]), [0, 1, 2]);
+});
+
+test("hidden axes are omitted and an all hidden frame does not draw", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const { renderer } = CreateRenderer(environment);
+    await renderer.Initialize();
+    const state = {
+        origin: new Vector3(),
+        axisLength: 1,
+        visibleAxes: [true, false, true],
+        highlightedAxis: null,
+    };
+    renderer.SetSource(() => state);
+    const identity = Matrix4.Identity();
+    const cameraPosition = new Vector3();
+    const calls = [];
+    const renderPass = CreateRenderPass(calls);
+
+    renderer.SetFrame(identity, identity, cameraPosition);
+    renderer.Draw(renderPass);
+    state.visibleAxes = [false, false, false];
+    renderer.SetFrame(identity, identity, cameraPosition);
+    renderer.Draw(renderPass);
+
+    const draws = calls.filter(([name]) => name === "draw");
+    assert.deepEqual(draws.map((call) => call[4]), [0, 2]);
+});
+
+test("a throwing source is logged once and then disabled", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const errors = [];
+    const { renderer } = CreateRenderer(environment, {
+        Error(...args) {
+            errors.push(args);
+        },
+    });
+    await renderer.Initialize();
+    const sourceError = new Error("editor state unavailable");
+    let sourceCalls = 0;
+    renderer.SetSource(() => {
+        sourceCalls += 1;
+        throw sourceError;
+    });
+    const identity = Matrix4.Identity();
+    const cameraPosition = new Vector3();
+
+    renderer.SetFrame(identity, identity, cameraPosition);
+    renderer.SetFrame(identity, identity, cameraPosition);
+
+    assert.equal(sourceCalls, 1);
+    assert.deepEqual(errors, [["Transform gizmo source failed.", sourceError]]);
+});
+
+test("clearing the frame prevents later draws", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const { renderer } = CreateRenderer(environment);
+    await renderer.Initialize();
+    renderer.SetSource(() => ({
+        origin: new Vector3(),
+        axisLength: 1,
+        visibleAxes: [true, false, false],
+        highlightedAxis: null,
+    }));
+    const identity = Matrix4.Identity();
+    const cameraPosition = new Vector3();
+    const calls = [];
+    const renderPass = CreateRenderPass(calls);
+
+    renderer.SetFrame(identity, identity, cameraPosition);
+    renderer.Draw(renderPass);
+    const drawsBeforeClear = calls.filter(([name]) => name === "draw").length;
+    renderer.ClearFrame();
+    renderer.Draw(renderPass);
+
+    assert.equal(drawsBeforeClear, 1);
+    assert.equal(calls.filter(([name]) => name === "draw").length, 1);
+});

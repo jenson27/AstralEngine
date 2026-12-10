@@ -27,6 +27,34 @@ test("builds the same transform matrix from Euler angles and a quaternion", () =
     }
 });
 
+test("transforms directions by rotation and scale without translation", () => {
+    const matrix = Matrix4.FromTRS(
+        new Vector3(100, 200, 300),
+        new Vector3(0, 0, Math.PI / 2),
+        new Vector3(2, 3, 4),
+    );
+
+    const result = matrix.TransformDirection(new Vector3(1, 2, 3));
+
+    assert.ok(Math.abs(result.x + 6) < 1e-6);
+    assert.ok(Math.abs(result.y - 2) < 1e-6);
+    assert.ok(Math.abs(result.z - 12) < 1e-6);
+});
+
+test("transforms a direction when the output aliases the input", () => {
+    const matrix = Matrix4.FromTRS(
+        new Vector3(100, 200, 300),
+        new Vector3(0, 0, Math.PI / 2),
+        new Vector3(2, 3, 4),
+    );
+    const direction = new Vector3(1, 2, 3);
+
+    assert.equal(matrix.TransformDirectionInto(direction, direction), direction);
+    assert.ok(Math.abs(direction.x + 6) < 1e-6);
+    assert.ok(Math.abs(direction.y - 2) < 1e-6);
+    assert.ok(Math.abs(direction.z - 12) < 1e-6);
+});
+
 test("slerps between orientations while keeping a unit quaternion", () => {
     const start = Quaternion.FromEuler(new Vector3());
     const end = Quaternion.FromEuler(new Vector3(1.1, -1.2, 0.7));

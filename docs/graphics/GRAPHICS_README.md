@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The graphics layer defines CPU-side meshes and materials, builds render items from scene components, and renders static PBR-lit geometry and animated billboards through WebGPU. It also draws the editor scene grid. It does not load scene JSON or choose the active scene; the scene and asset systems provide those inputs. See [Directional Light](../components/graphics/DIRECTIONAL_LIGHT_README.md), [Mesh Renderer](../components/graphics/MESH_RENDERER_README.md), [Model Renderer](../components/graphics/MODEL_RENDERER_README.md), [Sprites](SPRITES_README.md), [Scene Grid](SCENE_GRID_README.md), [GLB Assets](GLB_ASSETS_README.md), and [Asset Manager](../core/ASSET_MANAGER_README.md) for context.
+The graphics layer defines CPU-side meshes and materials, builds render items from scene components, and renders static PBR-lit geometry and animated billboards through WebGPU. It also draws the editor scene grid and move gizmo. It does not load scene JSON or choose the active scene; the scene and asset systems provide those inputs. See [Directional Light](../components/graphics/DIRECTIONAL_LIGHT_README.md), [Mesh Renderer](../components/graphics/MESH_RENDERER_README.md), [Model Renderer](../components/graphics/MODEL_RENDERER_README.md), [Sprites](SPRITES_README.md), [Scene Grid](SCENE_GRID_README.md), [Move Gizmo](../editor/MOVE_GIZMO_README.md), [GLB Assets](GLB_ASSETS_README.md), and [Asset Manager](../core/ASSET_MANAGER_README.md) for context.
 
 ## Main parts and responsibilities
 
@@ -16,6 +16,9 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 | `WebGPURenderer` | Uploads mesh, material, and lighting data and submits render commands through WebGPU |
 | `WebGpuSceneGridRenderer` | Draws the editor's world-space reference grid |
 | `CreateWebGpuSceneGridPipeline()` | Creates the scene grid render pipeline |
+| `WebGpuTransformGizmoRenderer` | Draws the editor's flat-color world-axis arrows |
+| `CreateWebGpuTransformGizmoPipeline()` | Creates the transform gizmo pipeline and uniform layout |
+| `WebGPURenderer.SetTransformGizmoSource(source)` | Gives the renderer the editor's draw-state source |
 | `webgpu-pipeline-helpers.js` | Loads shader code and defines the shared alpha blend state |
 | `SpriteAnimationAsset` | Validates sprite sheet data and stores clips, events, and frame actions |
 | `SpriteAnimationLoader` | Loads sprite animation JSON and resolves its texture dependency |
@@ -36,6 +39,8 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 | `primitive-utils.js` | Validates primitive parameters and builds triangle, radial, and cap data |
 | `triangle.wgsl` | Transforms vertices and shades PBR materials with direct directional light |
 | `scene-grid.wgsl` | Draws editor grid lines and axes on the world XZ plane |
+| `CreateArrowPositions()` | Builds the shared Y-axis arrow vertex positions |
+| `transform-gizmo.wgsl` | Maps arrow instances to world axes and outputs flat colors |
 | `mipmap.wgsl` | Samples each texture level to generate the next mip level |
 
 ## Mesh and material data
@@ -96,11 +101,11 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 | Member | Behaviour |
 | --- | --- |
 | `Initialize()` | Requests a WebGPU adapter and device, configures the canvas, loads WGSL, and creates the pipeline and shared resources |
-| `SetRenderItems(renderItems, viewMatrix, projectionMatrix, lighting, spriteRenderItems)` | Validates input, uploads frame and object uniform data, and prepares mesh and sprite resources |
+| `SetRenderItems(renderItems, viewMatrix, projectionMatrix, lighting, spriteRenderItems)` | Validates input, uploads frame and object data, and prepares mesh, sprite, grid, and gizmo state |
 | `WebGpuResourceCache.GetMeshResource()` / `GetTextureResource()` / `GetMaterialBindGroup()` | Return cached resources or create and upload a GPU resource on the first request |
 | `WebGpuResourceCache.Prune()` / `Dispose()` | Release GPU resources that are no longer used or when the renderer shuts down |
 | `EnsureDepthTexture()` | Creates or resizes the depth attachment to match the canvas |
-| `Render()` | Clears the color and depth attachments, draws each submesh, and submits the command buffer |
+| `Render()` | Clears attachments, then draws meshes, grid, sprites, and gizmo in that order |
 | `GpuTimingTracker.Initialize(device)` / `Destroy()` | Creates timestamp resources when supported and releases them on device loss or shutdown |
 | `GpuTimingTracker.BeginFrame()` | Reserves a timing slot or returns `null` when timing is unavailable |
 | `Shutdown()` | Unconfigures the canvas and destroys cached buffers, textures, depth resources, and the device |
@@ -117,6 +122,17 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 - Device loss is logged; later `Render()` calls throw with the device-loss message
 - Call `Shutdown()` when the application stops owning the renderer
 
+## Editor overlays
+
+- `WebGPURenderer` accepts `{ enableEditorOverlays = false }`; the option must be a boolean
+- When enabled, the renderer creates both the scene grid and transform gizmo renderers
+- `StartBrowserEditor()` enables editor overlays; `StartBrowserGame()` leaves them disabled unless its caller opts in
+- `BrowserRuntime.GetEditorCapabilities()` exposes `SetTransformGizmoSource(source)` and forwards it to the renderer
+- The source must be a function or `null`; the gizmo renderer calls it during frame preparation, and a `null` state hides the gizmo
+- If the source throws, the renderer logs the error and clears the source
+- The gizmo uses flat axis colors and a pipeline with `depthCompare: "always"` and depth writes disabled
+- `Render()` draws meshes, then the grid, sprites, and the gizmo on top
+
 ## Current scope
 
 - The shader supports direct Cook-Torrance PBR lighting with one directional light and ACES tone mapping for SDR output; it does not support ambient or image-based lighting, shadows, normal maps, emissive lighting, occlusion, or transparent blending
@@ -132,6 +148,8 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 - `src/graphics/material.js`
 - `src/graphics/model-asset.js`
 - `src/graphics/webgpu/webgpu-renderer.js`
+- `src/browser/browser-application.js`
+- `src/browser/browser-runtime.js`
 - `src/graphics/webgpu/webgpu-resource-cache.js`
 - `src/graphics/webgpu/webgpu-pipeline-builder.js`
 - `src/graphics/webgpu/webgpu-pipeline-helpers.js`
@@ -140,6 +158,9 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 - `src/graphics/shaders/mipmap.wgsl`
 - `src/graphics/shaders/sprite.wgsl`
 - `src/graphics/webgpu/webgpu-sprite-renderer.js`
+- `src/graphics/webgpu/webgpu-transform-gizmo-pipeline-builder.js`
+- `src/graphics/webgpu/webgpu-transform-gizmo-renderer.js`
+- `src/graphics/shaders/transform-gizmo.wgsl`
 - `src/graphics/webgpu/webgpu-sprite-pipeline-builder.js`
 - `src/graphics/sprite-animation-asset.js`
 - `src/graphics/assets/builtin-mesh-loader.js`
@@ -164,6 +185,7 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 - `src/graphics/primitives/sphere.js`
 - `src/graphics/primitives/cylinder.js`
 - `src/graphics/primitives/cone.js`
+- `src/graphics/primitives/arrow.js`
 - `src/graphics/primitives/capsule.js`
 - `src/graphics/primitives/primitive-utils.js`
 - `src/systems/render-system.js`

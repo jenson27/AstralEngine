@@ -1,5 +1,6 @@
 import { Matrix3 } from "./matrix3.js";
 import { Quaternion } from "./quaternion.js";
+import { Vector3 } from "./vector3.js";
 
 // Stores sixteen values in column-major order. The Float32Array matches the
 // GPU format, so WriteTo() is one typed-array copy.
@@ -311,6 +312,23 @@ export class Matrix4 {
     WriteTo(target, offset = 0) {
         target.set(this.elements, offset);
         return target;
+    }
+
+    // Multiplies the upper 3 by 3 part; translation is ignored.
+    TransformDirection(direction) {
+        return this.TransformDirectionInto(direction, new Vector3());
+    }
+
+    TransformDirectionInto(direction, out) {
+        const x = direction.x;
+        const y = direction.y;
+        const z = direction.z;
+        const elements = this.elements;
+        return out.Set(
+            elements[0] * x + elements[4] * y + elements[8] * z,
+            elements[1] * x + elements[5] * y + elements[9] * z,
+            elements[2] * x + elements[6] * y + elements[10] * z,
+        );
     }
 
     Multiply(right) {

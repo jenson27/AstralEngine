@@ -10,8 +10,10 @@ The editor camera supplies the Edit-mode viewport view. It keeps a separate pose
 | --- | --- |
 | `EditorCamera` / `GetView()` | Stores the pose, focus point, distance, and fly speed; returns the camera view. |
 | `EditorCamera.Look()`, `Orbit()`, `Pan()`, `Dolly()`, `Fly()`, `ChangeFlySpeed()`, and `Frame()` | Apply the camera pose changes used by the controls. |
+| `ScreenPointToRayInto()` / `GetViewDepth()` / `GetWorldUnitsPerPixel()` / `WorldToScreenInto()` | Convert between viewport pixels, world rays, view depth, and world units per pixel. |
 | `EditorSceneCameras.GetView()` / `Find()` | Provides the Edit-mode view and retrieves a cached camera without creating one. |
 | `EditorCameraInput.Mount()` / `Dispose()` | Adds and removes the pointer, keyboard, and play-mode listeners. |
+| `GetCanvasWindow()` / `SetEventListeners()` | Validate the canvas window and add or remove viewport input listeners. |
 | `EditorCameraFlyLoop` | Tracks fly keys during a right drag and calls `Fly()` once per animation frame when movement input is active. |
 | `RenderSystem.getViewCamera` | Uses a provided `Camera` and `Matrix4` view or falls back to the active scene camera. |
 | `BrowserInputSource.shouldLockPointer` | Controls whether a canvas pointerdown requests pointer lock. |
@@ -49,6 +51,17 @@ The camera looks at a focus point, also called its pivot. Its position is `pivot
 - Fly moves the camera position and pivot together
 - Frame moves the pivot to the selected entity's world position and sets focus distance to 5 units
 
+## Projection helpers
+
+These helpers use screen coordinates and viewport dimensions supplied by the caller. In the editor, pointer offsets and `canvas.clientWidth` / `canvas.clientHeight` use CSS pixels.
+
+- `ScreenPointToRayInto(screenX, screenY, width, height, outRay)` writes a ray from the camera position through the screen point, with a normalized direction
+- `GetViewDepth(point)` returns the point's signed distance along camera forward
+- `GetWorldUnitsPerPixel(viewDepth, height)` returns the world-space height of one pixel at that depth
+- `WorldToScreenInto(point, width, height, outScreen)` writes screen pixels and returns `true`; it returns `false` when depth is not beyond the `0.1` near plane
+- The projection helpers throw `RangeError` when a required viewport dimension is not greater than zero
+- The `Into` helpers write into caller-provided objects. These methods do not allocate or change the camera pose or world matrix
+
 ## Controls
 
 Camera controls work only in Edit mode.
@@ -83,6 +96,7 @@ The editor reads these keyboard events directly. It does not use `InputManager` 
 - `src/editor/viewport/editor-camera.js`
 - `src/editor/viewport/editor-scene-cameras.js`
 - `src/editor/viewport/editor-camera-input.js`
+- `src/editor/viewport/viewport-input.js`
 - `src/editor/viewport/editor-camera-fly-loop.js`
 - `src/editor/scene/editor-play-mode-controller.js`
 - `src/editor/main.js`
@@ -93,3 +107,4 @@ The editor reads these keyboard events directly. It does not use `InputManager` 
 - `src/components/graphics/camera.js`
 - `src/math/matrix4.js`
 - `src/math/vector3.js`
+- `src/math/ray3.js`
