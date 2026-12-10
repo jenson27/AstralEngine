@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+    ClampToHalfExtents,
     FindPolyhedronContact,
     FindSphereTriangleContact,
 } from "../../src/physics/3d/collision/physics-poly-collision-3d.js";
@@ -166,4 +167,23 @@ test("finds sphere contacts at all triangle edges and vertices", () => {
         AssertVectorClose(contact.normal, normal);
         AssertClose(contact.points[0].penetration, penetration);
     }
+});
+
+test("clamps points to box half extents without changing inputs", () => {
+    const halfExtents = new Vector3(1, 2, 3);
+    const outside = new Vector3(2, -3, 4);
+    const clamped = ClampToHalfExtents(outside, halfExtents);
+
+    assert.ok(clamped instanceof Vector3);
+    assert.notEqual(clamped, outside);
+    assert.deepEqual(clamped.ToArray(), [1, -2, 3]);
+    assert.deepEqual(outside.ToArray(), [2, -3, 4]);
+
+    const inside = new Vector3(0.5, -1, 2);
+    const unchanged = ClampToHalfExtents(inside, halfExtents);
+
+    assert.ok(unchanged instanceof Vector3);
+    assert.notEqual(unchanged, inside);
+    assert.deepEqual(unchanged.ToArray(), [0.5, -1, 2]);
+    assert.deepEqual(inside.ToArray(), [0.5, -1, 2]);
 });

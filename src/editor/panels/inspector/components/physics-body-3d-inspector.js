@@ -31,13 +31,13 @@ function Render(container, { component }) {
     CreateVectorFields(
         container,
         "Linear velocity",
-        component.linearVelocity,
+        component.linearVelocity.ToArray(),
         `${FIELD_PREFIX}linearVelocity`,
     );
     CreateVectorFields(
         container,
         "Angular velocity",
-        component.angularVelocity,
+        component.angularVelocity.ToArray(),
         `${FIELD_PREFIX}angularVelocity`,
     );
     CreateSelect(

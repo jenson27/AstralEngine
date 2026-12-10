@@ -1,4 +1,4 @@
-import { ValidateColliderShape3D } from "../physics-domain-3d.js";
+import { NormalizeColliderShape3D } from "../physics-domain-3d.js";
 import {
     DISTANCE_EPSILON,
     GetConvexDistance,
@@ -17,7 +17,6 @@ import {
 } from "../shapes/physics-shape-cooker-3d.js";
 
 const ALL_COLLISION_LAYERS = 0xffffffff;
-const Y_AXIS = Object.freeze(new Vector3(0, 1, 0));
 
 function CompareEntityIds(left, right) {
     const leftKey = String(left);
@@ -51,7 +50,7 @@ function CreateCapsuleProxy(shape, position, rotation) {
         ),
     );
     const segmentHalfLength = Math.max(0, shape.height * 0.5 - shape.radius);
-    const segmentAxis = orientation.Rotate(Y_AXIS);
+    const segmentAxis = orientation.Rotate(Vector3.UnitY);
     const segmentOffset = segmentAxis.Scale(segmentHalfLength);
     const firstEnd = center.Subtract(segmentOffset);
     const secondEnd = center.Add(segmentOffset);
@@ -103,29 +102,23 @@ function CreateQueryProxy(shape, position, rotation) {
         );
     }
 
+    // Query shapes are public input. NormalizeColliderShape3D validates them and converts vector fields to Vector3.
+    // The outer spread keeps fields that the normalizer drops, such as a caller's cookedGeometry.
     const collider = {
         ...shape,
-        offset: shape.offset ?? [0, 0, 0],
-        rotation: shape.rotation ?? [0, 0, 0],
-        friction: 0,
-        restitution: 0,
-        isTrigger: false,
-        layer: 0,
-        collisionMask: ALL_COLLISION_LAYERS,
+        ...NormalizeColliderShape3D(
+            {
+                ...shape,
+                friction: 0,
+                restitution: 0,
+                isTrigger: false,
+                layer: 0,
+                collisionMask: ALL_COLLISION_LAYERS,
+            },
+            0,
+        ),
     };
-    ValidateColliderShape3D(collider, 0);
-    // Query shapes are public input, so convert validated arrays to Vector3.
-    collider.offset = ReadVector3(collider.offset, "Physics query shape offset");
-    collider.rotation = ReadVector3(
-        collider.rotation,
-        "Physics query shape rotation",
-    );
-    if (collider.shape === "box") {
-        collider.halfExtents = ReadVector3(
-            collider.halfExtents,
-            "Physics query shape half extents",
-        );
-    }
+
     const body = {
         entityId: "__physics-query__",
         bodyType: "kinematic",
@@ -133,7 +126,7 @@ function CreateQueryProxy(shape, position, rotation) {
         rotation: Quaternion.FromEuler(copiedRotation),
         localCenterOfMass: new Vector3(),
     };
-    const proxy = CreatePhysicsShapeProxy(body, collider, 0);
+    const proxy = CreatePhysicsShapeProxy(body, collider, 0, false);
     proxy.supportType = collider.shape;
     return proxy;
 }

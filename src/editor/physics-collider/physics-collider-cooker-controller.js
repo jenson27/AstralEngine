@@ -2,7 +2,12 @@ import { GetErrorMessage } from "../shared/error-message.js";
 import { AstralLogger } from "../../diagnostics/logger.js";
 import { GlbModelLoader } from "../../graphics/assets/glb-model-loader.js";
 import { CookConvexCollider3D, CookStaticMeshCollider3D } from "../../physics/3d/shapes/physics-shape-cooker-3d.js";
-import { ValidatePhysicsColliderAsset3D } from "../../physics/3d/shapes/physics-collider-asset-3d.js";
+import {
+    MapConvexHullVectors3D,
+    MapStaticMeshVectors3D,
+    ToJsonVector3,
+    ValidatePhysicsColliderAsset3D,
+} from "../../physics/3d/shapes/physics-collider-asset-3d.js";
 import { GetAssetFileUrl } from "../shared/asset-file-url.js";
 
 const COLLIDER_ASSET_PATH = "physics/colliders/";
@@ -31,11 +36,6 @@ function GetProjectRelativePath(url) {
         throw new TypeError("Physics collider asset path is invalid.");
     }
     return path;
-}
-
-// Primitive transforms are a Float32Array today; a Matrix4 keeps the same values in elements.
-function GetTransformElements(transform) {
-    return transform?.elements ?? transform;
 }
 
 function TransformPosition(transform, x, y, z) {
@@ -67,7 +67,7 @@ function ReadPrimitiveGeometry(primitive, sourcePrimitiveIndex) {
     if (positions.length === 0 || positions.length % 3 !== 0) {
         throw new TypeError(`GLB primitive ${sourcePrimitiveIndex} has invalid positions.`);
     }
-    const transform = GetTransformElements(primitive.transform);
+    const transform = primitive.transform.elements;
     const vertices = [];
     for (let index = 0; index < positions.length; index += 3) {
         vertices.push(
@@ -95,44 +95,6 @@ function ReadPrimitiveGeometry(primitive, sourcePrimitiveIndex) {
         }
     }
     return { vertices, indices };
-}
-
-// The cooked file stores plain arrays; the cookers return Vector3 values.
-function ToJsonBounds(bounds) {
-    return {
-        minimum: bounds.minimum.ToArray(),
-        maximum: bounds.maximum.ToArray(),
-    };
-}
-
-function ToJsonBvhNode(node) {
-    if (Array.isArray(node.triangleIndices)) {
-        return { ...node, bounds: ToJsonBounds(node.bounds) };
-    }
-    return {
-        ...node,
-        bounds: ToJsonBounds(node.bounds),
-        left: ToJsonBvhNode(node.left),
-        right: ToJsonBvhNode(node.right),
-    };
-}
-
-function ToJsonConvexHull(hull) {
-    return {
-        ...hull,
-        vertices: hull.vertices.map((vertex) => vertex.ToArray()),
-        bounds: ToJsonBounds(hull.bounds),
-        centerOfMass: hull.centerOfMass.ToArray(),
-    };
-}
-
-function ToJsonStaticMesh(mesh) {
-    return {
-        ...mesh,
-        vertices: mesh.vertices.map((vertex) => vertex.ToArray()),
-        bounds: ToJsonBounds(mesh.bounds),
-        bvh: ToJsonBvhNode(mesh.bvh),
-    };
 }
 
 function GetSourceShapeChoices(asset) {
@@ -309,18 +271,25 @@ export class PhysicsColliderCookerController {
         const convexHulls = [];
         const staticMeshes = [];
         for (const primitive of snapshot.primitives) {
+            // The cooked file stores plain arrays; the cookers return Vector3 values.
             if (primitive.shape === "convex") {
                 convexHulls.push({
                     sourcePrimitiveIndex: primitive.sourcePrimitiveIndex,
-                    ...ToJsonConvexHull(CookConvexCollider3D(primitive.vertices)),
+                    ...MapConvexHullVectors3D(
+                        CookConvexCollider3D(primitive.vertices),
+                        ToJsonVector3,
+                    ),
                 });
             } else if (primitive.shape === "staticMesh") {
                 staticMeshes.push({
                     sourcePrimitiveIndex: primitive.sourcePrimitiveIndex,
-                    ...ToJsonStaticMesh(CookStaticMeshCollider3D(
-                        primitive.vertices,
-                        primitive.indices,
-                    )),
+                    ...MapStaticMeshVectors3D(
+                        CookStaticMeshCollider3D(
+                            primitive.vertices,
+                            primitive.indices,
+                        ),
+                        ToJsonVector3,
+                    ),
                 });
             } else if (primitive.shape !== "ignore") {
                 throw new TypeError(`Unknown collision shape choice: ${primitive.shape}.`);

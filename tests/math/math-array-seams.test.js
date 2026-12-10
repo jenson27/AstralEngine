@@ -8,47 +8,6 @@ import { Quaternion } from "../../src/math/quaternion.js";
 import { Vector2 } from "../../src/math/vector2.js";
 import { Vector3 } from "../../src/math/vector3.js";
 
-const MATH_VALUES = [
-    ["Vector2", () => new Vector2(1, 2)],
-    ["Vector3", () => new Vector3(1, 2, 3)],
-    ["Quaternion", () => new Quaternion()],
-    ["Matrix2", () => new Matrix2()],
-    ["Matrix3", () => new Matrix3()],
-    ["Matrix4", () => new Matrix4()],
-];
-
-test("rejects array-style index reads, index writes, and length", () => {
-    for (const [typeName, Create] of MATH_VALUES) {
-        const value = Create();
-        const message = new RegExp(`${typeName} is not an array`);
-
-        assert.throws(() => value[0], message);
-        assert.throws(() => value[1], message);
-        assert.throws(() => value.length, message);
-        assert.throws(() => {
-            value[0] = 5;
-        }, TypeError);
-    }
-});
-
-test("rejects spreading and destructuring", () => {
-    const vector = new Vector3(1, 2, 3);
-
-    assert.throws(() => [...vector], TypeError);
-    assert.throws(() => Math.hypot(...vector), TypeError);
-    assert.throws(() => {
-        const [x] = vector;
-        return x;
-    }, TypeError);
-});
-
-test("rejects a typed-array copy that would copy nothing", () => {
-    const buffer = new Float32Array(48);
-
-    assert.throws(() => buffer.set(new Vector3(1, 2, 3), 32), /not an array/);
-    assert.throws(() => buffer.set(new Matrix4(), 0), /not an array/);
-});
-
 test("writes vectors and matrices into a GPU buffer", () => {
     const buffer = new Float32Array(48);
     const matrix = Matrix4.FromArray([
@@ -83,4 +42,8 @@ test("frozen values reject writes", () => {
     assert.throws(() => frozen.SetAxis(0, 2), TypeError);
     assert.throws(() => new Vector3(0, 1, 0).NormalizeInto(frozen, frozen), TypeError);
     assert.deepEqual(frozen.ToArray(), [1, 0, 0]);
+});
+
+test("math vectors are not iterable", () => {
+    assert.throws(() => [...new Vector3()], TypeError);
 });

@@ -170,6 +170,18 @@ test("composes entity and primitive transforms for model render items", () => {
     }
 });
 
+test("rejects a model primitive transform that is not a Matrix4", () => {
+    const mesh = CreateMesh();
+    const material = new Material(null);
+
+    assert.throws(
+        () => new ModelAsset([
+            { mesh, material, transform: new Float32Array(16) },
+        ]),
+        /Model primitive transform must be a Matrix4/,
+    );
+});
+
 test("sorts sprite billboards by depth, render order, and entity ID", () => {
     const { calls, scene } = CreateRenderFixture();
     const ids = {

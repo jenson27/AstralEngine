@@ -1,4 +1,3 @@
-import { InstallArrayAccessGuards } from "./array-access-guards.js";
 import { Vector2 } from "./vector2.js";
 
 // Stores four values in column-major order.
@@ -111,5 +110,3 @@ export class Matrix2 {
 
 // Work buffer for aliased multiplication. It is never returned.
 const MULTIPLY_SCRATCH = [0, 0, 0, 0];
-
-InstallArrayAccessGuards(Matrix2.prototype, 4, "Matrix2");

@@ -82,21 +82,11 @@ export function CreatePhysicsShapeProxy(
 
     proxy.halfExtents = collider.halfExtents;
     proxy.axes = [
-        orientation.Rotate(new Vector3(1, 0, 0)),
-        orientation.Rotate(new Vector3(0, 1, 0)),
-        orientation.Rotate(new Vector3(0, 0, 1)),
+        orientation.Rotate(Vector3.UnitX),
+        orientation.Rotate(Vector3.UnitY),
+        orientation.Rotate(Vector3.UnitZ),
     ];
-    const worldExtents = new Vector3();
-    for (let axis = 0; axis < 3; axis += 1) {
-        for (let localAxis = 0; localAxis < 3; localAxis += 1) {
-            worldExtents.SetAxis(
-                axis,
-                worldExtents.GetAxis(axis) +
-                    Math.abs(proxy.axes[localAxis].GetAxis(axis)) *
-                    proxy.halfExtents.GetAxis(localAxis),
-            );
-        }
-    }
+    const worldExtents = WriteBoxWorldExtents(proxy.axes, proxy.halfExtents, new Vector3());
     proxy.minimum = center.Subtract(worldExtents);
     proxy.maximum = center.Add(worldExtents);
     proxy.polyVertices = CreateBoxVertices(
@@ -110,11 +100,7 @@ export function CreatePhysicsShapeProxy(
 
 const ZERO_VECTOR = Object.freeze(new Vector3(0, 0, 0));
 const ZERO_ROTATION = Object.freeze(new Vector3(0, 0, 0));
-const UNIT_AXES = [
-    Object.freeze(new Vector3(1, 0, 0)),
-    Object.freeze(new Vector3(0, 1, 0)),
-    Object.freeze(new Vector3(0, 0, 1)),
-];
+const UNIT_AXES = [Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ];
 
 function CreateVectorBuffer() {
     return new Vector3();
@@ -135,46 +121,8 @@ function BindPolyVertexBuffers(proxy, count) {
     proxy.polyVertices = view;
 }
 
-function RotateVectorInto(quaternion, vector, out) {
-    const length = Math.hypot(
-        quaternion.x,
-        quaternion.y,
-        quaternion.z,
-        quaternion.w,
-    );
-    const x =
-        !Number.isFinite(length) || length <= 1e-12
-            ? 0
-            : quaternion.x / length;
-    const y =
-        !Number.isFinite(length) || length <= 1e-12
-            ? 0
-            : quaternion.y / length;
-    const z =
-        !Number.isFinite(length) || length <= 1e-12
-            ? 0
-            : quaternion.z / length;
-    const w =
-        !Number.isFinite(length) || length <= 1e-12
-            ? 1
-            : quaternion.w / length;
-    const vectorX = vector.x;
-    const vectorY = vector.y;
-    const vectorZ = vector.z;
-    const tx = 2 * (y * vectorZ - z * vectorY);
-    const ty = 2 * (z * vectorX - x * vectorZ);
-    const tz = 2 * (x * vectorY - y * vectorX);
-
-    return out.Set(
-        vectorX + w * tx + y * tz - z * ty,
-        vectorY + w * ty + z * tx - x * tz,
-        vectorZ + w * tz + x * ty - y * tx,
-    );
-}
-
 function WriteProxyCenter(proxy, body, collider) {
-    RotateVectorInto(
-        body.rotation,
+    body.rotation.RotateInto(
         body.localCenterOfMass,
         proxy._rotatedCenterOfMass,
     );
@@ -182,8 +130,7 @@ function WriteProxyCenter(proxy, body, collider) {
         proxy._rotatedCenterOfMass,
         proxy._originBuffer,
     );
-    RotateVectorInto(
-        body.rotation,
+    body.rotation.RotateInto(
         collider.offset ?? ZERO_VECTOR,
         proxy._rotatedOffset,
     );
@@ -207,6 +154,22 @@ function WriteBoundsFromVertices(vertices, minimum, maximum) {
     }
 }
 
+// Writes the half size of the box's world-space bounds on each axis.
+function WriteBoxWorldExtents(axes, halfExtents, out) {
+    const [first, second, third] = axes;
+    return out.Set(
+        Math.abs(first.x) * halfExtents.x +
+            Math.abs(second.x) * halfExtents.y +
+            Math.abs(third.x) * halfExtents.z,
+        Math.abs(first.y) * halfExtents.x +
+            Math.abs(second.y) * halfExtents.y +
+            Math.abs(third.y) * halfExtents.z,
+        Math.abs(first.z) * halfExtents.x +
+            Math.abs(second.z) * halfExtents.y +
+            Math.abs(third.z) * halfExtents.z,
+    );
+}
+
 function WriteBoxVertices(proxy, halfExtents) {
     EnsureVertexBuffers(proxy._polyVertexBuffers, 8);
     let index = 0;
@@ -219,8 +182,7 @@ function WriteBoxVertices(proxy, halfExtents) {
                     y * halfExtents.y,
                     z * halfExtents.z,
                 );
-                RotateVectorInto(
-                    proxy.orientation,
+                proxy.orientation.RotateInto(
                     localVertex,
                     proxy._rotatedVertex,
                 );
@@ -241,8 +203,7 @@ function WriteConvexVertices(proxy, vertices) {
     let centerY = 0;
     let centerZ = 0;
     for (let index = 0; index < vertices.length; index += 1) {
-        RotateVectorInto(
-            proxy.orientation,
+        proxy.orientation.RotateInto(
             vertices[index],
             proxy._rotatedVertex,
         );
@@ -275,8 +236,7 @@ function WriteStaticMeshBounds(proxy, bounds) {
                     yIndex === 0 ? bounds.minimum.y : bounds.maximum.y,
                     zIndex === 0 ? bounds.minimum.z : bounds.maximum.z,
                 );
-                RotateVectorInto(
-                    proxy.orientation,
+                proxy.orientation.RotateInto(
                     localVertex,
                     proxy._rotatedVertex,
                 );
@@ -437,31 +397,14 @@ function UpdateBoxProxyRecord(proxy, collider) {
     proxy.halfExtents = collider.halfExtents;
     proxy.axes = proxy._axesBuffers;
     for (let axis = 0; axis < 3; axis += 1) {
-        RotateVectorInto(
-            proxy.orientation,
+        proxy.orientation.RotateInto(
             UNIT_AXES[axis],
             proxy.axes[axis],
         );
     }
-    for (let axis = 0; axis < 3; axis += 1) {
-        proxy._worldExtents.SetAxis(axis, 0);
-        for (let localAxis = 0; localAxis < 3; localAxis += 1) {
-            proxy._worldExtents.SetAxis(
-                axis,
-                proxy._worldExtents.GetAxis(axis) +
-                    Math.abs(proxy.axes[localAxis].GetAxis(axis)) *
-                    proxy.halfExtents.GetAxis(localAxis),
-            );
-        }
-        proxy.minimum.SetAxis(
-            axis,
-            proxy.center.GetAxis(axis) - proxy._worldExtents.GetAxis(axis),
-        );
-        proxy.maximum.SetAxis(
-            axis,
-            proxy.center.GetAxis(axis) + proxy._worldExtents.GetAxis(axis),
-        );
-    }
+    WriteBoxWorldExtents(proxy.axes, proxy.halfExtents, proxy._worldExtents);
+    proxy.center.SubtractInto(proxy._worldExtents, proxy.minimum);
+    proxy.center.AddInto(proxy._worldExtents, proxy.maximum);
     WriteBoxVertices(proxy, proxy.halfExtents);
     proxy.polyFaces = BOX_FACE_INDICES;
     return proxy;

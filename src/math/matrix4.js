@@ -1,4 +1,3 @@
-import { InstallArrayAccessGuards } from "./array-access-guards.js";
 import { Matrix3 } from "./matrix3.js";
 import { Quaternion } from "./quaternion.js";
 
@@ -346,5 +345,3 @@ const MULTIPLY_SCRATCH = new Float32Array(16);
 const ROTATION_SCRATCH = new Matrix3();
 const TRS_QUATERNION_SCRATCH = new Quaternion();
 const VIEW_QUATERNION_SCRATCH = new Quaternion();
-
-InstallArrayAccessGuards(Matrix4.prototype, 16, "Matrix4");

@@ -44,8 +44,16 @@ test("supports vector operations, lengths, and normalization", () => {
     assert.notEqual(result, fallback);
 
     const out = new Vector3();
-    assert.equal(new Vector3(0, 3, 4).NormalizeInto(fallback, out), out);
+    assert.equal(new Vector3(0, 3, 4).NormalizeInto(out, fallback), out);
     assert.deepEqual(out.ToArray(), [0, 0.6, 0.8]);
+});
+
+test("normalizes a zero vector into a reusable output vector", () => {
+    const out = new Vector3(2, 3, 4);
+    const result = new Vector3().NormalizeInto(out);
+
+    assert.equal(result, out);
+    assert.deepEqual(out.ToArray(), [1, 0, 0]);
 });
 
 test("reads, writes, copies, and clones components", () => {
@@ -66,4 +74,17 @@ test("reads, writes, copies, and clones components", () => {
     assert.deepEqual(target.ToArray(), [7, 2, 3]);
     assert.equal(target.Set(4, 5, 6), target);
     assert.deepEqual(target.ToArray(), [4, 5, 6]);
+});
+
+test("exposes frozen shared unit axes and keeps zero normalization independent", () => {
+    assert.deepEqual(Vector3.UnitX?.ToArray(), [1, 0, 0]);
+    assert.deepEqual(Vector3.UnitY?.ToArray(), [0, 1, 0]);
+    assert.deepEqual(Vector3.UnitZ?.ToArray(), [0, 0, 1]);
+    assert.equal(Object.isFrozen(Vector3.UnitX), true);
+    assert.equal(Object.isFrozen(Vector3.UnitY), true);
+    assert.equal(Object.isFrozen(Vector3.UnitZ), true);
+
+    const normalized = new Vector3().Normalize();
+    assert.deepEqual(normalized.ToArray(), [1, 0, 0]);
+    assert.notEqual(normalized, Vector3.UnitX);
 });

@@ -32,8 +32,16 @@ test("supports scalar operations, lengths, and normalization", () => {
     assert.deepEqual(new Vector2().Normalize(new Vector2(0, 1)).ToArray(), [0, 1]);
 
     const out = new Vector2();
-    assert.equal(new Vector2(3, 4).NormalizeInto(new Vector2(1, 0), out), out);
+    assert.equal(new Vector2(3, 4).NormalizeInto(out, new Vector2(1, 0)), out);
     assert.deepEqual(out.ToArray(), [0.6, 0.8]);
+});
+
+test("normalizes a zero vector into a reusable output vector", () => {
+    const out = new Vector2(2, 3);
+    const result = new Vector2().NormalizeInto(out);
+
+    assert.equal(result, out);
+    assert.deepEqual(out.ToArray(), [1, 0]);
 });
 
 test("reads, writes, copies, and clones components", () => {

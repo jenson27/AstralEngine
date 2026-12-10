@@ -1,21 +1,12 @@
 import { PhysicsBodyType } from "../physics-domain-3d.js";
 import { CreatePhysicsShapeProxy } from "../shapes/physics-shape-proxy-3d.js";
 import { GetStaticSweepFeatures } from "./physics-static-mesh-collision-3d.js";
-import { ClosestPointOnTriangle } from "./physics-poly-collision-3d.js";
+import {
+    ClampToHalfExtents,
+    ClosestPointOnTriangle,
+} from "./physics-poly-collision-3d.js";
 import { PassesPhysicsCollisionFilter } from "./physics-broadphase-3d.js";
 import { Vector3 } from "../../../math/vector3.js";
-
-const X_AXIS = Object.freeze(new Vector3(1, 0, 0));
-const Y_AXIS = Object.freeze(new Vector3(0, 1, 0));
-
-// Clamps each component to the range from -halfExtents to halfExtents.
-function ClampToHalfExtents(vector, halfExtents) {
-    return new Vector3(
-        Math.max(-halfExtents.x, Math.min(vector.x, halfExtents.x)),
-        Math.max(-halfExtents.y, Math.min(vector.y, halfExtents.y)),
-        Math.max(-halfExtents.z, Math.min(vector.z, halfExtents.z)),
-    );
-}
 
 function GetSweptSphereBounds(sphere, displacement) {
     const end = sphere.center.Add(displacement);
@@ -46,7 +37,7 @@ function GetClosestPointOnFeature(point, feature) {
     }
     if (feature.collider.shape === "sphere") {
         return feature.center.Add(
-            point.Subtract(feature.center).Normalize(X_AXIS).Scale(
+            point.Subtract(feature.center).Normalize(Vector3.UnitX).Scale(
                 feature.collider.radius,
             ),
         );
@@ -105,7 +96,7 @@ function SweepSphereAgainstFeatures(sphere, displacement, features) {
             }
             return {
                 fraction,
-                normal: closestPoint.Subtract(center).Normalize(Y_AXIS),
+                normal: closestPoint.Subtract(center).Normalize(Vector3.UnitY),
             };
         }
 

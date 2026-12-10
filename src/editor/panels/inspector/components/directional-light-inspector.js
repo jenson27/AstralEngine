@@ -11,7 +11,7 @@ function CopySettings(component) {
 }
 
 function Render(container, { component }) {
-    CreateVectorFields(container, "Direction to light (world space)", component.Direction, "directionalLight.direction");
+    CreateVectorFields(container, "Direction to light (world space)", component.Direction.ToArray(), "directionalLight.direction");
     CreateVectorFields(container, "Color (linear)", component.Color, "directionalLight.color");
     CreateField(container, "Intensity", "directionalLight.intensity", component.Intensity);
 }

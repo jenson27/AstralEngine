@@ -177,40 +177,67 @@ export function ValidatePhysicsColliderAsset3D(asset) {
     return asset;
 }
 
-function CreateRuntimeBounds(bounds) {
+function MapBoundsVectors(bounds, mapVector) {
     return {
-        minimum: Vector3.FromArray(bounds.minimum),
-        maximum: Vector3.FromArray(bounds.maximum),
+        minimum: mapVector(bounds.minimum),
+        maximum: mapVector(bounds.maximum),
     };
 }
-function CreateRuntimeBvhNode(node) {
+
+function MapBvhNodeVectors(node, mapVector) {
+    const bounds = MapBoundsVectors(node.bounds, mapVector);
     if (Array.isArray(node.triangleIndices)) {
-        return { ...node, bounds: CreateRuntimeBounds(node.bounds) };
+        return { ...node, bounds };
     }
     return {
         ...node,
-        bounds: CreateRuntimeBounds(node.bounds),
-        left: CreateRuntimeBvhNode(node.left),
-        right: CreateRuntimeBvhNode(node.right),
+        bounds,
+        left: MapBvhNodeVectors(node.left, mapVector),
+        right: MapBvhNodeVectors(node.right, mapVector),
     };
 }
+
+// Returns a copy of a convex hull with each vector passed through mapVector.
+export function MapConvexHullVectors3D(hull, mapVector) {
+    return {
+        ...hull,
+        vertices: hull.vertices.map((vertex) => mapVector(vertex)),
+        bounds: MapBoundsVectors(hull.bounds, mapVector),
+        centerOfMass: mapVector(hull.centerOfMass),
+    };
+}
+
+// Returns a copy of a static mesh with each vector passed through mapVector.
+export function MapStaticMeshVectors3D(mesh, mapVector) {
+    return {
+        ...mesh,
+        vertices: mesh.vertices.map((vertex) => mapVector(vertex)),
+        bounds: MapBoundsVectors(mesh.bounds, mapVector),
+        bvh: MapBvhNodeVectors(mesh.bvh, mapVector),
+    };
+}
+
+// Converts an [x, y, z] array from a cooked file to a Vector3.
+export function ToRuntimeVector3(values) {
+    return Vector3.FromArray(values);
+}
+
+// Converts a Vector3 to an [x, y, z] array for a cooked file.
+export function ToJsonVector3(vector) {
+    return vector.ToArray();
+}
+
 // Converts a validated JSON asset to the in-memory form with Vector3 values.
 // Faces, indices, and scalar fields stay unchanged.
 export function CreateRuntimePhysicsColliderAsset3D(asset) {
     return {
         ...asset,
-        convexHulls: asset.convexHulls.map((hull) => ({
-            ...hull,
-            vertices: hull.vertices.map((vertex) => Vector3.FromArray(vertex)),
-            bounds: CreateRuntimeBounds(hull.bounds),
-            centerOfMass: Vector3.FromArray(hull.centerOfMass),
-        })),
-        staticMeshes: asset.staticMeshes.map((mesh) => ({
-            ...mesh,
-            vertices: mesh.vertices.map((vertex) => Vector3.FromArray(vertex)),
-            bounds: CreateRuntimeBounds(mesh.bounds),
-            bvh: CreateRuntimeBvhNode(mesh.bvh),
-        })),
+        convexHulls: asset.convexHulls.map((hull) =>
+            MapConvexHullVectors3D(hull, ToRuntimeVector3),
+        ),
+        staticMeshes: asset.staticMeshes.map((mesh) =>
+            MapStaticMeshVectors3D(mesh, ToRuntimeVector3),
+        ),
     };
 }
 export function GetPhysicsColliderGeometry3D(asset, shape, geometryIndex) {

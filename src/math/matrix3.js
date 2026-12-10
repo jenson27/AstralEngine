@@ -1,4 +1,3 @@
-import { InstallArrayAccessGuards } from "./array-access-guards.js";
 import { Vector3 } from "./vector3.js";
 
 // Stores nine values in column-major order with 64-bit precision.
@@ -199,5 +198,3 @@ const TRANSPOSE_SCRATCH = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 const ROTATION_SCRATCH = new Matrix3();
 const ROTATED_SCRATCH = new Matrix3();
 const TRANSPOSED_SCRATCH = new Matrix3();
-
-InstallArrayAccessGuards(Matrix3.prototype, 9, "Matrix3");

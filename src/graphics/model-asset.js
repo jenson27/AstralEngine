@@ -4,7 +4,7 @@ import { Mesh } from "./mesh.js";
 
 function ValidateTransform(transform) {
     if (!(transform instanceof Matrix4)) {
-        throw new TypeError("Model primitive transform must contain 16 values.");
+        throw new TypeError("Model primitive transform must be a Matrix4.");
     }
 
     if (!transform.elements.every(Number.isFinite)) {

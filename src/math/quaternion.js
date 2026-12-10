@@ -1,4 +1,3 @@
-import { InstallArrayAccessGuards } from "./array-access-guards.js";
 import { Vector3 } from "./vector3.js";
 
 export class Quaternion {
@@ -311,5 +310,3 @@ const DELTA_SCRATCH = new Quaternion();
 const EULER_SCRATCH = new Quaternion();
 const ROTATE_SCRATCH = new Quaternion();
 const INVERSE_SCRATCH = new Quaternion();
-
-InstallArrayAccessGuards(Quaternion.prototype, 4, "Quaternion");

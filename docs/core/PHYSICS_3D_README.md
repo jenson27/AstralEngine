@@ -12,6 +12,8 @@
 | `ColliderSet3D` | Stores one or more validated sphere, box, convex, or static mesh colliders |
 | `CharacterController3D` | Stores capsule movement settings and accepts planar velocity and jump requests |
 | `ValidatePhysicsBody3DSettings()` / `ValidateColliderShape3D()` | Validates body settings and collider shape data |
+| `NormalizeColliderShape3D()` | Validates a collider shape and returns a copy with defaults and `Vector3` fields |
+| `NormalizeColliderWithoutGeometry3D()` | Validates a collider shape and returns a copy without convex or static mesh geometry; physics bodies use it and add cooked geometry |
 | `physics-domain-3d.js` | Re-exports shared body types and physics validation rules |
 | `PhysicsWorld3D` | Owns runtime body state, integrates motion, detects and solves contacts, answers queries, and creates events |
 | `CreatePhysicsSolverSet3D()` | Partitions contacts, runs solving and sleep updates, and creates events |
@@ -162,8 +164,7 @@ Character controller component data uses version `1`:
 - A cooked collider asset uses type `astral-physics-collider`, version `1`.
 - The editor cooker reads a GLB model asset and creates convex hull or static mesh geometry with source model and hash metadata.
 - Collider shapes can reference cooked geometry with `physicsAssetId` and `geometryIndex`.
-- The browser registers `PhysicsColliderLoader` as `physics:collider`. It validates cooked asset data when it loads, then `CreateRuntimePhysicsColliderAsset3D()` converts vertices, bounds, and centers of mass to `Vector3` values.
-- Cooked collider files keep `[x, y, z]` arrays. The editor cooker converts its `Vector3` output back to arrays before it validates and saves the file.
+- The browser registers `PhysicsColliderLoader` as `physics:collider`. The loader and editor cooker use the same `MapConvexHullVectors3D()` and `MapStaticMeshVectors3D()` functions in opposite directions: the loader maps arrays to `Vector3` values, and the cooker maps `Vector3` values to arrays before validation and save.
 - `assets/settings/physics-layers.json` contains 32 fixed layer slots. Slot `0` is named `Default`; other layer names must be unique.
 - A collider's `layer` selects one slot. Its `collisionMask` selects the layer slots it can interact with.
 - The editor provides collider cooking, layer settings, and component inspector panels.

@@ -83,20 +83,12 @@ function BuildSpriteRenderItems(
     cameraPosition,
 ) {
     const cameraRight = NormalizeVector3(
-        new Vector3(
-            cameraWorld.elements[0],
-            cameraWorld.elements[1],
-            cameraWorld.elements[2],
-        ),
-        new Vector3(1, 0, 0),
+        Vector3.FromArray(cameraWorld.elements, 0),
+        Vector3.UnitX,
     );
     const cameraUp = NormalizeVector3(
-        new Vector3(
-            cameraWorld.elements[4],
-            cameraWorld.elements[5],
-            cameraWorld.elements[6],
-        ),
-        new Vector3(0, 1, 0),
+        Vector3.FromArray(cameraWorld.elements, 4),
+        Vector3.UnitY,
     );
     const cameraForward = NormalizeVector3(
         new Vector3(
@@ -127,15 +119,11 @@ function BuildSpriteRenderItems(
         if (spriteRenderer.billboardMode === "cylindrical") {
             right = NormalizeVector3(
                 new Vector3(cameraRight.x, 0, cameraRight.z),
-                new Vector3(1, 0, 0),
+                Vector3.UnitX,
             );
             up = new Vector3(0, 1, 0);
         }
-        const position = new Vector3(
-            modelMatrix.elements[12],
-            modelMatrix.elements[13],
-            modelMatrix.elements[14],
-        );
+        const position = Vector3.FromArray(modelMatrix.elements, 12);
         const scaleX = Math.hypot(
             modelMatrix.elements[0],
             modelMatrix.elements[1],
@@ -228,11 +216,7 @@ export class RenderSystem {
         AppendModelRenderItems(scene, entityManager, renderItems, profiler);
 
         const cameraWorld = cameraTransform.WorldMatrix;
-        const cameraPosition = new Vector3(
-            cameraWorld.elements[12],
-            cameraWorld.elements[13],
-            cameraWorld.elements[14],
-        );
+        const cameraPosition = Vector3.FromArray(cameraWorld.elements, 12);
         const spriteRenderItems = BuildSpriteRenderItems(
             scene,
             entityManager,

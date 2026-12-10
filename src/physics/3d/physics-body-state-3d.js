@@ -1,7 +1,7 @@
 import {
     IsColliderSetSnapshot,
+    NormalizeColliderWithoutGeometry3D,
     PhysicsBodyType,
-    ValidateColliderShape3D,
 } from "./physics-domain-3d.js";
 import { Matrix3 } from "../../math/matrix3.js";
 import { Quaternion } from "../../math/quaternion.js";
@@ -11,31 +11,13 @@ import { ReadVector3 } from "../../math/vector-input.js";
 import { GetCookedColliderGeometry } from "./shapes/physics-shape-cooker-3d.js";
 
 function NormalizeCollider(collider, index) {
-    ValidateColliderShape3D(collider, index);
-    const normalized = {
-        shape: collider.shape,
-        offset: ReadVector3(collider.offset ?? [0, 0, 0], "Collider offset"),
-        rotation: ReadVector3(
-            collider.rotation ?? [0, 0, 0],
-            "Collider rotation",
-        ),
-        friction: collider.friction ?? 0.5,
-        restitution: collider.restitution ?? 0,
-        isTrigger: collider.isTrigger ?? false,
-        layer: collider.layer ?? 0,
-        collisionMask: collider.collisionMask ?? 0xffffffff,
-    };
-    if (collider.shape === "sphere") {
-        normalized.radius = collider.radius;
-    } else if (collider.shape === "box") {
-        normalized.halfExtents = ReadVector3(
-            collider.halfExtents,
-            "Collider half extents",
-        );
-    } else {
+    // Body colliders keep cooked geometry, not asset references or inline vertices.
+    // GetCookedColliderGeometry() would read the live asset if physicsAssetHandle stayed.
+    const normalized = NormalizeColliderWithoutGeometry3D(collider, index);
+    if (normalized.shape === "convex" || normalized.shape === "staticMesh") {
         normalized.cookedGeometry = GetCookedColliderGeometry(collider);
         normalized.vertices = normalized.cookedGeometry.vertices;
-        if (collider.shape === "staticMesh") {
+        if (normalized.shape === "staticMesh") {
             normalized.indices = normalized.cookedGeometry.indices;
         }
     }
@@ -286,8 +268,9 @@ export function CreateRuntimeBody(descriptor) {
         body.rotation.Rotate(body.localCenterOfMass),
     );
     if (body.bodyType === PhysicsBodyType.Static) {
-        body.linearVelocity.Set(0, 0, 0);
-        body.angularVelocity.Set(0, 0, 0);
+        // Runtime body vectors are replaced, never changed in place.
+        body.linearVelocity = new Vector3();
+        body.angularVelocity = new Vector3();
     }
     UpdateInverseMassAndInertia(body);
     return body;
@@ -365,8 +348,8 @@ export function SynchronizeRuntimeBody(body, descriptor, deltaTime) {
                 body.angularVelocity = descriptor.angularVelocity.Clone();
             }
         } else {
-            body.linearVelocity.Set(0, 0, 0);
-            body.angularVelocity.Set(0, 0, 0);
+            body.linearVelocity = new Vector3();
+            body.angularVelocity = new Vector3();
         }
     } else {
         body.position = oldOrigin.Add(

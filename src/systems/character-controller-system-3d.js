@@ -7,7 +7,6 @@ import { ReadVector3 } from "../math/vector-input.js";
 
 import { ProfileScope } from "../diagnostics/profiling/profiler.js";
 
-const UP = Object.freeze(new Vector3(0, 1, 0));
 const DISTANCE_EPSILON = 1e-6;
 const GROUND_PROBE_DISTANCE = 0.05;
 const MAX_MOVE_ITERATIONS = 4;
@@ -75,7 +74,7 @@ function AdvanceToSkin(position, displacement, hit, skin) {
     let nextPosition = position.Add(displacement.Scale(fraction));
     if (hit.distance < skin) {
         nextPosition = nextPosition.Add(
-            hit.normal.Normalize(UP).Scale(skin - hit.distance),
+            hit.normal.Normalize(Vector3.UnitY).Scale(skin - hit.distance),
         );
     }
     return {
@@ -189,7 +188,7 @@ function ProbeGround(physics, controller, entityId, position, rotation) {
         displacement,
     );
     if (!hit || !IsWalkable(hit.normal, controller)) {
-        return { position, isGrounded: false, groundNormal: UP };
+        return { position, isGrounded: false, groundNormal: Vector3.UnitY };
     }
     return {
         position: AdvanceToSkin(
@@ -199,7 +198,7 @@ function ProbeGround(physics, controller, entityId, position, rotation) {
             controller.skin,
         ).position,
         isGrounded: true,
-        groundNormal: hit.normal.Normalize(UP),
+        groundNormal: hit.normal.Normalize(Vector3.UnitY),
     };
 }
 
@@ -248,7 +247,7 @@ function MoveController(
             break;
         }
 
-        const normal = hit.normal.Normalize(UP);
+        const normal = hit.normal.Normalize(Vector3.UnitY);
         const isWalkable = IsWalkable(normal, controller);
         QueuePush(
             physics,

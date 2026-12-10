@@ -1,6 +1,9 @@
-import { InstallArrayAccessGuards } from "./array-access-guards.js";
-
 export class Vector3 {
+    // Shared frozen unit axes. Never write into them.
+    static UnitX = Object.freeze(new Vector3(1, 0, 0));
+    static UnitY = Object.freeze(new Vector3(0, 1, 0));
+    static UnitZ = Object.freeze(new Vector3(0, 0, 1));
+
     constructor(x = 0, y = 0, z = 0) {
         this.x = x;
         this.y = y;
@@ -124,11 +127,11 @@ export class Vector3 {
         return Math.sqrt(this.LengthSquared());
     }
 
-    Normalize(fallback = DEFAULT_NORMALIZE_FALLBACK) {
-        return this.NormalizeInto(fallback, new Vector3());
+    Normalize(fallback = Vector3.UnitX) {
+        return this.NormalizeInto(new Vector3(), fallback);
     }
 
-    NormalizeInto(fallback, out) {
+    NormalizeInto(out, fallback = Vector3.UnitX) {
         const length = this.Length();
         if (length > 1e-12) {
             return out.Set(
@@ -157,7 +160,3 @@ export class Vector3 {
         return target;
     }
 }
-
-const DEFAULT_NORMALIZE_FALLBACK = Object.freeze(new Vector3(1, 0, 0));
-
-InstallArrayAccessGuards(Vector3.prototype, 3, "Vector3");

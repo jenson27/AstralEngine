@@ -1,4 +1,5 @@
 import { IsEntityId } from "../ecs/entity-id.js";
+import { Vector3 } from "../../math/vector3.js";
 import { FindActiveCameraScaleViolation } from "./active-camera-scale-rule.js";
 
 export function ValidateActiveCameraTransform(data) {
@@ -41,9 +42,11 @@ function BuildTransformHierarchyLookups(entities) {
     for (const entityData of entities) {
         for (const componentRecord of entityData.components) {
             if (componentRecord.typeId === "transform") {
+                // Scene documents store scale as an [x, y, z] array.
+                const scale = componentRecord.data?.scale;
                 scalesByEntityId.set(
                     entityData.id,
-                    componentRecord.data?.scale,
+                    Array.isArray(scale) && scale.length === 3 ? Vector3.FromArray(scale) : null,
                 );
             }
 

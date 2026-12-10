@@ -5,13 +5,12 @@ export const DISTANCE_EPSILON = 1e-7;
 const DISTANCE_EPSILON_SQUARED = DISTANCE_EPSILON * DISTANCE_EPSILON;
 export const OVERLAP_EPSILON = 1e-6;
 export const MAX_CAST_ITERATIONS = 32;
-const X_AXIS = Object.freeze(new Vector3(1, 0, 0));
 
 function Support(proxy, direction) {
     const supportType = proxy.supportType ?? proxy.collider?.shape;
     if (supportType === "sphere") {
         return proxy.center.Add(
-            direction.Normalize(X_AXIS).Scale(proxy.collider.radius),
+            direction.Normalize(Vector3.UnitX).Scale(proxy.collider.radius),
         );
     }
     if (supportType === "point") {
@@ -23,7 +22,7 @@ function Support(proxy, direction) {
             ? proxy.firstEnd
             : proxy.secondEnd;
         return end.Add(
-            direction.Normalize(X_AXIS).Scale(proxy.radius),
+            direction.Normalize(Vector3.UnitX).Scale(proxy.radius),
         );
     }
 
@@ -160,14 +159,14 @@ function GetClosestSimplex(simplex) {
 }
 
 export function GetConvexDistance(left, right) {
-    let simplex = [GetMinkowskiSupport(left, right, X_AXIS)];
+    let simplex = [GetMinkowskiSupport(left, right, Vector3.UnitX)];
     let closest = GetClosestSimplex(simplex);
     for (let iteration = 0; iteration < MAX_CAST_ITERATIONS; iteration += 1) {
         if (!closest || closest.distanceSquared <= DISTANCE_EPSILON_SQUARED) {
             return {
                 intersects: true,
                 distance: 0,
-                normal: (closest?.difference ?? X_AXIS).Normalize(),
+                normal: (closest?.difference ?? Vector3.UnitX).Normalize(),
                 point: closest
                     ? closest.pointA.Add(closest.pointB).Scale(0.5)
                     : left.center.Clone(),
@@ -200,7 +199,7 @@ export function GetConvexDistance(left, right) {
     return {
         intersects: distance <= OVERLAP_EPSILON,
         distance,
-        normal: closest.difference.Normalize(X_AXIS),
+        normal: closest.difference.Normalize(Vector3.UnitX),
         point: closest.pointA.Add(closest.pointB).Scale(0.5),
     };
 }

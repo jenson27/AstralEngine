@@ -527,7 +527,7 @@ export class WebGPURenderer {
 
     _RequireMatrix(matrix, name) {
         if (!(matrix instanceof Matrix4)) {
-            throw new TypeError(`${name} must contain 16 values.`);
+            throw new TypeError(`${name} must be a Matrix4.`);
         }
     }
 

@@ -9,7 +9,9 @@ The math module provides vector, matrix, quaternion, and bounds classes, plus ve
 | Part | Responsibility |
 | --- | --- |
 | `Vector2` / `Vector3` | Store `x`, `y` (and `z`) and provide vector arithmetic |
+| `Vector3.UnitX` / `UnitY` / `UnitZ` | Shared frozen unit axes; write into a copy instead |
 | `Vector3.FromArray()` / `ToArray()` / `toJSON()` | Convert between vectors and plain arrays |
+| `ReadVector3Array()` | Validate vector input and return a plain-array copy for JSON output |
 | `Set()` / `CopyFrom()` / `Clone()` | Write values in place, copy another value in, or return a copy |
 | `GetAxis()` / `SetAxis()` | Read or write one axis by index `0`, `1`, or `2` |
 | `Add()` / `Subtract()` / `Scale()` / `Lerp()` | Return a new vector from vector arithmetic |
@@ -38,7 +40,6 @@ The math module provides vector, matrix, quaternion, and bounds classes, plus ve
 | `Bounds3.Overlaps()` / `GetCorners()` | Test bounds overlap or return the eight corners |
 | `ReadVector3()` | Validates an array or `Vector3` and returns a new `Vector3` |
 | `ReadColor3()` / `ReadVector4()` | Validate a three-value or four-value array and return an array copy |
-| `InstallArrayAccessGuards()` | Makes array-style access on math objects throw; used only inside `src/math/` |
 
 ## Data layout
 
@@ -57,20 +58,21 @@ The math module provides vector, matrix, quaternion, and bounds classes, plus ve
 
 - `a.Op(args)` returns a new object and does not change its inputs
 - `a.OpInto(args, out)` writes the result into `out` and returns `out`; callers reuse `out` to avoid allocations
+- Every `Into` method takes `out` before optional arguments, for example `NormalizeInto(out, fallback)`
 - Static factories follow the same rule, for example `Matrix4.FromTRS()` and `Matrix4.FromTRSInto(..., out)`
 - Static factories without `Into` take no output argument; an extra argument is ignored without an error
 - `out` may be one of the inputs for every `Into` method except `Matrix4.NormalFromWorldInto()` and `Matrix4.ViewFromWorldInto()`, which throw `TypeError` when `out` is the world matrix
 - Methods reuse private module-level work objects; no method returns one of them
 
-## Array seams and guards
+## Array seams
 
 - Scene JSON, cooked collider files, and GLB data keep plain arrays; colors (light color, sprite tint, material base color) stay plain arrays at runtime
 - `ReadVector3()` turns JSON arrays into `Vector3` values at public inputs; component deserializers, `Scene.SetTransform()`, and physics commands and queries use it
-- Serializers call `ToArray()`; `JSON.stringify()` also writes arrays through `toJSON()`
+- Serializers write arrays with `ReadVector3Array()`; `JSON.stringify()` also writes arrays through `toJSON()`
 - `WriteTo()` copies values into GPU buffers; for `Matrix4` it is one typed-array copy
-- Index reads such as `v[0]` or `m[12]`, index writes, and `length` throw `TypeError` with "`<type>` is not an array"
+- Index access such as `v[0]` returns `undefined`; use named fields or `elements`.
 - Math objects are not iterable, so spread, destructuring, and `Math.hypot(...v)` throw
-- `Float32Array.prototype.set(vectorOrMatrix)` throws through the `length` guard instead of copying nothing
+- `Float32Array.prototype.set()` with a math object copies nothing; use `WriteTo()`.
 - Passing a plain array into a class method is not detected; the result contains `NaN` or `undefined`
 - `Object.freeze()` on a vector makes `Set()`, `SetAxis()`, and `Into` writes into it throw
 
@@ -112,6 +114,8 @@ The math module provides vector, matrix, quaternion, and bounds classes, plus ve
 
 ## Vector input
 
+- `GetVector3Values(value)` converts a `Vector3` to a new array and returns any other value unchanged
+- `ReadVector3Array(value, name, { nonNegative })` accepts an array or `Vector3` and returns a validated plain-array copy
 - `ReadVector3(value, name, { nonNegative })` accepts an array of exactly three finite numbers or a `Vector3` with finite fields
 - The `nonNegative` option also requires each value to be zero or greater
 - `ReadColor3()` applies the same rules to an array and returns an array
@@ -123,7 +127,6 @@ The math module provides vector, matrix, quaternion, and bounds classes, plus ve
 - **Classes with named fields.** Code reads `v.x` instead of `v[0]`; every runtime caller had to change, and arrays remain at JSON, asset, and GPU seams.
 - **Both method forms.** New-object methods are easiest to read but allocate; `Into` methods avoid allocation but let two variables share one object.
 - **`Float32Array` only for `Matrix4`.** GPU upload is one copy and render results match the GPU; `Matrix2` and `Matrix3` keep 64-bit precision for physics.
-- **Guards on the prototype.** Leftover array code fails loudly at no measurable cost; arrays passed into class methods are still not detected.
 
 ## Current scope
 
@@ -142,4 +145,3 @@ The math module provides vector, matrix, quaternion, and bounds classes, plus ve
 - `src/math/matrix4.js`
 - `src/math/bounds3.js`
 - `src/math/vector-input.js`
-- `src/math/array-access-guards.js`

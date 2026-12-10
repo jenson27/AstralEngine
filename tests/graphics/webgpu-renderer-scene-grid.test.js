@@ -299,6 +299,25 @@ test("renderer validates the grid option and setter values", async (context) => 
     renderer.Shutdown();
 });
 
+test("SetRenderItems rejects a view matrix that is not a Matrix4", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const renderer = CreateRenderer(environment);
+    await renderer.Initialize();
+
+    try {
+        assert.throws(
+            () => renderer.SetRenderItems(
+                [],
+                new Float32Array(16),
+                identityMatrix,
+            ),
+            { name: "TypeError", message: /must be a Matrix4/ },
+        );
+    } finally {
+        renderer.Shutdown();
+    }
+});
+
 test("enabled but hidden grid is not drawn", async (context) => {
     const environment = InstallWebGpuEnvironment(context);
     const renderer = CreateRenderer(environment, { enableSceneGrid: true });

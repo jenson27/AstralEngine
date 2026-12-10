@@ -2,7 +2,7 @@ import { Transform } from "../transform.js";
 import { Parent } from "../parent.js";
 import { AngularVelocity } from "../angular-velocity.js";
 import { SceneComponentMetadata } from "../scene-component-metadata.js";
-import { ReadVector3 } from "../../math/vector-input.js";
+import { ReadVector3, ReadVector3Array } from "../../math/vector-input.js";
 
 function ValidateAngularVelocity(angularVelocity) {
     if (
@@ -35,15 +35,9 @@ export function RegisterCoreComponents(registry) {
         {
             Version: 1,
             Serialize: (transform) => ({
-                position: ReadVector3(
-                    transform.position,
-                    "Transform position",
-                ).ToArray(),
-                rotation: ReadVector3(
-                    transform.rotation,
-                    "Transform rotation",
-                ).ToArray(),
-                scale: ReadVector3(transform.scale, "Transform scale").ToArray(),
+                position: ReadVector3Array(transform.position, "Transform position"),
+                rotation: ReadVector3Array(transform.rotation, "Transform rotation"),
+                scale: ReadVector3Array(transform.scale, "Transform scale"),
             }),
         },
     );

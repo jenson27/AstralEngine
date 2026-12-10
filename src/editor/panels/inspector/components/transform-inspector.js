@@ -20,15 +20,15 @@ function GetFieldAddress(fieldId) {
 }
 
 function Render(container, { component }) {
-    CreateVectorFields(container, "Position", component.position, "transform.position");
+    CreateVectorFields(container, "Position", component.position.ToArray(), "transform.position");
     CreateVectorFields(
         container,
         "Rotation (degrees)",
-        component.rotation,
+        component.rotation.ToArray(),
         "transform.rotation",
         RadiansToDegrees,
     );
-    CreateVectorFields(container, "Scale", component.scale, "transform.scale");
+    CreateVectorFields(container, "Scale", component.scale.ToArray(), "transform.scale");
 }
 
 function Apply({ scene, entityId, component, input, fieldId, readNumber }) {

@@ -129,13 +129,13 @@ function Render(container, { component, getPhysicsLayers, assetAccess }) {
         CreateVectorFields(
             container,
             `Shape ${index + 1} offset`,
-            shape.offset,
+            shape.offset.ToArray(),
             `${shapePrefix}offset`,
         );
         CreateVectorFields(
             container,
             `Shape ${index + 1} local rotation`,
-            shape.rotation,
+            shape.rotation.ToArray(),
             `${shapePrefix}rotation`,
         );
         const frictionInput = CreateField(
@@ -172,7 +172,7 @@ function Render(container, { component, getPhysicsLayers, assetAccess }) {
         CreateVectorFields(
             boxFields,
             `Shape ${index + 1} half extents`,
-            shape.shape === "box" ? shape.halfExtents : [0.5, 0.5, 0.5],
+            shape.shape === "box" ? shape.halfExtents.ToArray() : [0.5, 0.5, 0.5],
             `${shapePrefix}halfExtents`,
         );
         const convexFields = CreateConditionalGroup(

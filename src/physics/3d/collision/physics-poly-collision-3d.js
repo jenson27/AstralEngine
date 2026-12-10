@@ -2,7 +2,6 @@ import { Vector3 } from "../../../math/vector3.js";
 
 
 const AXIS_EPSILON = 1e-8;
-const UP_VECTOR = Object.freeze(new Vector3(0, 1, 0));
 
 function GetEdges(faces) {
     const edges = new Map();
@@ -251,6 +250,15 @@ export function ClosestPointOnTriangle(point, first, second, third) {
     );
 }
 
+// Clamps each component to the range from -halfExtents to halfExtents.
+export function ClampToHalfExtents(vector, halfExtents) {
+    return new Vector3(
+        Math.max(-halfExtents.x, Math.min(vector.x, halfExtents.x)),
+        Math.max(-halfExtents.y, Math.min(vector.y, halfExtents.y)),
+        Math.max(-halfExtents.z, Math.min(vector.z, halfExtents.z)),
+    );
+}
+
 export function FindSphereTriangleContact(center, radius, triangle) {
     const closest = ClosestPointOnTriangle(
         center,
@@ -266,7 +274,7 @@ export function FindSphereTriangleContact(center, radius, triangle) {
 
     const triangleNormal = triangle[1].Subtract(triangle[0]).Cross(
         triangle[2].Subtract(triangle[0]),
-    ).Normalize(UP_VECTOR);
+    ).Normalize(Vector3.UnitY);
     const normal = distance > AXIS_EPSILON
         ? delta.Scale(1 / distance)
         : triangleNormal;

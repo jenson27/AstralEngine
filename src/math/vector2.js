@@ -1,5 +1,3 @@
-import { InstallArrayAccessGuards } from "./array-access-guards.js";
-
 export class Vector2 {
     constructor(x = 0, y = 0) {
         this.x = x;
@@ -98,10 +96,10 @@ export class Vector2 {
     }
 
     Normalize(fallback = DEFAULT_NORMALIZE_FALLBACK) {
-        return this.NormalizeInto(fallback, new Vector2());
+        return this.NormalizeInto(new Vector2(), fallback);
     }
 
-    NormalizeInto(fallback, out) {
+    NormalizeInto(out, fallback = DEFAULT_NORMALIZE_FALLBACK) {
         const length = this.Length();
         if (length > 1e-12) {
             return out.Set(this.x / length, this.y / length);
@@ -127,5 +125,3 @@ export class Vector2 {
 }
 
 const DEFAULT_NORMALIZE_FALLBACK = Object.freeze(new Vector2(1, 0));
-
-InstallArrayAccessGuards(Vector2.prototype, 2, "Vector2");

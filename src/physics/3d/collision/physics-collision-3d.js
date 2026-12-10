@@ -1,4 +1,5 @@
 import {
+    ClampToHalfExtents,
     FindPolyhedronContact,
     FindSphereTriangleContact,
 } from "./physics-poly-collision-3d.js";
@@ -18,20 +19,9 @@ const AXIS_EPSILON = 1e-8;
 const CLIP_EPSILON = 1e-7;
 const CONTACT_DEDUPLICATION = 1e-6;
 const UNHANDLED_SHAPE_PAIR = Symbol("unhandled-shape-pair");
-const X_AXIS = Object.freeze(new Vector3(1, 0, 0));
-const Y_AXIS = Object.freeze(new Vector3(0, 1, 0));
 
 function CreatePoint(point, penetration) {
     return { point, penetration };
-}
-
-// Clamps each component to the range from -halfExtents to halfExtents.
-function ClampToHalfExtents(vector, halfExtents) {
-    return new Vector3(
-        Math.max(-halfExtents.x, Math.min(vector.x, halfExtents.x)),
-        Math.max(-halfExtents.y, Math.min(vector.y, halfExtents.y)),
-        Math.max(-halfExtents.z, Math.min(vector.z, halfExtents.z)),
-    );
 }
 
 function FindSphereSphereContact(left, right) {
@@ -42,7 +32,7 @@ function FindSphereSphereContact(left, right) {
         return null;
     }
 
-    const normal = delta.Normalize(X_AXIS);
+    const normal = delta.Normalize(Vector3.UnitX);
     const penetration = radiusSum - distance;
     const point = left.center.Add(
         normal.Scale(left.collider.radius - penetration * 0.5),
@@ -190,7 +180,7 @@ function GetFaceVertices(box, faceAxis, faceSign) {
 }
 
 function SortAndDeduplicatePoints(points, normal) {
-    const reference = Math.abs(normal.x) < 0.8 ? X_AXIS : Y_AXIS;
+    const reference = Math.abs(normal.x) < 0.8 ? Vector3.UnitX : Vector3.UnitY;
     const tangent = normal.Cross(reference).Normalize();
     const bitangent = normal.Cross(tangent);
     points.sort((left, right) => {

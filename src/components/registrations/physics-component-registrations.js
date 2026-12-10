@@ -3,13 +3,13 @@ import { CharacterController3D } from "../character-controller-3d.js";
 import { PhysicsBody3D } from "../physics-body-3d.js";
 import { SceneComponentMetadata } from "../scene-component-metadata.js";
 import { GetPhysicsColliderGeometry3D } from "../../physics/3d/physics-domain-3d.js";
-import { ReadVector3 } from "../../math/vector-input.js";
+import { ReadVector3Array } from "../../math/vector-input.js";
 
 function SerializeColliderShape(shape) {
     const serialized = {
         shape: shape.shape,
-        offset: ReadVector3(shape.offset, "Collider offset").ToArray(),
-        rotation: ReadVector3(shape.rotation, "Collider rotation").ToArray(),
+        offset: ReadVector3Array(shape.offset, "Collider offset"),
+        rotation: ReadVector3Array(shape.rotation, "Collider rotation"),
         friction: shape.friction,
         restitution: shape.restitution,
         isTrigger: shape.isTrigger,
@@ -19,16 +19,16 @@ function SerializeColliderShape(shape) {
     if (shape.shape === "sphere") {
         serialized.radius = shape.radius;
     } else if (shape.shape === "box") {
-        serialized.halfExtents = ReadVector3(
+        serialized.halfExtents = ReadVector3Array(
             shape.halfExtents,
             "Collider half extents",
-        ).ToArray();
+        );
     } else if (shape.physicsAssetId) {
         serialized.physicsAssetId = shape.physicsAssetId;
         serialized.geometryIndex = shape.geometryIndex;
     } else {
         serialized.vertices = shape.vertices.map((vertex) =>
-            ReadVector3(vertex, "Collider vertex").ToArray(),
+            ReadVector3Array(vertex, "Collider vertex"),
         );
         if (shape.shape === "staticMesh") {
             serialized.indices = [...shape.indices];
@@ -46,14 +46,14 @@ export function RegisterPhysicsComponents(registry) {
             Serialize: (physicsBody) => ({
                 bodyType: physicsBody.bodyType,
                 mass: physicsBody.mass,
-                linearVelocity: ReadVector3(
+                linearVelocity: ReadVector3Array(
                     physicsBody.linearVelocity,
                     "Physics body linear velocity",
-                ).ToArray(),
-                angularVelocity: ReadVector3(
+                ),
+                angularVelocity: ReadVector3Array(
                     physicsBody.angularVelocity,
                     "Physics body angular velocity",
-                ).ToArray(),
+                ),
                 ccdEnabled: physicsBody.ccdEnabled,
                 allowSleep: physicsBody.allowSleep,
             }),

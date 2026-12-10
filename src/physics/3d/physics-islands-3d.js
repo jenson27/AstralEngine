@@ -1,5 +1,6 @@
 import { PhysicsBodyType } from "./physics-domain-3d.js";
 import { UpdateInverseMassAndInertia, WakeBody } from "./physics-body-state-3d.js";
+import { Vector3 } from "../../math/vector3.js";
 
 const SLEEP_LINEAR_SPEED = 0.05;
 const SLEEP_ANGULAR_SPEED = 0.05;
@@ -236,8 +237,8 @@ export function CreatePhysicsIslandManager3D() {
         }
         body.sleeping = true;
         body.sleepTimer = 0;
-        body.linearVelocity.Set(0, 0, 0);
-        body.angularVelocity.Set(0, 0, 0);
+        body.linearVelocity = new Vector3();
+        body.angularVelocity = new Vector3();
         UpdateInverseMassAndInertia(body);
         SetStaticPairRecordsDormant(body, true);
     }
@@ -376,8 +377,8 @@ export function CreatePhysicsIslandManager3D() {
         for (const body of island.dynamicBodies) {
             body.sleeping = true;
             body.sleepTimer = 0;
-            body.linearVelocity.Set(0, 0, 0);
-            body.angularVelocity.Set(0, 0, 0);
+            body.linearVelocity = new Vector3();
+            body.angularVelocity = new Vector3();
             UpdateInverseMassAndInertia(body);
         }
         island.sleepingCount = island.dynamicBodies.length;
