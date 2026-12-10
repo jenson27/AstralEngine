@@ -67,6 +67,14 @@ If the ray and axis are nearly parallel, `BeginDrag()` returns `false` and no au
 
 On commit, `EditorTransformDragSession.Commit()` calls `onEnd` to release the pending-operation busy count before it calls `onCommit` to record the undo entry. It records no entry when the position did not change.
 
+## Snapping
+
+- Snapping rounds the absolute world coordinate on the dragged axis to the nearest multiple of the scene grid `CellSize`; the other two coordinates stay unchanged
+- Snapping works when the grid is hidden because it uses the configured cell size, not grid visibility
+- A drag snaps when `IsSnapEnabled` differs from the Ctrl key state. With the Snap toggle off by default, hold Ctrl to snap; when the toggle is on, hold Ctrl to move freely. A Ctrl change takes effect on the next pointer move
+- `SnapToStep()` uses 12 significant digits to remove floating-point noise. For an unparented entity, the snapped world position is written directly to its local position, keeping the snapped coordinate clean. For a parented entity, converting the snapped world position through the parent transform can produce a non-round local coordinate
+- Snapping applies only to gizmo position drags; it does not apply to Inspector fields, rotation, or scale. The 12-significant-digit result loses precision for coordinates of `1e12` or more. The Snap toggle is not saved
+
 ## Design choices and tradeoffs
 
 - **World axes.** The arrows stay aligned with the scene grid and ignore entity rotation; local-axis moves are not available
@@ -89,12 +97,12 @@ A drag is canceled by Escape, a right-button press during the drag, `pointercanc
 
 - The gizmo uses world axes only; it has no plane handles, local axes, or click-to-select behavior
 - Rotate and scale gizmos are not built
-- Phase 4 snapping is not implemented; `EditorMoveGizmo.DragTo()` is the hook for it
 
 ## Source
 
 - `src/editor/viewport/editor-move-gizmo.js`
 - `src/editor/viewport/editor-move-gizmo-input.js`
+- `src/editor/scene/entity-world-position.js`
 - `src/editor/viewport/viewport-input.js`
 - `src/editor/scene/editor-transform-drag-session.js`
 - `src/editor/scene/editor-scene-change-policy.js`
@@ -102,6 +110,7 @@ A drag is canceled by Escape, a right-button press during the drag, `pointercanc
 - `src/editor/scene/scene-authoring-controller.js`
 - `src/editor/viewport/editor-camera.js`
 - `src/math/ray3.js`
+- `src/math/snap.js`
 - `src/graphics/webgpu/webgpu-renderer.js`
 - `src/graphics/webgpu/webgpu-transform-gizmo-renderer.js`
 - `src/graphics/shaders/transform-gizmo.wgsl`

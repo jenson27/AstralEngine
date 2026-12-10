@@ -33,17 +33,17 @@ export class EditorTransformDragSession {
             throw new Error("Transform drag has ended.");
         }
 
-        worldPosition.SubtractInto(this._startWorldPosition, this._worldDelta);
-        let localDelta = this._worldDelta;
-        if (this._inverseParentWorld) {
+        if (this._inverseParentWorld === null) {
+            // Without a parent, the world and local positions are the same value.
+            this._position.CopyFrom(worldPosition);
+        } else {
+            worldPosition.SubtractInto(this._startWorldPosition, this._worldDelta);
             this._inverseParentWorld.TransformDirectionInto(
                 this._worldDelta,
                 this._localDelta,
             );
-            localDelta = this._localDelta;
+            this._startState.position.AddInto(this._localDelta, this._position);
         }
-
-        this._startState.position.AddInto(localDelta, this._position);
         this._scene.SetTransform(this._entityId, {
             position: this._position,
             rotation: this._startState.rotation,

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { EditorCamera } from "../../src/editor/viewport/editor-camera.js";
 import { PlayModeState } from "../../src/editor/scene/editor-play-mode-controller.js";
+import { Transform } from "../../src/components/transform.js";
 import { Matrix4 } from "../../src/math/matrix4.js";
 import { Vector2 } from "../../src/math/vector2.js";
 import { Vector3 } from "../../src/math/vector3.js";
@@ -16,6 +17,7 @@ function CreateFixture({
     }),
 } = {}) {
     let transform = {
+        position: position.Clone(),
         WorldMatrix: Matrix4.FromTRS(
             position,
             new Vector3(),
@@ -24,8 +26,8 @@ function CreateFixture({
     };
     const scene = {
         EntityManager: {
-            GetComponent() {
-                return transform;
+            GetComponent(_entityId, componentType) {
+                return componentType === Transform ? transform : null;
             },
         },
     };
@@ -212,6 +214,69 @@ test("dragging X moves only X and projects back to the pointer", () => {
         true,
     );
     AssertClose(outScreen.x, screenOrigin.x + 50, 0.5);
+});
+
+test("dragging X snaps only the dragged coordinate", () => {
+    const { camera, gizmo } = CreateFixture();
+    const screenOrigin = new Vector2();
+    const screenTarget = new Vector2();
+    const outPosition = new Vector3();
+    camera.WorldToScreenInto(new Vector3(0, 0, 0), 800, 600, screenOrigin);
+    camera.WorldToScreenInto(new Vector3(1.37, 0, 0), 800, 600, screenTarget);
+
+    assert.equal(gizmo.BeginDrag(0, screenOrigin.x, screenOrigin.y), true);
+    const result = gizmo.DragTo(
+        screenTarget.x,
+        screenTarget.y,
+        outPosition,
+        0.5,
+    );
+
+    assert.equal(result.x, 1.5);
+    AssertClose(result.y, 0);
+    AssertClose(result.z, 0);
+});
+
+test("dragging X with a null snap step keeps its unsnapped position", () => {
+    const { camera, gizmo } = CreateFixture();
+    const screenOrigin = new Vector2();
+    const screenTarget = new Vector2();
+    const outPosition = new Vector3();
+    camera.WorldToScreenInto(new Vector3(0, 0, 0), 800, 600, screenOrigin);
+    camera.WorldToScreenInto(new Vector3(1.37, 0, 0), 800, 600, screenTarget);
+
+    assert.equal(gizmo.BeginDrag(0, screenOrigin.x, screenOrigin.y), true);
+    const result = gizmo.DragTo(
+        screenTarget.x,
+        screenTarget.y,
+        outPosition,
+        null,
+    );
+
+    AssertClose(result.x, 1.37);
+    AssertClose(result.y, 0);
+    AssertClose(result.z, 0);
+});
+
+test("dragging X uses the snap helper precision", () => {
+    const { camera, gizmo } = CreateFixture();
+    const screenOrigin = new Vector2();
+    const screenTarget = new Vector2();
+    const outPosition = new Vector3();
+    camera.WorldToScreenInto(new Vector3(0, 0, 0), 800, 600, screenOrigin);
+    camera.WorldToScreenInto(new Vector3(0.27, 0, 0), 800, 600, screenTarget);
+
+    assert.equal(gizmo.BeginDrag(0, screenOrigin.x, screenOrigin.y), true);
+    const result = gizmo.DragTo(
+        screenTarget.x,
+        screenTarget.y,
+        outPosition,
+        0.1,
+    );
+
+    assert.equal(result.x, 0.3);
+    AssertClose(result.y, 0);
+    AssertClose(result.z, 0);
 });
 
 test("BeginDrag rejects hidden axes and valid starts replace the active axis", () => {

@@ -10,6 +10,7 @@ function ValidateDependencies({
     sceneManager,
     selection,
     playMode,
+    snapSettings,
     logger,
 }) {
     if (
@@ -23,6 +24,17 @@ function ValidateDependencies({
     }
 
     const window = GetCanvasWindow(canvas, "EditorMoveGizmoInput");
+
+    if (
+        !snapSettings ||
+        typeof snapSettings !== "object" ||
+        !("IsSnapEnabled" in snapSettings) ||
+        !("CellSize" in snapSettings)
+    ) {
+        throw new TypeError(
+            "EditorMoveGizmoInput requires snap settings.",
+        );
+    }
 
     if (
         !gizmo ||
@@ -87,6 +99,7 @@ export class EditorMoveGizmoInput {
         sceneManager,
         selection,
         playMode,
+        snapSettings,
         logger = AstralLogger,
     }) {
         this._window = ValidateDependencies({
@@ -96,6 +109,7 @@ export class EditorMoveGizmoInput {
             sceneManager,
             selection,
             playMode,
+            snapSettings,
             logger,
         });
         this._canvas = canvas;
@@ -104,6 +118,7 @@ export class EditorMoveGizmoInput {
         this._sceneManager = sceneManager;
         this._selection = selection;
         this._playMode = playMode;
+        this._snapSettings = snapSettings;
         this._logger = logger;
         this._dragPosition = new Vector3();
         this._drag = null;
@@ -228,6 +243,13 @@ export class EditorMoveGizmoInput {
         this._drag = { pointerId: event.pointerId, session };
     }
 
+    // Ctrl inverts the Snap toggle for this move.
+    _GetSnapStep(event) {
+        return this._snapSettings.IsSnapEnabled !== Boolean(event.ctrlKey)
+            ? this._snapSettings.CellSize
+            : null;
+    }
+
     _HandlePointerMove(event) {
         const drag = this._drag;
         if (!drag) {
@@ -256,10 +278,12 @@ export class EditorMoveGizmoInput {
             return;
         }
 
+        const snapStep = this._GetSnapStep(event);
         const position = this._gizmo.DragTo(
             event.offsetX,
             event.offsetY,
             this._dragPosition,
+            snapStep,
         );
         if (position === null) {
             return;

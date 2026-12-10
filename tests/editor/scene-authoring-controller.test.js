@@ -145,6 +145,34 @@ test("moves transforms live and stays busy during a drag", (context) => {
     assert.equal(controller.IsBusy, false);
 });
 
+test("keeps exact world positions when dragging unparented entities", (context) => {
+    const { scene, controller } = CreateHarness(
+        context,
+        undefined,
+        [
+            {
+                phase: SystemPhase.PrepareRender,
+                system: new TransformHierarchySystem(),
+            },
+        ],
+    );
+    const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(0.1, 2, 3),
+        rotation: new Vector3(),
+        scale: new Vector3(1, 1, 1),
+    });
+    scene.PrepareRender(1, 1);
+
+    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
+    drag.Update(new Vector3(0.3, 2, 3));
+
+    assert.equal(transform.position.x, 0.3);
+    assert.equal(transform.position.y, 2);
+    assert.equal(transform.position.z, 3);
+    drag.Cancel();
+});
+
 test("commits one labeled transform history entry", async (context) => {
     const { scene, history, controller } = CreateHarness(context);
     const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);

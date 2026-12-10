@@ -37,12 +37,12 @@ The scene grid draws a world-space reference grid in the editor viewport. `WebGp
 
 ## Editor controls and synchronization
 
-- `EditorSceneGridSettings` starts visible with a cell size of `1`
-- `SetVisible()` and `SetCellSize()` validate input, notify subscribers only when the value changes, and return `false` for unchanged values
-- The toolbar toggle changes visibility; the size selector changes cell size
+- `EditorSceneGridSettings` starts visible with a cell size of `1` and snapping disabled; the snap setting is not saved
+- `SetVisible()`, `SetSnapEnabled()`, and `SetCellSize()` validate input, notify subscribers only when the value changes, and return `false` for unchanged values
+- The Grid button changes visibility, the size selector changes cell size, and the Snap button changes whether gizmo moves snap to the grid
 - `EditorSceneGridSync` applies configured visibility only while `EditorPlayModeController` is in `Edit`
 - Entering another play mode state hides the grid; returning to `Edit` restores the configured visibility
-- `EditorSceneGridControls` disables both controls outside `Edit`
+- `EditorSceneGridControls` disables all three controls outside `Edit` and keeps their settings
 - Sync and controls unsubscribe and remove DOM listeners when disposed
 - Renderer update errors are caught and reported through `AstralLogger`
 

@@ -70,8 +70,9 @@ function CreateObservable(state = PlayModeState.Edit) {
 function CreateHarness(state = PlayModeState.Edit) {
     const rootElement = new FakeElement();
     const toggleButton = new FakeElement({ role: "scene-grid-toggle" });
+    const snapButton = new FakeElement({ role: "scene-snap-toggle" });
     const sizeSelect = new FakeElement({ role: "scene-grid-size" });
-    rootElement.append(toggleButton, sizeSelect);
+    rootElement.append(toggleButton, snapButton, sizeSelect);
     const settings = new EditorSceneGridSettings();
     const playMode = CreateObservable(state);
     const controls = new EditorSceneGridControls({
@@ -80,7 +81,15 @@ function CreateHarness(state = PlayModeState.Edit) {
         playMode,
     });
 
-    return { controls, playMode, rootElement, settings, sizeSelect, toggleButton };
+    return {
+        controls,
+        playMode,
+        rootElement,
+        settings,
+        sizeSelect,
+        snapButton,
+        toggleButton,
+    };
 }
 
 test("mount renders the scene grid settings and enables controls in Edit", () => {
@@ -89,8 +98,10 @@ test("mount renders the scene grid settings and enables controls in Edit", () =>
     harness.controls.Mount();
 
     assert.equal(harness.toggleButton.getAttribute("aria-pressed"), "true");
+    assert.equal(harness.snapButton.getAttribute("aria-pressed"), "false");
     assert.equal(harness.sizeSelect.value, "1");
     assert.equal(harness.toggleButton.disabled, false);
+    assert.equal(harness.snapButton.disabled, false);
     assert.equal(harness.sizeSelect.disabled, false);
 });
 
@@ -105,6 +116,19 @@ test("the Grid button toggles scene grid visibility", () => {
     harness.toggleButton.Dispatch("click");
     assert.equal(harness.settings.IsVisible, true);
     assert.equal(harness.toggleButton.getAttribute("aria-pressed"), "true");
+});
+
+test("the Snap button toggles grid snapping", () => {
+    const harness = CreateHarness();
+    harness.controls.Mount();
+
+    harness.snapButton.Dispatch("click");
+    assert.equal(harness.settings.IsSnapEnabled, true);
+    assert.equal(harness.snapButton.getAttribute("aria-pressed"), "true");
+
+    harness.snapButton.Dispatch("click");
+    assert.equal(harness.settings.IsSnapEnabled, false);
+    assert.equal(harness.snapButton.getAttribute("aria-pressed"), "false");
 });
 
 test("the grid size select updates the cell size", () => {
@@ -126,11 +150,21 @@ test("settings changes update the grid size select", () => {
     assert.equal(harness.sizeSelect.value, "5");
 });
 
-test("both controls disable outside Edit and enable again in Edit", () => {
+test("settings changes update the Snap button", () => {
+    const harness = CreateHarness();
+    harness.controls.Mount();
+
+    harness.settings.SetSnapEnabled(true);
+
+    assert.equal(harness.snapButton.getAttribute("aria-pressed"), "true");
+});
+
+test("all controls disable outside Edit and enable again in Edit", () => {
     const harness = CreateHarness();
     harness.controls.Mount();
     harness.settings.SetVisible(false);
     harness.settings.SetCellSize(5);
+    harness.settings.SetSnapEnabled(true);
 
     for (const state of [
         PlayModeState.Starting,
@@ -139,15 +173,19 @@ test("both controls disable outside Edit and enable again in Edit", () => {
     ]) {
         harness.playMode.SetState(state);
         assert.equal(harness.toggleButton.disabled, true);
+        assert.equal(harness.snapButton.disabled, true);
         assert.equal(harness.sizeSelect.disabled, true);
         assert.equal(harness.toggleButton.getAttribute("aria-pressed"), "false");
+        assert.equal(harness.snapButton.getAttribute("aria-pressed"), "true");
         assert.equal(harness.sizeSelect.value, "5");
     }
 
     harness.playMode.SetState(PlayModeState.Edit);
     assert.equal(harness.toggleButton.disabled, false);
+    assert.equal(harness.snapButton.disabled, false);
     assert.equal(harness.sizeSelect.disabled, false);
     assert.equal(harness.toggleButton.getAttribute("aria-pressed"), "false");
+    assert.equal(harness.snapButton.getAttribute("aria-pressed"), "true");
     assert.equal(harness.sizeSelect.value, "5");
 });
 
@@ -168,14 +206,17 @@ test("Dispose removes control listeners and settings subscriptions", () => {
 
     harness.sizeSelect.value = "0.25";
     harness.toggleButton.Dispatch("click");
+    harness.snapButton.Dispatch("click");
     harness.sizeSelect.Dispatch("change");
     assert.equal(harness.settings.IsVisible, true);
     assert.equal(harness.settings.CellSize, 1);
+    assert.equal(harness.settings.IsSnapEnabled, false);
 
     harness.settings.SetVisible(false);
     harness.settings.SetCellSize(5);
     harness.playMode.SetState(PlayModeState.Playing);
     assert.equal(harness.toggleButton.getAttribute("aria-pressed"), "true");
+    assert.equal(harness.snapButton.getAttribute("aria-pressed"), "false");
     assert.equal(harness.sizeSelect.value, "0.25");
     assert.equal(harness.toggleButton.disabled, false);
     assert.equal(harness.sizeSelect.disabled, false);
@@ -203,12 +244,17 @@ test("constructor rejects missing controls and invalid dependencies", () => {
         () => new EditorSceneGridControls({ ...valid, rootElement: null }),
         TypeError,
     );
+    const rootWithoutSnap = new FakeElement();
+    rootWithoutSnap.append(
+        new FakeElement({ role: "scene-grid-toggle" }),
+        new FakeElement({ role: "scene-grid-size" }),
+    );
     assert.throws(
         () => new EditorSceneGridControls({
             ...valid,
-            rootElement: new FakeElement(),
+            rootElement: rootWithoutSnap,
         }),
-        TypeError,
+        /Scene grid controls require all controls\./,
     );
     assert.throws(
         () => new EditorSceneGridControls({ ...valid, settings: {} }),
@@ -219,9 +265,25 @@ test("constructor rejects missing controls and invalid dependencies", () => {
             ...valid,
             settings: {
                 IsVisible: true,
+                IsSnapEnabled: false,
                 CellSize: 1,
                 Subscribe() {},
                 SetVisible() {},
+                SetCellSize() {},
+            },
+        }),
+        TypeError,
+    );
+    assert.throws(
+        () => new EditorSceneGridControls({
+            ...valid,
+            settings: {
+                IsVisible: true,
+                CellSize: 1,
+                Subscribe() {},
+                SetVisible() {},
+                SetSnapEnabled() {},
+                SetCellSize() {},
             },
         }),
         TypeError,

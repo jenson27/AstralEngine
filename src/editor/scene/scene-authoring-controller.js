@@ -3,6 +3,7 @@ import { Transform } from "../../components/transform.js";
 import { Matrix4 } from "../../math/matrix4.js";
 import { Vector3 } from "../../math/vector3.js";
 import { EditorTransformDragSession } from "./editor-transform-drag-session.js";
+import { ReadEntityWorldPositionInto } from "./entity-world-position.js";
 
 export class EditorSceneAuthoringController {
     constructor({
@@ -49,7 +50,12 @@ export class EditorSceneAuthoringController {
             throw new Error("Entity must have a Transform component.");
         }
 
-        const startWorldPosition = Vector3.FromArray(transform.WorldMatrix.elements, 12);
+        const startWorldPosition = ReadEntityWorldPositionInto(
+            entityManager,
+            entityId,
+            transform,
+            new Vector3(),
+        );
         const inverseParentWorld = this._GetInverseParentWorld(entityManager, entityId);
         const session = new EditorTransformDragSession({
             scene,

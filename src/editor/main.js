@@ -209,6 +209,7 @@ async function MountRunningApplication(runningApplication) {
         sceneManager: runningApplication.SceneManager,
         selection: editorSelection,
         playMode: editorPlayModeController,
+        snapSettings: editorSceneGridSettings,
     });
     editorMoveGizmoInput.Mount();
     editorCameraInput = new EditorCameraInput({

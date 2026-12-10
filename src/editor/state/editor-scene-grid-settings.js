@@ -2,11 +2,16 @@ export class EditorSceneGridSettings {
     constructor() {
         this._isVisible = true;
         this._cellSize = 1;
+        this._isSnapEnabled = false;
         this._listeners = new Set();
     }
 
     get IsVisible() {
         return this._isVisible;
+    }
+
+    get IsSnapEnabled() {
+        return this._isSnapEnabled;
     }
 
     get CellSize() {
@@ -22,6 +27,19 @@ export class EditorSceneGridSettings {
         }
 
         this._isVisible = visible;
+        this._Notify();
+        return true;
+    }
+
+    SetSnapEnabled(enabled) {
+        if (typeof enabled !== "boolean") {
+            throw new TypeError("Scene snap setting must be a boolean.");
+        }
+        if (enabled === this._isSnapEnabled) {
+            return false;
+        }
+
+        this._isSnapEnabled = enabled;
         this._Notify();
         return true;
     }

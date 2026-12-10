@@ -7,6 +7,7 @@ test("scene grid settings start visible with a one unit cell size", () => {
 
     assert.equal(settings.IsVisible, true);
     assert.equal(settings.CellSize, 1);
+    assert.equal(settings.IsSnapEnabled, false);
 });
 
 test("scene grid settings notify listeners when a value changes", () => {
@@ -29,6 +30,26 @@ test("scene grid settings do not notify when a value stays the same", () => {
     assert.equal(settings.SetVisible(true), false);
     assert.equal(settings.SetCellSize(1), false);
     assert.equal(calls, 0);
+});
+
+test("scene snap settings notify only when the value changes", () => {
+    const settings = new EditorSceneGridSettings();
+    let calls = 0;
+    settings.Subscribe(() => calls++);
+
+    assert.equal(settings.SetSnapEnabled(true), true);
+    assert.equal(settings.IsSnapEnabled, true);
+    assert.equal(settings.SetSnapEnabled(true), false);
+    assert.equal(calls, 1);
+});
+
+test("scene snap settings reject non-boolean values", () => {
+    const settings = new EditorSceneGridSettings();
+
+    assert.throws(
+        () => settings.SetSnapEnabled("true"),
+        /Scene snap setting must be a boolean\./,
+    );
 });
 
 test("scene grid settings reject invalid values", () => {

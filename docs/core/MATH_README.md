@@ -42,6 +42,7 @@ The math module provides vector, matrix, quaternion, ray, and bounds classes, pl
 | `Bounds3.Overlaps()` / `GetCorners()` | Test bounds overlap or return the eight corners |
 | `ReadVector3()` | Validates an array or `Vector3` and returns a new `Vector3` |
 | `ReadColor3()` / `ReadVector4()` | Validate a three-value or four-value array and return an array copy |
+| `SnapToStep(value, step)` | Round to the nearest multiple of a positive finite step and remove floating-point noise with 12 significant digits; throw `RangeError` when the step or value is invalid |
 
 ## Data layout
 
@@ -155,4 +156,5 @@ The math module provides vector, matrix, quaternion, ray, and bounds classes, pl
 - `src/math/matrix3.js`
 - `src/math/matrix4.js`
 - `src/math/bounds3.js`
+- `src/math/snap.js`
 - `src/math/vector-input.js`

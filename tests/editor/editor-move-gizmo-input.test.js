@@ -75,6 +75,7 @@ function CreateHarness({
     commitError = null,
     cancelError = null,
     dragResult = new Vector3(8, 9, 10),
+    snapSettings = { IsSnapEnabled: false, CellSize: 1 },
 } = {}) {
     const window = new EventTargetStub();
     const canvas = new CanvasStub(window);
@@ -135,8 +136,8 @@ function CreateHarness({
             beginDragCalls.push(args);
             return beginDragResult;
         },
-        DragTo(screenX, screenY, outPosition) {
-            dragToCalls.push([screenX, screenY, outPosition]);
+        DragTo(screenX, screenY, outPosition, snapStep) {
+            dragToCalls.push([screenX, screenY, outPosition, snapStep]);
             return outPosition.Set(
                 dragResult.x,
                 dragResult.y,
@@ -191,6 +192,7 @@ function CreateHarness({
         sceneManager: { ActiveScene: scene },
         selection,
         playMode,
+        snapSettings,
         logger: {
             Warn: (...args) => warnings.push(args),
             Error: (...args) => errors.push(args),
@@ -204,6 +206,7 @@ function CreateHarness({
         scene,
         selection,
         playMode,
+        snapSettings,
         playModeListeners,
         selectionListeners,
         gizmo,
@@ -354,6 +357,67 @@ test("drag movement updates the session and pointerup commits once", () => {
     assert.equal(harness.canvas.hasPointerCapture(5), false);
     assert.equal(harness.endDragCount, 1);
     harness.input.Dispose();
+});
+
+test("pointermove selects snapping from the setting and Ctrl key", () => {
+    const cases = [
+        { isSnapEnabled: false, ctrlKey: false, expected: null },
+        { isSnapEnabled: false, ctrlKey: true, expected: 1 },
+        { isSnapEnabled: true, ctrlKey: false, expected: 1 },
+        { isSnapEnabled: true, ctrlKey: true, expected: null },
+    ];
+
+    for (const { isSnapEnabled, ctrlKey, expected } of cases) {
+        const harness = CreateHarness({
+            snapSettings: { IsSnapEnabled: isSnapEnabled, CellSize: 1 },
+        });
+        StartDrag(harness);
+        harness.canvas.Dispatch("pointermove", {
+            pointerId: 5,
+            buttons: 1,
+            offsetX: 30,
+            offsetY: 40,
+            ctrlKey,
+        });
+
+        assert.equal(harness.dragToCalls[0][3], expected);
+        harness.input.Dispose();
+    }
+});
+
+test("pointermove uses the current cell size during a drag", () => {
+    const snapSettings = { IsSnapEnabled: false, CellSize: 0.5 };
+    const harness = CreateHarness({ snapSettings });
+    StartDrag(harness);
+
+    harness.canvas.Dispatch("pointermove", {
+        pointerId: 5,
+        buttons: 1,
+        offsetX: 30,
+        offsetY: 40,
+        ctrlKey: true,
+    });
+    snapSettings.CellSize = 0.25;
+    harness.canvas.Dispatch("pointermove", {
+        pointerId: 5,
+        buttons: 1,
+        offsetX: 31,
+        offsetY: 41,
+        ctrlKey: true,
+    });
+
+    assert.deepEqual(
+        harness.dragToCalls.map(([, , , snapStep]) => snapStep),
+        [0.5, 0.25],
+    );
+    harness.input.Dispose();
+});
+
+test("constructor requires snap settings with both expected properties", () => {
+    assert.throws(
+        () => CreateHarness({ snapSettings: { CellSize: 1 } }),
+        /EditorMoveGizmoInput requires snap settings\./,
+    );
 });
 
 test("a move that reports the left button released commits the drag", () => {

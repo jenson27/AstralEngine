@@ -3,6 +3,8 @@ import { PlayModeState } from "../scene/editor-play-mode-controller.js";
 import { Ray3 } from "../../math/ray3.js";
 import { Vector2 } from "../../math/vector2.js";
 import { Vector3 } from "../../math/vector3.js";
+import { SnapToStep } from "../../math/snap.js";
+import { ReadEntityWorldPositionInto } from "../scene/entity-world-position.js";
 
 const GIZMO_SIZE_PIXELS = 100;
 const HOVER_TOLERANCE_PIXELS = 8;
@@ -77,7 +79,7 @@ function GetDistanceToSegment(pointX, pointY, start, end) {
 
 export class EditorMoveGizmo {
     constructor({ canvas, cameras, sceneManager, playMode, selection }) {
-        ValidateDependencies(arguments[0]);
+        ValidateDependencies({ canvas, cameras, sceneManager, playMode, selection });
 
         this._canvas = canvas;
         this._cameras = cameras;
@@ -132,8 +134,12 @@ export class EditorMoveGizmo {
             return null;
         }
 
-        const elements = transform.WorldMatrix.elements;
-        this._drawState.origin.Set(elements[12], elements[13], elements[14]);
+        ReadEntityWorldPositionInto(
+            scene.EntityManager,
+            selection.entityId,
+            transform,
+            this._drawState.origin,
+        );
         if (camera.GetViewDepth(this._drawState.origin) < MIN_VIEW_DEPTH) {
             return null;
         }
@@ -262,7 +268,7 @@ export class EditorMoveGizmo {
         return true;
     }
 
-    DragTo(screenX, screenY, outPosition) {
+    DragTo(screenX, screenY, outPosition, snapStep = null) {
         if (this._activeAxis === null) {
             return null;
         }
@@ -284,12 +290,22 @@ export class EditorMoveGizmo {
         }
 
         const distance = parameter - this._dragStartParameter;
-        // Phase 4 snapping adjusts this position.
-        return outPosition.Set(
+        outPosition.Set(
             this._dragStartOrigin.x + direction.x * distance,
             this._dragStartOrigin.y + direction.y * distance,
             this._dragStartOrigin.z + direction.z * distance,
         );
+        // Snapping rounds only the dragged axis.
+        if (snapStep !== null) {
+            outPosition.SetAxis(
+                this._activeAxis,
+                SnapToStep(
+                    outPosition.GetAxis(this._activeAxis),
+                    snapStep,
+                ),
+            );
+        }
+        return outPosition;
     }
 
     EndDrag() {
