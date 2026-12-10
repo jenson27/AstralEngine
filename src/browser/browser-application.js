@@ -45,6 +45,8 @@ async function CreateRunningRuntime({
     memoryTracker = null,
     signal = null,
     isSimulationEnabled = null,
+    getViewCamera = null,
+    shouldLockPointer = () => true,
     enableSceneGrid = false,
     shouldDeferManifestReload = () => false,
     onManifestReloadDeferred = () => {},
@@ -84,7 +86,10 @@ async function CreateRunningRuntime({
                     signal,
                 }),
             ]);
-            const inputSource = new BrowserInputSource(platform.Canvas);
+            const inputSource = new BrowserInputSource(
+                platform.Canvas,
+                { shouldLockPointer },
+            );
             const inputManager = new InputManager(
                 inputSource,
                 await inputMapResponse.json(),
@@ -99,6 +104,7 @@ async function CreateRunningRuntime({
                 game,
                 signal,
                 isSimulationEnabled,
+                getViewCamera,
             });
 
             return {

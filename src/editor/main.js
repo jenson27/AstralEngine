@@ -14,7 +14,12 @@ import { EditorCommandHistory } from "./state/editor-command-history.js";
 import { EditorSceneAssetTracker } from "./scene/editor-scene-asset-tracker.js";
 import { EditorSceneWorkspace } from "./scene/editor-scene-workspace.js";
 import { EditorSceneChangePolicy } from "./scene/editor-scene-change-policy.js";
-import { EditorPlayModeController } from "./scene/editor-play-mode-controller.js";
+import {
+    EditorPlayModeController,
+    PlayModeState,
+} from "./scene/editor-play-mode-controller.js";
+import { EditorSceneCameras } from "./viewport/editor-scene-cameras.js";
+import { EditorCameraInput } from "./viewport/editor-camera-input.js";
 import { EditorSceneGridSettings } from "./state/editor-scene-grid-settings.js";
 import { EditorSceneGridSync } from "./scene/editor-scene-grid-sync.js";
 import { EditorPlayModeToolbar } from "./ui/editor-play-mode-toolbar.js";
@@ -55,6 +60,8 @@ let editorSceneAuthoringController = null;
 let editorSceneAssetTracker = null;
 let editorSceneWorkspace = null;
 let editorPlayModeController = null;
+let editorSceneCameras = null;
+let editorCameraInput = null;
 let editorPlayModeToolbar = null;
 let editorSceneGridSync = null;
 let editorSceneGridControls = null;
@@ -88,6 +95,8 @@ function DisposeEditor() {
     editorSceneGridControls = null;
     editorSceneGridSync?.Dispose();
     editorSceneGridSync = null;
+    editorCameraInput?.Dispose();
+    editorCameraInput = null;
     startupAbortController.abort();
     editorPlayModeController?.Dispose();
     editorPlayModeController = null;
@@ -165,6 +174,17 @@ async function MountRunningApplication(runningApplication) {
             runningApplication.NotifyManifestReloadMayProceed(),
         logger: AstralLogger,
     });
+    editorSceneCameras = new EditorSceneCameras({
+        playMode: editorPlayModeController,
+    });
+    editorCameraInput = new EditorCameraInput({
+        canvas,
+        cameras: editorSceneCameras,
+        sceneManager: runningApplication.SceneManager,
+        playMode: editorPlayModeController,
+        selection: editorSelection,
+    });
+    editorCameraInput.Mount();
     editorEntityNameResolver = new EditorEntityNameResolver(
         editorSceneWorkspace,
     );
@@ -307,6 +327,9 @@ StartBrowserEditor({
     memoryTracker,
     game: NeutrophilGame,
     signal: startupAbortController.signal,
+    getViewCamera: (scene) => editorSceneCameras?.GetView(scene) ?? null,
+    shouldLockPointer: () =>
+        editorPlayModeController?.State === PlayModeState.Playing,
     isSimulationEnabled: (scene) =>
         editorPlayModeController?.IsSimulationEnabled(scene) ?? false,
     shouldDeferManifestReload: () =>

@@ -182,7 +182,16 @@ function FindDirectionalLight(scene, entityManager) {
 }
 
 export class RenderSystem {
-    constructor(renderer) {
+    constructor(renderer, { getViewCamera = null } = {}) {
+        if (
+            getViewCamera !== null &&
+            typeof getViewCamera !== "function"
+        ) {
+            throw new TypeError(
+                "RenderSystem view camera provider must be a function or null.",
+            );
+        }
+
         if (!renderer || typeof renderer.SetRenderItems !== "function") {
             throw new TypeError(
                 "RenderSystem requires a renderer with SetRenderItems.",
@@ -190,9 +199,26 @@ export class RenderSystem {
         }
 
         this._renderer = renderer;
+        this._getViewCamera = getViewCamera;
+        this._sceneView = { camera: null, worldMatrix: null };
     }
 
-    PrepareRender(scene, { aspectRatio, profiler }) {
+    _ResolveView(scene) {
+        const providedView = this._getViewCamera?.(scene) ?? null;
+
+        if (providedView !== null) {
+            if (
+                !(providedView.camera instanceof Camera) ||
+                !(providedView.worldMatrix instanceof Matrix4)
+            ) {
+                throw new TypeError(
+                    "View camera must provide a Camera and a Matrix4 world matrix.",
+                );
+            }
+
+            return providedView;
+        }
+
         const entityManager = scene.EntityManager;
         const cameraEntity = scene.ActiveCameraEntityId;
         const camera = entityManager.GetComponent(cameraEntity, Camera);
@@ -207,15 +233,23 @@ export class RenderSystem {
             );
         }
 
-        const cameraMatrices = camera.UpdateMatricesFromWorldMatrix(
-            cameraTransform.WorldMatrix,
+        this._sceneView.camera = camera;
+        this._sceneView.worldMatrix = cameraTransform.WorldMatrix;
+        return this._sceneView;
+    }
+
+    PrepareRender(scene, { aspectRatio, profiler }) {
+        const entityManager = scene.EntityManager;
+        const view = this._ResolveView(scene);
+        const cameraMatrices = view.camera.UpdateMatricesFromWorldMatrix(
+            view.worldMatrix,
             aspectRatio,
         );
         const renderItems = [];
         AppendMeshRenderItems(scene, entityManager, renderItems);
         AppendModelRenderItems(scene, entityManager, renderItems, profiler);
 
-        const cameraWorld = cameraTransform.WorldMatrix;
+        const cameraWorld = view.worldMatrix;
         const cameraPosition = Vector3.FromArray(cameraWorld.elements, 12);
         const spriteRenderItems = BuildSpriteRenderItems(
             scene,

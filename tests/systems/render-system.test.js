@@ -57,7 +57,10 @@ function CreateSpriteAnimation() {
     );
 }
 
-function CreateRenderFixture(name = "render-system-test") {
+function CreateRenderFixture(
+    name = "render-system-test",
+    renderSystemOptions = {},
+) {
     const calls = [];
     const renderer = {
         SetRenderItems(...args) {
@@ -76,7 +79,10 @@ function CreateRenderFixture(name = "render-system-test") {
         SystemPhase.PrepareRender,
         new TransformHierarchySystem(),
     );
-    scene.AddSystem(SystemPhase.PrepareRender, new RenderSystem(renderer));
+    scene.AddSystem(
+        SystemPhase.PrepareRender,
+        new RenderSystem(renderer, renderSystemOptions),
+    );
     scene.Initialize();
     return { calls, cameraEntityId, scene };
 }
@@ -97,6 +103,161 @@ function AddSprite(scene, entityId, { depth, renderOrder = 0, billboardMode } = 
     scene.EntityManager.AddComponent(entityId, SpriteAnimator, animator);
     return animator;
 }
+
+test("renders through a provided view camera", () => {
+    const providedCamera = new Camera();
+    const providedWorldMatrix = Matrix4.FromTRS(
+        new Vector3(5, 6, 7),
+        new Vector3(0, 0.5, 0),
+        new Vector3(1, 1, 1),
+    );
+    const expectedMatrices =
+        providedCamera.UpdateMatricesFromWorldMatrix(
+            providedWorldMatrix,
+            1,
+        );
+    let receivedScene = null;
+    const { calls, cameraEntityId, scene } = CreateRenderFixture(
+        "render-provided-camera",
+        {
+            getViewCamera(currentScene) {
+                receivedScene = currentScene;
+                return {
+                    camera: providedCamera,
+                    worldMatrix: providedWorldMatrix,
+                };
+            },
+        },
+    );
+
+    try {
+        scene.PrepareRender(1, 1);
+
+        assert.strictEqual(receivedScene, scene);
+        assert.deepEqual(
+            scene.EntityManager
+                .GetComponent(cameraEntityId, Transform)
+                .WorldMatrix.elements.slice(12, 15),
+            new Float32Array([0, 0, 0]),
+        );
+        assert.strictEqual(calls[0][1], expectedMatrices.viewMatrix);
+        assert.strictEqual(calls[0][2], expectedMatrices.projectionMatrix);
+        assert.deepEqual(
+            calls[0][3].cameraPosition,
+            new Vector3(5, 6, 7),
+        );
+    } finally {
+        scene.Dispose();
+    }
+});
+
+test("sprite billboards use the provided camera right axis", () => {
+    const providedWorldMatrix = Matrix4.FromTRS(
+        new Vector3(5, 6, 7),
+        new Vector3(0, 0.5, 0),
+        new Vector3(1, 1, 1),
+    );
+    const { calls, scene } = CreateRenderFixture(
+        "render-provided-camera-sprite",
+        {
+            getViewCamera() {
+                return {
+                    camera: new Camera(),
+                    worldMatrix: providedWorldMatrix,
+                };
+            },
+        },
+    );
+    AddSprite(
+        scene,
+        "00000000-0000-4000-8000-000000000051",
+        { depth: 2 },
+    );
+
+    try {
+        scene.PrepareRender(1, 1);
+
+        const elements = providedWorldMatrix.elements;
+        const length = Math.hypot(elements[0], elements[1], elements[2]);
+        const expectedRight = [
+            elements[0] / length,
+            elements[1] / length,
+            elements[2] / length,
+        ];
+        const actualRight = calls[0][4][0].right.ToArray();
+
+        for (let index = 0; index < 3; index += 1) {
+            assert.ok(
+                Math.abs(actualRight[index] - expectedRight[index]) <= 1e-6,
+            );
+        }
+    } finally {
+        scene.Dispose();
+    }
+});
+
+test("a null view camera provider result uses the active scene camera", () => {
+    const { calls, cameraEntityId, scene } = CreateRenderFixture(
+        "render-null-view-camera",
+        { getViewCamera: () => null },
+    );
+    scene.EntityManager
+        .GetComponent(cameraEntityId, Transform)
+        .position.x = 3;
+
+    try {
+        scene.PrepareRender(1, 1);
+
+        assert.deepEqual(
+            calls[0][3].cameraPosition,
+            new Vector3(3, 0, 0),
+        );
+    } finally {
+        scene.Dispose();
+    }
+});
+
+test("rejects an invalid provided view camera", () => {
+    const { scene } = CreateRenderFixture(
+        "render-invalid-view-camera",
+        {
+            getViewCamera() {
+                return {
+                    camera: new Camera(),
+                    worldMatrix: new Float32Array(16),
+                };
+            },
+        },
+    );
+
+    try {
+        assert.throws(
+            () => scene.PrepareRender(1, 1),
+            {
+                name: "TypeError",
+                message:
+                    "View camera must provide a Camera and a Matrix4 world matrix.",
+            },
+        );
+    } finally {
+        scene.Dispose();
+    }
+});
+
+test("rejects a non-function view camera provider", () => {
+    assert.throws(
+        () =>
+            new RenderSystem(
+                { SetRenderItems() {} },
+                { getViewCamera: false },
+            ),
+        {
+            name: "TypeError",
+            message:
+                "RenderSystem view camera provider must be a function or null.",
+        },
+    );
+});
 
 test("builds mesh render items from interpolated world transforms", () => {
     const { calls, scene } = CreateRenderFixture();

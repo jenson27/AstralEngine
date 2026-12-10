@@ -45,6 +45,7 @@ function CreateSystemRegistrations({
     spriteAnimationEvents,
     spriteActionRegistry,
     isSimulationEnabled,
+    getViewCamera,
 }) {
     function GateSimulation(system) {
         if (isSimulationEnabled === null) {
@@ -72,7 +73,7 @@ function CreateSystemRegistrations({
         },
         {
             phase: SystemPhase.FixedUpdate,
-            system: cameraControlSystem,
+            system: GateSimulation(cameraControlSystem),
         },
         ...(isSimulationEnabled === null
             ? gameSystems
@@ -106,7 +107,7 @@ function CreateSystemRegistrations({
         },
         {
             phase: SystemPhase.PrepareRender,
-            system: new RenderSystem(renderer),
+            system: new RenderSystem(renderer, { getViewCamera }),
         },
     ];
 
@@ -130,12 +131,17 @@ export function CreateBrowserSceneManager({
     game,
     signal = null,
     isSimulationEnabled = null,
+    getViewCamera = null,
 }) {
     if (
         isSimulationEnabled !== null &&
         typeof isSimulationEnabled !== "function"
     ) {
         throw new TypeError("Simulation gate must be a function or null.");
+    }
+
+    if (getViewCamera !== null && typeof getViewCamera !== "function") {
+        throw new TypeError("View camera provider must be a function or null.");
     }
 
     const componentRegistry = CreateSceneComponentRegistry();
@@ -176,6 +182,7 @@ export function CreateBrowserSceneManager({
                     spriteAnimationEvents,
                     spriteActionRegistry,
                     isSimulationEnabled,
+                    getViewCamera,
                 }),
                 componentServices: {
                     ResolveAssetHandle: (assetId, expectedTypeId) => {

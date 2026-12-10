@@ -1,5 +1,6 @@
 import { Camera } from "../../components/graphics/camera.js";
 import { Matrix4 } from "../../math/matrix4.js";
+import { Vector3 } from "../../math/vector3.js";
 
 const LOOK_SENSITIVITY = 0.003;
 const DEFAULT_FOCUS_DISTANCE = 10;
@@ -24,10 +25,14 @@ export class EditorCamera {
         pitch,
         focusDistance = DEFAULT_FOCUS_DISTANCE,
     } = {}) {
+        if (!(position instanceof Vector3)) {
+            throw new TypeError("Editor camera position must be a Vector3.");
+        }
+
         if (
-            !Number.isFinite(position?.[0]) ||
-            !Number.isFinite(position?.[1]) ||
-            !Number.isFinite(position?.[2]) ||
+            !Number.isFinite(position.x) ||
+            !Number.isFinite(position.y) ||
+            !Number.isFinite(position.z) ||
             !Number.isFinite(yaw) ||
             !Number.isFinite(pitch) ||
             !Number.isFinite(focusDistance)
@@ -44,11 +49,12 @@ export class EditorCamera {
         );
         this._flySpeed = DEFAULT_FLY_SPEED;
 
-        this._pivot = [0, 0, 0];
-        this._position = [position[0], position[1], position[2]];
-        this._forward = [0, 0, -1];
-        this._right = [1, 0, 0];
-        this._up = [0, 1, 0];
+        this._pivot = new Vector3();
+        this._position = position.Clone();
+        this._forward = new Vector3(0, 0, -1);
+        this._right = new Vector3(1, 0, 0);
+        this._up = new Vector3(0, 1, 0);
+        this._scratch = new Vector3();
         this._worldMatrix = new Matrix4();
 
         this._camera = new Camera();
@@ -61,13 +67,7 @@ export class EditorCamera {
         });
 
         this._UpdateBasis();
-        this._pivot[0] =
-            this._position[0] + this._forward[0] * this._focusDistance;
-        this._pivot[1] =
-            this._position[1] + this._forward[1] * this._focusDistance;
-        this._pivot[2] =
-            this._position[2] + this._forward[2] * this._focusDistance;
-        this._UpdatePose();
+        this._UpdatePivotFromPosition();
 
         this._view = Object.freeze({
             camera: this._camera,
@@ -92,11 +92,7 @@ export class EditorCamera {
         const yaw = Math.atan2(-forwardX, -forwardZ);
 
         return new EditorCamera({
-            position: [
-                worldMatrix.elements[12],
-                worldMatrix.elements[13],
-                worldMatrix.elements[14],
-            ],
+            position: Vector3.FromArray(worldMatrix.elements, 12),
             yaw,
             pitch,
             focusDistance,
@@ -104,15 +100,15 @@ export class EditorCamera {
     }
 
     get Position() {
-        return [this._position[0], this._position[1], this._position[2]];
+        return this._position.Clone();
     }
 
     get Pivot() {
-        return [this._pivot[0], this._pivot[1], this._pivot[2]];
+        return this._pivot.Clone();
     }
 
     get Forward() {
-        return [this._forward[0], this._forward[1], this._forward[2]];
+        return this._forward.Clone();
     }
 
     get Yaw() {
@@ -133,18 +129,12 @@ export class EditorCamera {
 
     Look(deltaX, deltaY) {
         this._ApplyLookDelta(deltaX, deltaY);
-        this._pivot[0] =
-            this._position[0] + this._forward[0] * this._focusDistance;
-        this._pivot[1] =
-            this._position[1] + this._forward[1] * this._focusDistance;
-        this._pivot[2] =
-            this._position[2] + this._forward[2] * this._focusDistance;
-        this._WriteWorldMatrix();
+        this._UpdatePivotFromPosition();
     }
 
     Orbit(deltaX, deltaY) {
         this._ApplyLookDelta(deltaX, deltaY);
-        this._UpdatePose();
+        this._UpdatePositionFromPivot();
     }
 
     Pan(deltaX, deltaY, viewportHeight) {
@@ -160,13 +150,13 @@ export class EditorCamera {
         const horizontal = -deltaX * unitsPerPixel;
         const vertical = deltaY * unitsPerPixel;
 
-        this._pivot[0] +=
-            this._right[0] * horizontal + this._up[0] * vertical;
-        this._pivot[1] +=
-            this._right[1] * horizontal + this._up[1] * vertical;
-        this._pivot[2] +=
-            this._right[2] * horizontal + this._up[2] * vertical;
-        this._UpdatePose();
+        this._scratch.Set(
+            this._right.x * horizontal + this._up.x * vertical,
+            this._right.y * horizontal + this._up.y * vertical,
+            this._right.z * horizontal + this._up.z * vertical,
+        );
+        this._pivot.AddInto(this._scratch, this._pivot);
+        this._UpdatePositionFromPivot();
     }
 
     Dolly(steps) {
@@ -175,7 +165,7 @@ export class EditorCamera {
             MIN_DISTANCE,
             MAX_DISTANCE,
         );
-        this._UpdatePose();
+        this._UpdatePositionFromPivot();
     }
 
     Fly({ forward, right, up }, deltaSeconds, isFast) {
@@ -198,26 +188,19 @@ export class EditorCamera {
             this._flySpeed *
             (isFast ? FAST_FLY_MULTIPLIER : 1) *
             deltaSeconds;
-        const deltaX =
-            (this._forward[0] * forwardInput +
-                this._right[0] * rightInput) *
-            movementScale;
-        const deltaY =
-            (this._forward[1] * forwardInput +
-                this._right[1] * rightInput +
+        this._scratch.Set(
+            (this._forward.x * forwardInput + this._right.x * rightInput) *
+                movementScale,
+            (this._forward.y * forwardInput +
+                this._right.y * rightInput +
                 upInput) *
-            movementScale;
-        const deltaZ =
-            (this._forward[2] * forwardInput +
-                this._right[2] * rightInput) *
-            movementScale;
+                movementScale,
+            (this._forward.z * forwardInput + this._right.z * rightInput) *
+                movementScale,
+        );
 
-        this._position[0] += deltaX;
-        this._position[1] += deltaY;
-        this._position[2] += deltaZ;
-        this._pivot[0] += deltaX;
-        this._pivot[1] += deltaY;
-        this._pivot[2] += deltaZ;
+        this._position.AddInto(this._scratch, this._position);
+        this._pivot.AddInto(this._scratch, this._pivot);
         this._WriteWorldMatrix();
     }
 
@@ -230,11 +213,13 @@ export class EditorCamera {
     }
 
     Frame(point) {
-        this._pivot[0] = point[0];
-        this._pivot[1] = point[1];
-        this._pivot[2] = point[2];
+        if (!(point instanceof Vector3)) {
+            throw new TypeError("Editor camera frame point must be a Vector3.");
+        }
+
+        this._pivot.CopyFrom(point);
         this._focusDistance = FRAME_DISTANCE;
-        this._UpdatePose();
+        this._UpdatePositionFromPivot();
     }
 
     GetView() {
@@ -242,12 +227,19 @@ export class EditorCamera {
     }
 
     _ApplyLookDelta(deltaX, deltaY) {
-        this._yaw -= deltaX * LOOK_SENSITIVITY;
-        this._pitch = Clamp(
+        const yaw = this._yaw - deltaX * LOOK_SENSITIVITY;
+        const pitch = Clamp(
             this._pitch - deltaY * LOOK_SENSITIVITY,
             -MAX_PITCH,
             MAX_PITCH,
         );
+
+        if (Object.is(yaw, this._yaw) && Object.is(pitch, this._pitch)) {
+            return;
+        }
+
+        this._yaw = yaw;
+        this._pitch = pitch;
         this._UpdateBasis();
     }
 
@@ -257,58 +249,35 @@ export class EditorCamera {
         const sinePitch = Math.sin(this._pitch);
         const cosinePitch = Math.cos(this._pitch);
 
-        this._forward[0] = -sineYaw * cosinePitch;
-        this._forward[1] = sinePitch;
-        this._forward[2] = -cosineYaw * cosinePitch;
-
-        this._right[0] = cosineYaw;
-        this._right[1] = 0;
-        this._right[2] = -sineYaw;
-
-        this._up[0] =
-            this._right[1] * this._forward[2] -
-            this._right[2] * this._forward[1];
-        this._up[1] =
-            this._right[2] * this._forward[0] -
-            this._right[0] * this._forward[2];
-        this._up[2] =
-            this._right[0] * this._forward[1] -
-            this._right[1] * this._forward[0];
+        this._forward.Set(
+            -sineYaw * cosinePitch,
+            sinePitch,
+            -cosineYaw * cosinePitch,
+        );
+        this._right.Set(cosineYaw, 0, -sineYaw);
+        this._right.CrossInto(this._forward, this._up);
     }
 
-    _UpdatePose() {
-        this._UpdateBasis();
-        this._position[0] =
-            this._pivot[0] - this._forward[0] * this._focusDistance;
-        this._position[1] =
-            this._pivot[1] - this._forward[1] * this._focusDistance;
-        this._position[2] =
-            this._pivot[2] - this._forward[2] * this._focusDistance;
+    _UpdatePositionFromPivot() {
+        this._forward.ScaleInto(this._focusDistance, this._scratch);
+        this._pivot.SubtractInto(this._scratch, this._position);
+        this._WriteWorldMatrix();
+    }
+
+    _UpdatePivotFromPosition() {
+        this._forward.ScaleInto(this._focusDistance, this._scratch);
+        this._position.AddInto(this._scratch, this._pivot);
         this._WriteWorldMatrix();
     }
 
     _WriteWorldMatrix() {
-        const sineYaw = Math.sin(this._yaw);
-        const cosineYaw = Math.cos(this._yaw);
-        const sinePitch = Math.sin(this._pitch);
-        const cosinePitch = Math.cos(this._pitch);
-        const worldMatrix = this._worldMatrix;
+        const elements = this._worldMatrix.elements;
 
-        worldMatrix.elements[0] = cosineYaw;
-        worldMatrix.elements[1] = 0;
-        worldMatrix.elements[2] = -sineYaw;
-        worldMatrix.elements[3] = 0;
-        worldMatrix.elements[4] = sineYaw * sinePitch;
-        worldMatrix.elements[5] = cosinePitch;
-        worldMatrix.elements[6] = cosineYaw * sinePitch;
-        worldMatrix.elements[7] = 0;
-        worldMatrix.elements[8] = sineYaw * cosinePitch;
-        worldMatrix.elements[9] = -sinePitch;
-        worldMatrix.elements[10] = cosineYaw * cosinePitch;
-        worldMatrix.elements[11] = 0;
-        worldMatrix.elements[12] = this._position[0];
-        worldMatrix.elements[13] = this._position[1];
-        worldMatrix.elements[14] = this._position[2];
-        worldMatrix.elements[15] = 1;
+        this._right.WriteTo(elements, 0);
+        this._up.WriteTo(elements, 4);
+        elements[8] = -this._forward.x;
+        elements[9] = -this._forward.y;
+        elements[10] = -this._forward.z;
+        this._position.WriteTo(elements, 12);
     }
 }

@@ -71,8 +71,10 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 ## Render preparation
 
 - `RenderSystem` requires a renderer with `SetRenderItems()`
-- It requires the active camera entity to have `Camera` and `Transform`
-- It calculates the camera view from the camera's `WorldMatrix`
+- `RenderSystem(renderer, { getViewCamera })` accepts an optional provider that returns `{ camera: Camera, worldMatrix: Matrix4 }` or `null`
+- A `null` view uses the active camera entity, which must have `Camera` and `Transform`
+- The provider's `worldMatrix` supplies the camera view, lighting position, and sprite billboard axes
+- `CreateBrowserSceneManager` and `CreateRunningRuntime` pass `getViewCamera` through to `RenderSystem`; its default is `null`
 - It selects the first active `DirectionalLight`, or uses default lighting when the scene has none
 - For each entity with `Transform` and `MeshRenderer`, it sends the mesh handle, material handles by slot, and world matrix to the renderer
 - For each entity with `Transform` and `ModelRenderer`, it sends each model primitive with the entity world matrix composed with its primitive transform

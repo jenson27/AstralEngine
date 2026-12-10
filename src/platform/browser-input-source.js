@@ -1,10 +1,16 @@
 import { AstralLogger } from "../diagnostics/logger.js";
 
 export class BrowserInputSource {
-    constructor(canvas) {
+    constructor(canvas, { shouldLockPointer = () => true } = {}) {
         if (!canvas || typeof canvas.addEventListener !== "function") {
             throw new TypeError(
                 "BrowserInputSource requires a canvas element.",
+            );
+        }
+
+        if (typeof shouldLockPointer !== "function") {
+            throw new TypeError(
+                "BrowserInputSource shouldLockPointer must be a function.",
             );
         }
 
@@ -18,6 +24,7 @@ export class BrowserInputSource {
         }
 
         this._canvas = canvas;
+        this._shouldLockPointer = shouldLockPointer;
         this._document = documentObject;
         this._window = windowObject;
         this._keysDown = new Set();
@@ -147,7 +154,9 @@ export class BrowserInputSource {
 
     _HandlePointerDown() {
         this._canvas.focus({ preventScroll: true });
-        this._RequestPointerLock();
+        if (this._shouldLockPointer()) {
+            this._RequestPointerLock();
+        }
     }
 
     _RequestPointerLock() {

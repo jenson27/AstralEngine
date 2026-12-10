@@ -39,11 +39,19 @@ stateDiagram-v2
 | Systems and work | Edit | Starting | Playing | Paused |
 | --- | --- | --- | --- | --- |
 | `AngularVelocitySystem`, game `FixedUpdate` systems, physics query sync, `CharacterControllerSystem3D`, `PhysicsSystem3D`, and `SpriteAnimationSystem` | Gated | Gated | Run on the play copy | Gated |
-| `TransformSnapshotSystem` and `CameraControlSystem` | Run | Run | Run | Run |
+| `TransformSnapshotSystem` | Run | Run | Run | Run |
+| `CameraControlSystem` | Gated | Gated | Run on the play copy | Gated |
+| Viewport camera | Editor camera | Active scene camera | Play-copy camera | Play-copy camera |
 | PrepareRender systems | Run | Run | Run | Run |
 | `Scene.FixedUpdate()` and deferred scene work | Run | Run | Run | Run |
 
-The simulation gate is enabled only while Playing and only for the play copy. Edit and Paused still update the editor camera and prepare the scene for rendering. `Scene.FixedUpdate()` continues to run so deferred deletes, reparents, and component removals can flush.
+The editor simulation gate is enabled only while Playing and only for the play copy. `CameraControlSystem` follows that gate, so it does not move the authored camera in Edit mode. The viewport uses the editor camera only in Edit mode. Starting uses the active scene camera; Playing and Paused use the play-copy camera. `Scene.FixedUpdate()` continues to run so deferred deletes, reparents, and component removals can flush.
+
+## Viewport camera and pointer lock
+
+The viewport uses the per-scene editor camera in Edit mode. Starting uses the active scene camera; Playing and Paused use the active camera in the play copy. See [Editor Camera](EDITOR_CAMERA_README.md) for camera ownership, controls, and limits.
+
+Canvas pointerdown always focuses the canvas. `BrowserInputSource` requests pointer lock only when `shouldLockPointer()` returns `true`; the editor enables that request only while Playing.
 
 ## The play copy
 
@@ -71,7 +79,7 @@ Manifest hot reload is deferred during play mode and resumes after Stop. Unsaved
 
 `CreateBrowserSceneManager` accepts the `isSimulationEnabled` option. Its default is `null`, which leaves system registrations unchanged. The game build keeps this default behavior.
 
-When the option is a function, the runtime wraps only the simulation systems listed in the table above. It calls the function with the active scene. A wrapped system runs its `FixedUpdate` only when the function returns `true`. Transform snapshots, camera control, and PrepareRender systems are not gated.
+When the option is a function, the runtime wraps the simulation systems listed in the table above, including `CameraControlSystem`. It calls the function with the active scene. A wrapped system runs its `FixedUpdate` only when the function returns `true`. `TransformSnapshotSystem` and PrepareRender systems are not gated.
 
 The editor supplies this option from `EditorPlayModeController`. The `StartBrowserGame` entry point does not supply it.
 
@@ -80,7 +88,7 @@ The editor supplies this option from `EditorPlayModeController`. The `StartBrows
 - Engine elapsed time is not reset when Play starts.
 - A delete queued in the same frame as the Play click can still appear in the copy.
 - An async inspector edit that is pending when Stop is clicked can fail and log an error.
-- Flying the camera in Edit mode changes the authored camera Transform without marking the document dirty. This is existing behavior.
+- The Edit-mode camera pose is not saved. It resets when the editor reloads or a scene session is recreated. See [Editor Camera](EDITOR_CAMERA_README.md).
 - A gameplay error stops the engine loop.
 - In the editor, a game system registered for both FixedUpdate and PrepareRender is initialized twice.
 - In Edit mode, sprites show the first frame of their initial clip.
@@ -89,7 +97,6 @@ The editor supplies this option from `EditorPlayModeController`. The `StartBrows
 
 - **Error Pause:** Pause play mode when an error is logged. See Unity’s [Console Window](https://docs.unity3d.com/2022.3/Documentation/Manual/Console.html).
 - **Step:** Add a button that advances one fixed step while paused. See Unity’s [Toolbar](https://docs.unity3d.com/2022.3/Documentation/Manual/Toolbar.html).
-- **Separate editor camera:** Add a Unity-style Scene view. See Unity’s [Scene view](https://docs.unity3d.com/2022.3/Documentation/Manual/UsingTheSceneView.html).
 - **Keyboard shortcuts:** Add shortcuts that avoid browser shortcuts such as Ctrl+P. See Unity’s [Shortcuts Manager](https://docs.unity3d.com/2022.3/Documentation/Manual/ShortcutsManager.html).
 
 ## Source

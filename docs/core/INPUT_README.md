@@ -38,7 +38,9 @@
 ## Browser behavior
 
 - Keyboard input is collected only while the canvas is focused or pointer-locked
-- A pointer down focuses the canvas and requests pointer lock when the browser supports it
+- `BrowserInputSource(canvas, { shouldLockPointer })` accepts a pointer-lock predicate that defaults to `() => true`
+- Every canvas pointerdown focuses the canvas; it requests pointer lock only when `shouldLockPointer()` returns `true`
+- `CreateRunningRuntime` passes `shouldLockPointer` to `BrowserInputSource`; the game uses the default predicate
 - Pointer-lock request failures are logged as warnings
 - Pointer movement is accumulated only while input is active
 - Window blur, hidden document state, canvas blur outside pointer lock, and pointer-lock loss release held keys
