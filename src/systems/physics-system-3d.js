@@ -57,26 +57,10 @@ function ApplyResults(entityManager, results) {
             result.entityId,
             PhysicsBody3D,
         );
-        transform.position.splice(
-            0,
-            transform.position.length,
-            ...result.position,
-        );
-        transform.rotation.splice(
-            0,
-            transform.rotation.length,
-            ...result.rotation,
-        );
-        physicsBody.linearVelocity.splice(
-            0,
-            physicsBody.linearVelocity.length,
-            ...result.linearVelocity,
-        );
-        physicsBody.angularVelocity.splice(
-            0,
-            physicsBody.angularVelocity.length,
-            ...result.angularVelocity,
-        );
+        transform.position.CopyFrom(result.position);
+        transform.rotation.CopyFrom(result.rotation);
+        physicsBody.linearVelocity.CopyFrom(result.linearVelocity);
+        physicsBody.angularVelocity.CopyFrom(result.angularVelocity);
     }
 }
 
@@ -248,7 +232,7 @@ export class PhysicsSystem3D {
         for (let index = this._commands.length - 1; index >= 0; index -= 1) {
             const command = this._commands[index];
             if (command.type === "set-gravity") {
-                return [...command.value];
+                return command.value.Clone();
             }
         }
         return this._world.GetGravity();

@@ -16,8 +16,8 @@ test("composes interpolated parent and child world matrices", () => {
 
     parentTransform.CapturePreviousState();
     childTransform.CapturePreviousState();
-    parentTransform.position[0] = 4;
-    childTransform.position[0] = 2;
+    parentTransform.position.x = 4;
+    childTransform.position.x = 2;
 
     scene.EntityManager.AddComponent(
         parentEntityId,
@@ -43,10 +43,10 @@ test("composes interpolated parent and child world matrices", () => {
     try {
         scene.PrepareRender(0.5, 1);
 
-        assert.equal(parentTransform.WorldMatrix[12], 2);
-        assert.equal(childTransform.WorldMatrix[12], 3);
-        assert.deepEqual(parentTransform.position, [4, 0, 0]);
-        assert.deepEqual(childTransform.position, [2, 0, 0]);
+        assert.equal(parentTransform.WorldMatrix.elements[12], 2);
+        assert.equal(childTransform.WorldMatrix.elements[12], 3);
+        assert.deepEqual(parentTransform.position.ToArray(), [4, 0, 0]);
+        assert.deepEqual(childTransform.position.ToArray(), [2, 0, 0]);
     } finally {
         scene.Dispose();
     }
@@ -75,7 +75,7 @@ test("render preparation catches direct non-unit scale changes in camera ancesto
 
     const system = new TransformHierarchySystem();
     system.PrepareRender(scene, { interpolationAlpha: 1 });
-    parentTransform.scale[0] = 2;
+    parentTransform.scale.x = 2;
 
     assert.throws(
         () => system.PrepareRender(scene, { interpolationAlpha: 1 }),
@@ -92,19 +92,19 @@ test("reparenting preserves local transform and updates world transform", () => 
     const childEntityId = scene.EntityManager.CreateEntity();
 
     const firstParentTransform = new Transform();
-    firstParentTransform.position[0] = 4;
+    firstParentTransform.position.x = 4;
 
     const secondParentTransform = new Transform();
-    secondParentTransform.position[0] = 10;
+    secondParentTransform.position.x = 10;
 
     const childTransform = new Transform();
-    childTransform.position = [2, 3, 4];
-    childTransform.rotation = [0.2, 0.3, 0.4];
-    childTransform.scale = [2, 3, 4];
+    childTransform.position.Set(2, 3, 4);
+    childTransform.rotation.Set(0.2, 0.3, 0.4);
+    childTransform.scale.Set(2, 3, 4);
 
-    const localPosition = [...childTransform.position];
-    const localRotation = [...childTransform.rotation];
-    const localScale = [...childTransform.scale];
+    const localPosition = childTransform.position.Clone();
+    const localRotation = childTransform.rotation.Clone();
+    const localScale = childTransform.scale.Clone();
 
     scene.EntityManager.AddComponent(
         firstParentId,
@@ -134,11 +134,11 @@ test("reparenting preserves local transform and updates world transform", () => 
 
     try {
         scene.PrepareRender(1, 1);
-        assert.equal(childTransform.WorldMatrix[12], 6);
+        assert.equal(childTransform.WorldMatrix.elements[12], 6);
 
         assert.equal(scene.SetParent(childEntityId, secondParentId), true);
         scene.PrepareRender(1, 1);
-        assert.equal(childTransform.WorldMatrix[12], 6);
+        assert.equal(childTransform.WorldMatrix.elements[12], 6);
 
         scene.FixedUpdate(1 / 60, 1 / 60);
         scene.PrepareRender(1, 1);
@@ -148,7 +148,7 @@ test("reparenting preserves local transform and updates world transform", () => 
                 .ParentEntityId,
             secondParentId,
         );
-        assert.equal(childTransform.WorldMatrix[12], 12);
+        assert.equal(childTransform.WorldMatrix.elements[12], 12);
         assert.deepEqual(childTransform.position, localPosition);
         assert.deepEqual(childTransform.rotation, localRotation);
         assert.deepEqual(childTransform.scale, localScale);

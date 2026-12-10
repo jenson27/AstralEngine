@@ -27,9 +27,9 @@ function RunCorrectnessScene() {
         }
 
         return {
-            playerPosition: [...playerTransform.position],
-            playerVelocity: [...playerBody.linearVelocity],
-            groundPosition: [...groundTransform.position],
+            playerPosition: playerTransform.position.ToArray(),
+            playerVelocity: playerBody.linearVelocity.ToArray(),
+            groundPosition: groundTransform.position.ToArray(),
         };
     } finally {
         scene.Dispose();

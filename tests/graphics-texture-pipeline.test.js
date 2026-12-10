@@ -9,6 +9,7 @@ import { MaterialLoader } from "../src/graphics/assets/material-loader.js";
 import { Material } from "../src/graphics/material.js";
 import { Mesh } from "../src/graphics/mesh.js";
 import { CreateCubeMesh } from "../src/graphics/primitives/cube.js";
+import { Matrix4 } from "../src/math/matrix4.js";
 import { WebGPURenderer } from "../src/graphics/webgpu/webgpu-renderer.js";
 import { WebGpuResourceCache } from "../src/graphics/webgpu/webgpu-resource-cache.js";
 
@@ -251,11 +252,11 @@ test("renderer prepares draw items from normalized material slots", () => {
             {
                 mesh: cube,
                 materialsBySlot: materials,
-                modelMatrix: new Float32Array(16),
+                modelMatrix: Matrix4.FromArray(new Float32Array(16)),
             },
         ],
-        new Float32Array(16),
-        new Float32Array(16),
+        Matrix4.FromArray(new Float32Array(16)),
+        Matrix4.FromArray(new Float32Array(16)),
     );
 
     assert.deepEqual(
@@ -299,11 +300,11 @@ test("renderer prepares draw items from normalized material slots", () => {
             {
                 mesh: replacementMesh,
                 materialsBySlot: replacementMaterials,
-                modelMatrix: new Float32Array(16),
+                modelMatrix: Matrix4.FromArray(new Float32Array(16)),
             },
         ],
-        new Float32Array(16),
-        new Float32Array(16),
+        Matrix4.FromArray(new Float32Array(16)),
+        Matrix4.FromArray(new Float32Array(16)),
     );
 
     assert.strictEqual(resolvedMesh, replacementMesh);
@@ -322,11 +323,11 @@ test("renderer prepares draw items from normalized material slots", () => {
             {
                 mesh: directMesh,
                 materialsBySlot: { default: directMaterial },
-                modelMatrix: new Float32Array(16),
+                modelMatrix: Matrix4.FromArray(new Float32Array(16)),
             },
         ],
-        new Float32Array(16),
-        new Float32Array(16),
+        Matrix4.FromArray(new Float32Array(16)),
+        Matrix4.FromArray(new Float32Array(16)),
     );
     assert.equal(renderer._drawItems.length, 1);
     assert.strictEqual(

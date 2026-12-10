@@ -10,6 +10,7 @@ import { WebGpuSceneGridRenderer } from "./webgpu-scene-grid-renderer.js";
 import { CreateWebGpuPipeline } from "./webgpu-pipeline-builder.js";
 import { LoadShaderCode } from "./webgpu-pipeline-helpers.js";
 import { Matrix4 } from "../../math/matrix4.js";
+import { Vector3 } from "../../math/vector3.js";
 
 const shaderUrl = new URL("../shaders/triangle.wgsl", import.meta.url);
 const mipmapShaderUrl = new URL("../shaders/mipmap.wgsl", import.meta.url);
@@ -357,13 +358,13 @@ export class WebGPURenderer {
     }
 
     _WriteFrameData(viewMatrix, projectionMatrix, frameLighting) {
-        this._frameData.set(viewMatrix, 0);
-        this._frameData.set(projectionMatrix, 16);
-        this._frameData.set(frameLighting.lightDirection, 32);
+        viewMatrix.WriteTo(this._frameData, 0);
+        projectionMatrix.WriteTo(this._frameData, 16);
+        frameLighting.lightDirection.WriteTo(this._frameData, 32);
         this._frameData[35] = 0;
         this._frameData.set(frameLighting.lightColor, 36);
         this._frameData[39] = frameLighting.lightIntensity;
-        this._frameData.set(frameLighting.cameraPosition, 40);
+        frameLighting.cameraPosition.WriteTo(this._frameData, 40);
         this._frameData[43] = 1;
     }
 
@@ -387,18 +388,18 @@ export class WebGPURenderer {
 
     _ReadFrameLighting(lighting) {
         const lightDirection = this._ReadVector3(
-            lighting.direction ?? [0.4, 0.8, 0.45],
+            lighting.direction ?? new Vector3(0.4, 0.8, 0.45),
             "Light direction",
         );
-        if (Math.hypot(...lightDirection) === 0) {
+        if (Math.hypot(lightDirection.x, lightDirection.y, lightDirection.z) === 0) {
             throw new RangeError("Light direction cannot be zero.");
         }
-        const lightColor = this._ReadVector3(
+        const lightColor = this._ReadColor3(
             lighting.color ?? [1, 1, 1],
             "Light color",
         );
         const cameraPosition = this._ReadVector3(
-            lighting.cameraPosition ?? [0, 0, 0],
+            lighting.cameraPosition ?? new Vector3(0, 0, 0),
             "Camera position",
         );
         const lightIntensity = lighting.intensity ?? 3;
@@ -462,9 +463,9 @@ export class WebGPURenderer {
             }
 
             const matrixOffset = index * floatsPerDraw;
-            this._matrixData.set(renderItem.modelMatrix, matrixOffset);
-            this._matrixData.set(
-                Matrix4.NormalFromWorld(renderItem.modelMatrix),
+            renderItem.modelMatrix.WriteTo(this._matrixData, matrixOffset);
+            Matrix4.NormalFromWorld(renderItem.modelMatrix).WriteTo(
+                this._matrixData,
                 matrixOffset + 16,
             );
         }
@@ -525,12 +526,24 @@ export class WebGPURenderer {
     }
 
     _RequireMatrix(matrix, name) {
-        if (!(matrix instanceof Float32Array) || matrix.length !== 16) {
-            throw new TypeError(`${name} must contain 16 values.`);
+        if (!(matrix instanceof Matrix4)) {
+            throw new TypeError(`${name} must be a Matrix4.`);
         }
     }
 
     _ReadVector3(value, name) {
+        if (
+            !(value instanceof Vector3) ||
+            !Number.isFinite(value.x) ||
+            !Number.isFinite(value.y) ||
+            !Number.isFinite(value.z)
+        ) {
+            throw new TypeError(`${name} must contain three finite values.`);
+        }
+        return value;
+    }
+
+    _ReadColor3(value, name) {
         if (
             !Array.isArray(value) && !(value instanceof Float32Array) ||
             value.length !== 3 || !value.every(Number.isFinite)

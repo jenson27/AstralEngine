@@ -13,7 +13,7 @@ test("validates physics body settings and copies velocity", () => {
     });
 
     velocity[0] = 9;
-    assert.deepEqual(body.linearVelocity, [1, 2, 3]);
+    assert.deepEqual(body.linearVelocity.ToArray(), [1, 2, 3]);
     assert.throws(
         () => body.SetSettings({ bodyType: "other", mass: 1, linearVelocity: [0, 0, 0] }),
         /body type/,
@@ -32,7 +32,7 @@ test("validates and copies sphere and box collider shapes", () => {
     const colliders = new ColliderSet3D(shapes);
 
     shapes[0].offset[0] = 9;
-    assert.equal(colliders.shapes[0].offset[0], 1);
+    assert.equal(colliders.shapes[0].offset.x, 1);
     assert.throws(() => colliders.SetShapes([]), /at least one shape/);
     assert.throws(
         () => new ColliderSet3D([{ shape: "box", halfExtents: [1, 0, 1] }]),
@@ -59,7 +59,7 @@ test("keeps collider shape snapshots immutable until SetShapes replaces them", (
     assert.ok(Object.isFrozen(firstShapes[0].vertices));
     assert.ok(Object.isFrozen(firstShapes[0].vertices[0]));
     assert.throws(() => {
-        firstShapes[0].vertices[0][0] = 9;
+        firstShapes[0].vertices[0].x = 9;
     }, TypeError);
     assert.throws(() => {
         colliderSet.shapes = [];
@@ -197,10 +197,10 @@ test("loads version 1 physics component data with new defaults", () => {
         },
     }).component;
 
-    assert.deepEqual(body.angularVelocity, [0, 0, 0]);
+    assert.deepEqual(body.angularVelocity.ToArray(), [0, 0, 0]);
     assert.equal(body.ccdEnabled, false);
     assert.equal(body.allowSleep, true);
-    assert.deepEqual(colliders.shapes[0].rotation, [0, 0, 0]);
+    assert.deepEqual(colliders.shapes[0].rotation.ToArray(), [0, 0, 0]);
     assert.equal(colliders.shapes[0].friction, 0.5);
     assert.equal(colliders.shapes[0].restitution, 0);
     assert.equal(colliders.shapes[0].isTrigger, false);

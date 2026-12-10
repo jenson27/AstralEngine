@@ -1,6 +1,6 @@
 import { PhysicsBodyType } from "./physics-domain-3d.js";
-import { Vector3 } from "../../math/vector3.js";
 import { UpdateInverseMassAndInertia, WakeBody } from "./physics-body-state-3d.js";
+import { Vector3 } from "../../math/vector3.js";
 
 const SLEEP_LINEAR_SPEED = 0.05;
 const SLEEP_ANGULAR_SPEED = 0.05;
@@ -19,8 +19,8 @@ function IsContactWakeSource(body) {
     }
     return (
         body.bodyType === PhysicsBodyType.Kinematic &&
-        (Vector3.Length(body.linearVelocity) > 1e-8 ||
-            Vector3.Length(body.angularVelocity) > 1e-8)
+        (body.linearVelocity.Length() > 1e-8 ||
+            body.angularVelocity.Length() > 1e-8)
     );
 }
 
@@ -224,8 +224,8 @@ export function CreatePhysicsIslandManager3D() {
             return;
         }
         if (
-            Vector3.Length(body.linearVelocity) > SLEEP_LINEAR_SPEED ||
-            Vector3.Length(body.angularVelocity) > SLEEP_ANGULAR_SPEED
+            body.linearVelocity.Length() > SLEEP_LINEAR_SPEED ||
+            body.angularVelocity.Length() > SLEEP_ANGULAR_SPEED
         ) {
             body.sleepTimer = 0;
             return;
@@ -237,8 +237,8 @@ export function CreatePhysicsIslandManager3D() {
         }
         body.sleeping = true;
         body.sleepTimer = 0;
-        body.linearVelocity = [0, 0, 0];
-        body.angularVelocity = [0, 0, 0];
+        body.linearVelocity = new Vector3();
+        body.angularVelocity = new Vector3();
         UpdateInverseMassAndInertia(body);
         SetStaticPairRecordsDormant(body, true);
     }
@@ -377,8 +377,8 @@ export function CreatePhysicsIslandManager3D() {
         for (const body of island.dynamicBodies) {
             body.sleeping = true;
             body.sleepTimer = 0;
-            body.linearVelocity = [0, 0, 0];
-            body.angularVelocity = [0, 0, 0];
+            body.linearVelocity = new Vector3();
+            body.angularVelocity = new Vector3();
             UpdateInverseMassAndInertia(body);
         }
         island.sleepingCount = island.dynamicBodies.length;
@@ -517,8 +517,8 @@ export function CreatePhysicsIslandManager3D() {
                 return false;
             }
             if (
-                Vector3.Length(body.linearVelocity) > SLEEP_LINEAR_SPEED ||
-                Vector3.Length(body.angularVelocity) > SLEEP_ANGULAR_SPEED
+                body.linearVelocity.Length() > SLEEP_LINEAR_SPEED ||
+                body.angularVelocity.Length() > SLEEP_ANGULAR_SPEED
             ) {
                 body.sleepTimer = 0;
                 canSleep = false;

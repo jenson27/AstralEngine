@@ -24,7 +24,7 @@ export function CreateSweepAndPruneBroadphase() {
         FindPairs(proxies, metrics, pairBuffer = null) {
             pairBuffer = PreparePairBuffer(pairBuffer);
             const sortedProxies = [...proxies].sort((left, right) => {
-                const minimumDifference = left.minimum[0] - right.minimum[0];
+                const minimumDifference = left.minimum.x - right.minimum.x;
                 return minimumDifference !== 0
                     ? minimumDifference
                     : CompareProxies(left, right);
@@ -45,7 +45,7 @@ export function CreateSweepAndPruneBroadphase() {
                     if (metrics) {
                         metrics["physics.broadphase.x-tests"] += 1;
                     }
-                    if (second.minimum[0] > first.maximum[0]) {
+                    if (second.minimum.x > first.maximum.x) {
                         break;
                     }
                     if (!IsPairEligible(first, second)) {

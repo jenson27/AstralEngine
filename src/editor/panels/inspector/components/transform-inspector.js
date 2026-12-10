@@ -8,9 +8,9 @@ import {
 
 function CopyTransformValues(transform) {
     return {
-        position: [...transform.position],
-        rotation: [...transform.rotation],
-        scale: [...transform.scale],
+        position: transform.position.ToArray(),
+        rotation: transform.rotation.ToArray(),
+        scale: transform.scale.ToArray(),
     };
 }
 
@@ -20,15 +20,15 @@ function GetFieldAddress(fieldId) {
 }
 
 function Render(container, { component }) {
-    CreateVectorFields(container, "Position", component.position, "transform.position");
+    CreateVectorFields(container, "Position", component.position.ToArray(), "transform.position");
     CreateVectorFields(
         container,
         "Rotation (degrees)",
-        component.rotation,
+        component.rotation.ToArray(),
         "transform.rotation",
         RadiansToDegrees,
     );
-    CreateVectorFields(container, "Scale", component.scale, "transform.scale");
+    CreateVectorFields(container, "Scale", component.scale.ToArray(), "transform.scale");
 }
 
 function Apply({ scene, entityId, component, input, fieldId, readNumber }) {
@@ -51,7 +51,7 @@ function Sync({ component }) {
     const values = {};
     for (const vectorName of ["position", "rotation", "scale"]) {
         for (let axis = 0; axis < 3; axis += 1) {
-            const value = component[vectorName][axis];
+            const value = component[vectorName].GetAxis(axis);
             values[`transform.${vectorName}.${axis}`] =
                 vectorName === "rotation" ? RadiansToDegrees(value) : value;
         }

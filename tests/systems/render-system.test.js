@@ -13,11 +13,13 @@ import { SystemPhase } from "../../src/core/scene/system-scheduler.js";
 import { Material } from "../../src/graphics/material.js";
 import { Mesh } from "../../src/graphics/mesh.js";
 import { ModelAsset } from "../../src/graphics/model-asset.js";
+import { Matrix4 } from "../../src/math/matrix4.js";
+import { Vector3 } from "../../src/math/vector3.js";
 import { SpriteAnimationAsset } from "../../src/graphics/sprite-animation-asset.js";
 import { RenderSystem } from "../../src/systems/render-system.js";
 import { TransformHierarchySystem } from "../../src/systems/transform-hierarchy-system.js";
 
-const identityMatrix = new Float32Array([
+const identityMatrix = Matrix4.FromArray([
     1, 0, 0, 0,
     0, 1, 0, 0,
     0, 0, 1, 0,
@@ -84,7 +86,7 @@ function AddSprite(scene, entityId, { depth, renderOrder = 0, billboardMode } = 
         CreateLoadedHandle("animation:sprite", CreateSpriteAnimation()),
     );
     const transform = new Transform();
-    transform.position[2] = -depth;
+    transform.position.z = -depth;
     scene.EntityManager.CreateEntity(entityId, `Sprite ${entityId}`);
     scene.EntityManager.AddComponent(entityId, Transform, transform);
     scene.EntityManager.AddComponent(
@@ -102,9 +104,9 @@ test("builds mesh render items from interpolated world transforms", () => {
         "00000000-0000-4000-8000-000000000011",
     );
     const meshTransform = new Transform();
-    meshTransform.position[0] = 4;
+    meshTransform.position.x = 4;
     meshTransform.CapturePreviousState();
-    meshTransform.position[0] = 8;
+    meshTransform.position.x = 8;
     scene.EntityManager.AddComponent(meshEntityId, Transform, meshTransform);
 
     const mesh = CreateMesh();
@@ -124,10 +126,10 @@ test("builds mesh render items from interpolated world transforms", () => {
         assert.equal(renderItems.length, 1);
         assert.strictEqual(renderItems[0].mesh, mesh);
         assert.strictEqual(renderItems[0].materialsBySlot.default, material);
-        assert.equal(renderItems[0].modelMatrix[12], 5);
-        assert.ok(viewMatrix instanceof Float32Array);
-        assert.ok(projectionMatrix instanceof Float32Array);
-        assert.equal(projectionMatrix.length, 16);
+        assert.equal(renderItems[0].modelMatrix.elements[12], 5);
+        assert.ok(viewMatrix instanceof Matrix4);
+        assert.ok(projectionMatrix instanceof Matrix4);
+        assert.equal(projectionMatrix.elements.length, 16);
     } finally {
         scene.Dispose();
     }
@@ -139,12 +141,12 @@ test("composes entity and primitive transforms for model render items", () => {
         "00000000-0000-4000-8000-000000000020",
     );
     const transform = new Transform();
-    transform.position[0] = 4;
+    transform.position.x = 4;
     scene.EntityManager.AddComponent(entityId, Transform, transform);
     const mesh = CreateMesh();
     const material = new Material({ bitmap: {} });
-    const primitiveTransform = identityMatrix.slice();
-    primitiveTransform[12] = 2;
+    const primitiveTransform = identityMatrix.Clone();
+    primitiveTransform.elements[12] = 2;
     const modelHandle = CreateLoadedHandle(
         "model:test",
         new ModelAsset([{ mesh, material, transform: primitiveTransform }]),
@@ -162,10 +164,22 @@ test("composes entity and primitive transforms for model render items", () => {
         assert.equal(renderItems.length, 1);
         assert.strictEqual(renderItems[0].mesh, mesh);
         assert.strictEqual(renderItems[0].materialsBySlot.default, material);
-        assert.equal(renderItems[0].modelMatrix[12], 6);
+        assert.equal(renderItems[0].modelMatrix.elements[12], 6);
     } finally {
         scene.Dispose();
     }
+});
+
+test("rejects a model primitive transform that is not a Matrix4", () => {
+    const mesh = CreateMesh();
+    const material = new Material(null);
+
+    assert.throws(
+        () => new ModelAsset([
+            { mesh, material, transform: new Float32Array(16) },
+        ]),
+        /Model primitive transform must be a Matrix4/,
+    );
 });
 
 test("sorts sprite billboards by depth, render order, and entity ID", () => {
@@ -193,8 +207,8 @@ test("sorts sprite billboards by depth, render order, and entity ID", () => {
         );
         assert.deepEqual(spriteItems[0].uvRect, [0.5, 0, 0.25, 1]);
         assert.equal(spriteItems[0].depth, 7);
-        assert.deepEqual(spriteItems[0].right, [1, 0, 0]);
-        assert.deepEqual(spriteItems[0].up, [0, 1, 0]);
+        assert.deepEqual(spriteItems[0].right.ToArray(), [1, 0, 0]);
+        assert.deepEqual(spriteItems[0].up.ToArray(), [0, 1, 0]);
     } finally {
         scene.Dispose();
     }
@@ -218,16 +232,16 @@ test("forwards a directional light and uses default lighting when disabled", () 
             direction: light.Direction,
             color: light.Color,
             intensity: light.Intensity,
-            cameraPosition: [0, 0, 0],
+            cameraPosition: new Vector3(0, 0, 0),
         });
 
         scene.SetComponentEnabled(lightEntityId, DirectionalLight, false);
         scene.PrepareRender(1, 1);
         assert.deepEqual(calls[1][3], {
-            direction: [0.4, 0.8, 0.45],
+            direction: new Vector3(0.4, 0.8, 0.45),
             color: [1, 1, 1],
             intensity: 3,
-            cameraPosition: [0, 0, 0],
+            cameraPosition: new Vector3(0, 0, 0),
         });
     } finally {
         scene.Dispose();

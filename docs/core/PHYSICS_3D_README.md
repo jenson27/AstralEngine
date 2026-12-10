@@ -12,6 +12,8 @@
 | `ColliderSet3D` | Stores one or more validated sphere, box, convex, or static mesh colliders |
 | `CharacterController3D` | Stores capsule movement settings and accepts planar velocity and jump requests |
 | `ValidatePhysicsBody3DSettings()` / `ValidateColliderShape3D()` | Validates body settings and collider shape data |
+| `NormalizeColliderShape3D()` | Validates a collider shape and returns a copy with defaults and `Vector3` fields |
+| `NormalizeColliderWithoutGeometry3D()` | Validates a collider shape and returns a copy without convex or static mesh geometry; physics bodies use it and add cooked geometry |
 | `physics-domain-3d.js` | Re-exports shared body types and physics validation rules |
 | `PhysicsWorld3D` | Owns runtime body state, integrates motion, detects and solves contacts, answers queries, and creates events |
 | `CreatePhysicsSolverSet3D()` | Partitions contacts, runs solving and sleep updates, and creates events |
@@ -136,7 +138,10 @@ Character controller component data uses version `1`:
 - Dynamic bodies integrate linear and angular velocity. Contact impulses can change both velocities.
 - `physics.ApplyForce(entityId, force)` and `physics.ApplyImpulse(entityId, impulse)` affect dynamic bodies.
 - `physics.SetLinearVelocity(entityId, velocity)` and `physics.SetAngularVelocity(entityId, velocity)` set dynamic body velocity.
-- `physics.SetGravity(gravity)` queues a gravity change. `physics.GetGravity()` returns the current or queued value.
+- `physics.SetGravity(gravity)` queues a gravity change. `physics.GetGravity()` returns a new `Vector3` with the current or queued value.
+- Vector inputs to commands and queries accept an `[x, y, z]` array or a `Vector3`. They are validated and copied with `ReadVector3()`.
+- Query hits, contact events, and body results hold new `Vector3` objects. Body rotation inside the world is a `Quaternion`; component rotation stays Euler angles in a `Vector3`.
+- `PhysicsSystem3D` writes body results into the existing component vectors with `CopyFrom()`.
 - `physics.Raycast(options)`, `physics.Overlap(options)`, and `physics.ShapeCast(options)` read the synchronized query snapshot.
 - Queries see the initialized scene, refresh after game systems before the character controller, and refresh again after the physics step.
 - `physics.DrainEvents()` returns and clears events from the latest completed step.
@@ -159,7 +164,7 @@ Character controller component data uses version `1`:
 - A cooked collider asset uses type `astral-physics-collider`, version `1`.
 - The editor cooker reads a GLB model asset and creates convex hull or static mesh geometry with source model and hash metadata.
 - Collider shapes can reference cooked geometry with `physicsAssetId` and `geometryIndex`.
-- The browser registers `PhysicsColliderLoader` as `physics:collider`. It validates cooked asset data when it loads.
+- The browser registers `PhysicsColliderLoader` as `physics:collider`. The loader and editor cooker use the same `MapConvexHullVectors3D()` and `MapStaticMeshVectors3D()` functions in opposite directions: the loader maps arrays to `Vector3` values, and the cooker maps `Vector3` values to arrays before validation and save.
 - `assets/settings/physics-layers.json` contains 32 fixed layer slots. Slot `0` is named `Default`; other layer names must be unique.
 - A collider's `layer` selects one slot. Its `collisionMask` selects the layer slots it can interact with.
 - The editor provides collider cooking, layer settings, and component inspector panels.

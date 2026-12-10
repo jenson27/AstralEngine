@@ -117,8 +117,8 @@ export class WebGpuSpriteRenderer {
         const floatsPerSprite =
             this._spriteStride / Float32Array.BYTES_PER_ELEMENT;
         const frameData = new Float32Array(32);
-        frameData.set(viewMatrix, 0);
-        frameData.set(projectionMatrix, 16);
+        viewMatrix.WriteTo(frameData, 0);
+        projectionMatrix.WriteTo(frameData, 16);
         this._device.queue.writeBuffer(this._frameBuffer, 0, frameData);
 
         for (let index = 0; index < renderItems.length; index += 1) {
@@ -130,11 +130,17 @@ export class WebGpuSpriteRenderer {
                 throw new TypeError("Sprite render item has invalid texture or UV data.");
             }
             const values = [
-                ...item.position,
+                item.position.x,
+                item.position.y,
+                item.position.z,
                 item.width,
-                ...item.right,
+                item.right.x,
+                item.right.y,
+                item.right.z,
                 item.height,
-                ...item.up,
+                item.up.x,
+                item.up.y,
+                item.up.z,
                 item.pivot[0],
                 ...item.uvRect,
                 ...item.tint,

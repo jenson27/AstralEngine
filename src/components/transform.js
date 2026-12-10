@@ -6,30 +6,28 @@ export class Transform {
     static CanBeDisabled = false;
 
     constructor() {
-        this.position = [0, 0, 0];
-        this.rotation = [0, 0, 0];
-        this.scale = [1, 1, 1];
-        this._modelMatrix = new Float32Array(16);
-        this._worldMatrix = new Float32Array(16);
-        this._previousPosition = [0, 0, 0];
-        this._previousRotationQuaternion = [0, 0, 0, 1];
-        this._currentRotationQuaternion = [0, 0, 0, 1];
-        this._previousScale = [1, 1, 1];
+        this.position = new Vector3(0, 0, 0);
+        this.rotation = new Vector3(0, 0, 0);
+        this.scale = new Vector3(1, 1, 1);
+        this._modelMatrix = new Matrix4();
+        this._worldMatrix = new Matrix4();
+        this._previousPosition = new Vector3(0, 0, 0);
+        this._previousRotationQuaternion = new Quaternion(0, 0, 0, 1);
+        this._currentRotationQuaternion = new Quaternion(0, 0, 0, 1);
+        this._previousScale = new Vector3(1, 1, 1);
         this._interpolatedState = {
-            position: [0, 0, 0],
-            rotationQuaternion: [0, 0, 0, 1],
-            scale: [1, 1, 1],
+            position: new Vector3(0, 0, 0),
+            rotationQuaternion: new Quaternion(0, 0, 0, 1),
+            scale: new Vector3(1, 1, 1),
         };
         this._hasPreviousState = false;
     }
 
     CapturePreviousState() {
-        for (let axis = 0; axis < 3; axis += 1) {
-            this._previousPosition[axis] = this.position[axis];
-            this._previousScale[axis] = this.scale[axis];
-        }
+        this._previousPosition.CopyFrom(this.position);
+        this._previousScale.CopyFrom(this.scale);
 
-        Quaternion.FromEuler(this.rotation, this._previousRotationQuaternion);
+        Quaternion.FromEulerInto(this.rotation, this._previousRotationQuaternion);
         this._hasPreviousState = true;
     }
 
@@ -48,22 +46,19 @@ export class Transform {
             this.CapturePreviousState();
         }
 
-        Vector3.Lerp(
-            this._previousPosition,
+        this._previousPosition.LerpInto(
             this.position,
             alpha,
             this._interpolatedState.position,
         );
-        Vector3.Lerp(
-            this._previousScale,
+        this._previousScale.LerpInto(
             this.scale,
             alpha,
             this._interpolatedState.scale,
         );
 
-        Quaternion.FromEuler(this.rotation, this._currentRotationQuaternion);
-        Quaternion.Slerp(
-            this._previousRotationQuaternion,
+        Quaternion.FromEulerInto(this.rotation, this._currentRotationQuaternion);
+        this._previousRotationQuaternion.SlerpInto(
             this._currentRotationQuaternion,
             alpha,
             this._interpolatedState.rotationQuaternion,
@@ -75,7 +70,7 @@ export class Transform {
     GetInterpolatedModelMatrix(alpha) {
         const state = this.GetInterpolatedState(alpha);
 
-        return Matrix4.FromQuaternionTRS(
+        return Matrix4.FromQuaternionTRSInto(
             state.position,
             state.rotationQuaternion,
             state.scale,
@@ -91,19 +86,18 @@ export class Transform {
         const localMatrix = this.GetInterpolatedModelMatrix(alpha);
 
         if (parentWorldMatrix === null) {
-            this._worldMatrix.set(localMatrix);
+            this._worldMatrix.CopyFrom(localMatrix);
             return this._worldMatrix;
         }
 
-        return Matrix4.Multiply(
-            parentWorldMatrix,
+        return parentWorldMatrix.MultiplyInto(
             localMatrix,
             this._worldMatrix,
         );
     }
 
     GetModelMatrix() {
-        return Matrix4.FromTRS(
+        return Matrix4.FromTRSInto(
             this.position,
             this.rotation,
             this.scale,

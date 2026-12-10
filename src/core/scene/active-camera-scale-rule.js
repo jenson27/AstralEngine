@@ -14,16 +14,13 @@ export function FindActiveCameraScaleViolation(
         }
         visitedEntityIds.add(entityId);
 
+        // getScale returns a Vector3, or null when the scale data is missing or malformed.
         const scale = getScale(entityId);
-        if (
-            !Array.isArray(scale) ||
-            scale.length !== 3 ||
-            !scale.every(Number.isFinite)
-        ) {
+        const values = scale ? [scale.x, scale.y, scale.z] : null;
+        if (!values || !values.every(Number.isFinite)) {
             return { entityId, kind: "malformed-scale" };
         }
-
-        if (scale.some((value) => Math.abs(value - 1) > unitScaleTolerance)) {
+        if (values.some((value) => Math.abs(value - 1) > unitScaleTolerance)) {
             return { entityId, kind: "non-unit-scale" };
         }
 

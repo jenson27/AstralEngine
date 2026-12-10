@@ -14,7 +14,7 @@ import { SpriteActionRegistry } from "../../src/systems/sprite-action-registry.j
 function AddStaticBox(scene, position, halfExtents) {
     const entityId = scene.EntityManager.CreateEntity();
     const transform = new Transform();
-    transform.position = [...position];
+    transform.position.Set(...position);
     scene.EntityManager.AddComponent(entityId, Transform, transform);
     scene.EntityManager.AddComponent(
         entityId,
@@ -54,7 +54,7 @@ test("CharacterControllerSystem3D stands on static ground on the first fixed ste
     try {
         scene.FixedUpdate(1 / 60, 1 / 60);
         assert.equal(controller.IsGrounded, true);
-        assert.ok(Math.abs(playerTransform.position[1]) < 1e-4);
+        assert.ok(Math.abs(playerTransform.position.y) < 1e-4);
     } finally {
         scene.Dispose();
     }
@@ -120,7 +120,7 @@ test("CreateBrowserSceneManager syncs game-system collider moves before Characte
                                         playerId,
                                         CharacterController3D,
                                     );
-                                wallTransform.position = [1.05, 1, 0];
+                                wallTransform.position.Set(1.05, 1, 0);
                                 controller.SetDesiredPlanarVelocity([12, 0, 0]);
                             },
                         },
@@ -267,11 +267,11 @@ test("CreateBrowserSceneManager syncs game-system collider moves before Characte
         sceneManager.FixedUpdate(1 / 60, 1 / 60);
         assert.equal(preStepRaycastHitId, floorId);
         assert.equal(playerController.IsGrounded, true);
-        assert.ok(Math.abs(playerTransform.position[1]) < 1e-4);
+        assert.ok(Math.abs(playerTransform.position.y) < 1e-4);
 
         moveWallOnStep = true;
         sceneManager.FixedUpdate(1 / 60, 2 / 60);
-        assert.ok(playerTransform.position[0] < 0.05);
+        assert.ok(playerTransform.position.x < 0.05);
     } finally {
         await sceneManager.Dispose();
     }

@@ -1,116 +1,24 @@
 import {
     IsColliderSetSnapshot,
     MarkColliderSetSnapshot,
+    NormalizeColliderShape3D,
     ValidateColliderShape3D,
 } from "../physics/3d/physics-domain-3d.js";
+import { Vector3 } from "../math/vector3.js";
 
 export { IsColliderSetSnapshot, ValidateColliderShape3D };
 
 const DEFAULT_SHAPE = Object.freeze({
     shape: "sphere",
     radius: 0.5,
-    offset: Object.freeze([0, 0, 0]),
-    rotation: Object.freeze([0, 0, 0]),
+    offset: Object.freeze(new Vector3(0, 0, 0)),
+    rotation: Object.freeze(new Vector3(0, 0, 0)),
     friction: 0.5,
     restitution: 0,
     isTrigger: false,
     layer: 0,
     collisionMask: 0xffffffff,
 });
-
-function NormalizeShape(shape, index) {
-    ValidateColliderShape3D(shape, index);
-    const offset = [...(shape.offset ?? [0, 0, 0])];
-    const rotation = [...(shape.rotation ?? [0, 0, 0])];
-    const friction = shape.friction ?? 0.5;
-    const restitution = shape.restitution ?? 0;
-    const isTrigger = shape.isTrigger ?? false;
-    const layer = shape.layer ?? 0;
-    const collisionMask = shape.collisionMask ?? 0xffffffff;
-    const common = {
-        offset,
-        rotation,
-        friction,
-        restitution,
-        isTrigger,
-        layer,
-        collisionMask,
-    };
-
-    if (shape.shape === "sphere") {
-        return {
-            shape: "sphere",
-            radius: shape.radius,
-            offset,
-            rotation,
-            friction,
-            restitution,
-            isTrigger,
-            layer,
-            collisionMask,
-        };
-    }
-
-    if (shape.shape === "box") {
-        return {
-            shape: "box",
-            halfExtents: [...shape.halfExtents],
-            offset,
-            rotation,
-            friction,
-            restitution,
-            isTrigger,
-            layer,
-            collisionMask,
-        };
-    }
-
-    if (shape.shape === "convex") {
-        if (shape.physicsAssetId !== undefined) {
-            return {
-                ...common,
-                shape: "convex",
-                physicsAssetId: shape.physicsAssetId,
-                geometryIndex: shape.geometryIndex,
-                physicsAssetHandle: shape.physicsAssetHandle,
-            };
-        }
-        return {
-            shape: "convex",
-            vertices: shape.vertices.map((vertex) => [...vertex]),
-            offset,
-            rotation,
-            friction,
-            restitution,
-            isTrigger,
-            layer,
-            collisionMask,
-        };
-    }
-
-    if (shape.physicsAssetId !== undefined) {
-        return {
-            ...common,
-            shape: "staticMesh",
-            physicsAssetId: shape.physicsAssetId,
-            geometryIndex: shape.geometryIndex,
-            physicsAssetHandle: shape.physicsAssetHandle,
-        };
-    }
-
-    return {
-        shape: "staticMesh",
-        vertices: shape.vertices.map((vertex) => [...vertex]),
-        indices: [...shape.indices],
-        offset,
-        rotation,
-        friction,
-        restitution,
-        isTrigger,
-        layer,
-        collisionMask,
-    };
-}
 
 function FreezeColliderShape(shape) {
     Object.freeze(shape.offset);
@@ -148,7 +56,7 @@ export class ColliderSet3D {
 
         const snapshot = Object.freeze(
             shapes.map((shape, index) =>
-                FreezeColliderShape(NormalizeShape(shape, index)),
+                FreezeColliderShape(NormalizeColliderShape3D(shape, index)),
             ),
         );
         MarkColliderSetSnapshot(snapshot);

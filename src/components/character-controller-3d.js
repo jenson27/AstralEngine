@@ -1,3 +1,4 @@
+import { Vector3 } from "../math/vector3.js";
 import { ReadVector3 } from "../math/vector-input.js";
 
 const DEFAULT_SETTINGS = Object.freeze({
@@ -75,12 +76,12 @@ function NormalizeSettings(settings) {
 export class CharacterController3D {
     constructor(settings = {}) {
         this.SetSettings(settings);
-        this._desiredPlanarVelocity = [0, 0, 0];
+        this._desiredPlanarVelocity = new Vector3(0, 0, 0);
         this._jumpRequested = false;
         this._jumpSpeed = 0;
         this._verticalVelocity = 0;
         this._isGrounded = false;
-        this._groundNormal = [0, 1, 0];
+        this._groundNormal = new Vector3(0, 1, 0);
     }
 
     get IsGrounded() {
@@ -88,7 +89,7 @@ export class CharacterController3D {
     }
 
     get GroundNormal() {
-        return [...this._groundNormal];
+        return this._groundNormal.Clone();
     }
 
     get Settings() {
@@ -116,7 +117,7 @@ export class CharacterController3D {
             velocity,
             "Character controller desired velocity",
         );
-        this._desiredPlanarVelocity = [value[0], 0, value[2]];
+        this._desiredPlanarVelocity = new Vector3(value.x, 0, value.z);
     }
 
     RequestJump(speed) {
@@ -129,7 +130,7 @@ export class CharacterController3D {
 
     _ConsumeStepIntent() {
         const intent = {
-            desiredPlanarVelocity: [...this._desiredPlanarVelocity],
+            desiredPlanarVelocity: this._desiredPlanarVelocity.Clone(),
             jumpRequested: this._jumpRequested,
             jumpSpeed: this._jumpSpeed,
         };

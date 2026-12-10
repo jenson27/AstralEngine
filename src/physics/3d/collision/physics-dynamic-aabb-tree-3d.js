@@ -1,5 +1,6 @@
 import { PhysicsBodyType } from "../physics-domain-3d.js";
 import { Bounds3 } from "../../../math/bounds3.js";
+import { Vector3 } from "../../../math/vector3.js";
 import {
     AppendPair,
     CompareProxies,
@@ -12,16 +13,24 @@ const FAT_AABB_MARGIN = 0.1;
 
 function ExpandBounds(bounds) {
     return {
-        minimum: bounds.minimum.map((value) => value - FAT_AABB_MARGIN),
-        maximum: bounds.maximum.map((value) => value + FAT_AABB_MARGIN),
+        minimum: new Vector3(
+            bounds.minimum.x - FAT_AABB_MARGIN,
+            bounds.minimum.y - FAT_AABB_MARGIN,
+            bounds.minimum.z - FAT_AABB_MARGIN,
+        ),
+        maximum: new Vector3(
+            bounds.maximum.x + FAT_AABB_MARGIN,
+            bounds.maximum.y + FAT_AABB_MARGIN,
+            bounds.maximum.z + FAT_AABB_MARGIN,
+        ),
     };
 }
 
 function ContainsBounds(outer, inner) {
     for (let axis = 0; axis < 3; axis += 1) {
         if (
-            outer.minimum[axis] > inner.minimum[axis] ||
-            outer.maximum[axis] < inner.maximum[axis]
+            outer.minimum.GetAxis(axis) > inner.minimum.GetAxis(axis) ||
+            outer.maximum.GetAxis(axis) < inner.maximum.GetAxis(axis)
         ) {
             return false;
         }
@@ -30,13 +39,11 @@ function ContainsBounds(outer, inner) {
 }
 
 function GetBoundsPerimeter(bounds) {
-    const size = bounds.maximum.map(
-        (value, axis) => value - bounds.minimum[axis],
-    );
+    const size = bounds.maximum.Subtract(bounds.minimum);
     return 2 * (
-        size[0] * size[1] +
-        size[1] * size[2] +
-        size[2] * size[0]
+        size.x * size.y +
+        size.y * size.z +
+        size.z * size.x
     );
 }
 
@@ -307,8 +314,8 @@ export function CreateDynamicAabbTreeBroadphase() {
                 metrics["physics.broadphase.x-tests"] += 1;
             }
             if (
-                node.maximum[0] < bounds.minimum[0] ||
-                bounds.maximum[0] < node.minimum[0]
+                node.maximum.x < bounds.minimum.x ||
+                bounds.maximum.x < node.minimum.x
             ) {
                 continue;
             }

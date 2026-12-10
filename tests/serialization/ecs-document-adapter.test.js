@@ -26,7 +26,7 @@ function CreateLoadedHandle(assetId, asset) {
 function CreateScene() {
     const scene = new Scene("adapter-scene");
     const cameraTransform = new Transform();
-    cameraTransform.position = [0, 1, 4];
+    cameraTransform.position.Set(0, 1, 4);
     scene.EntityManager.CreateEntity(entityIds.camera, "Main Camera");
     scene.EntityManager.AddComponent(entityIds.camera, Transform, cameraTransform);
     scene.EntityManager.AddComponent(entityIds.camera, Camera, new Camera());
@@ -91,6 +91,16 @@ test("serializes version 1 scene fields and named entities", () => {
             ],
         );
         assert.equal(document.entities[0].components[0].version, 1);
+        assert.deepEqual(
+            document.entities[0].components.find(
+                ({ typeId }) => typeId === "transform",
+            ).data,
+            {
+                position: [0, 1, 4],
+                rotation: [0, 0, 0],
+                scale: [1, 1, 1],
+            },
+        );
     } finally {
         scene.Dispose();
     }

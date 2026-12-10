@@ -30,10 +30,10 @@ export class CameraControlSystem {
 
         this._input = input;
         this._entityChain = [];
-        this._cameraWorldMatrix = new Float32Array(16);
-        this._parentWorldMatrix = new Float32Array(16);
-        this._inverseParentWorldMatrix = new Float32Array(16);
-        this._matrixScratch = new Float32Array(16);
+        this._cameraWorldMatrix = new Matrix4();
+        this._parentWorldMatrix = new Matrix4();
+        this._inverseParentWorldMatrix = new Matrix4();
+        this._matrixScratch = new Matrix4();
         this._forwardDirection = { x: 0, z: 0 };
     }
 
@@ -181,14 +181,14 @@ export class CameraControlSystem {
 
     _GetHorizontalForwardDirection(cameraWorldMatrix) {
         const direction = this._forwardDirection;
-        direction.x = -cameraWorldMatrix[8];
-        direction.z = -cameraWorldMatrix[10];
+        direction.x = -cameraWorldMatrix.elements[8];
+        direction.z = -cameraWorldMatrix.elements[10];
 
         let length = Math.hypot(direction.x, direction.z);
 
         if (length < directionEpsilon) {
-            direction.x = cameraWorldMatrix[2];
-            direction.z = -cameraWorldMatrix[0];
+            direction.x = cameraWorldMatrix.elements[2];
+            direction.z = -cameraWorldMatrix.elements[0];
             length = Math.hypot(direction.x, direction.z);
         }
 
@@ -215,9 +215,9 @@ export class CameraControlSystem {
         );
 
         if (!parent) {
-            transform.position[0] += worldDeltaX;
-            transform.position[1] += worldDeltaY;
-            transform.position[2] += worldDeltaZ;
+            transform.position.x += worldDeltaX;
+            transform.position.y += worldDeltaY;
+            transform.position.z += worldDeltaZ;
             return;
         }
 
@@ -227,21 +227,21 @@ export class CameraControlSystem {
             this._parentWorldMatrix,
         );
 
-        Matrix4.ViewFromWorld(
+        Matrix4.ViewFromWorldInto(
             parentWorldMatrix,
             this._inverseParentWorldMatrix,
         );
 
-        const inverseParent = this._inverseParentWorldMatrix;
-        transform.position[0] +=
+        const inverseParent = this._inverseParentWorldMatrix.elements;
+        transform.position.x +=
             inverseParent[0] * worldDeltaX +
             inverseParent[4] * worldDeltaY +
             inverseParent[8] * worldDeltaZ;
-        transform.position[1] +=
+        transform.position.y +=
             inverseParent[1] * worldDeltaX +
             inverseParent[5] * worldDeltaY +
             inverseParent[9] * worldDeltaZ;
-        transform.position[2] +=
+        transform.position.z +=
             inverseParent[2] * worldDeltaX +
             inverseParent[6] * worldDeltaY +
             inverseParent[10] * worldDeltaZ;
@@ -281,37 +281,36 @@ export class CameraControlSystem {
             const localMatrix = transform.GetModelMatrix();
 
             if (!hasWorldTransform) {
-                outputMatrix.set(localMatrix);
+                outputMatrix.CopyFrom(localMatrix);
                 hasWorldTransform = true;
                 continue;
             }
 
-            Matrix4.Multiply(
-                outputMatrix,
+            outputMatrix.MultiplyInto(
                 localMatrix,
                 this._matrixScratch,
             );
-            outputMatrix.set(this._matrixScratch);
+            outputMatrix.CopyFrom(this._matrixScratch);
         }
 
         return outputMatrix;
     }
 
     _ApplyPointerLook(transform, cameraController, pointerDelta) {
-        transform.rotation[0] = Math.max(
+        transform.rotation.x = Math.max(
             -cameraController.maxPitchRadians,
             Math.min(
                 cameraController.maxPitchRadians,
-                transform.rotation[0] -
+                transform.rotation.x -
                     pointerDelta.y * cameraController.lookSensitivity,
             ),
         );
 
         const yaw =
-            transform.rotation[1] -
+            transform.rotation.y -
             pointerDelta.x * cameraController.lookSensitivity;
 
-        transform.rotation[1] = Math.atan2(
+        transform.rotation.y = Math.atan2(
             Math.sin(yaw),
             Math.cos(yaw),
         );

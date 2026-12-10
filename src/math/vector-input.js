@@ -1,4 +1,6 @@
-function ReadVector(value, dimensions, name, { nonNegative = false } = {}) {
+import { Vector3 } from "./vector3.js";
+
+function ReadValues(value, dimensions, name, { nonNegative = false } = {}) {
     if (
         !Array.isArray(value) ||
         value.length !== dimensions ||
@@ -13,10 +15,27 @@ function ReadVector(value, dimensions, name, { nonNegative = false } = {}) {
     return [...value];
 }
 
+// Returns the values of a Vector3 as a new array, and returns any other value unchanged.
+// Public inputs accept JSON arrays or Vector3 values; this is the one place that checks which.
+export function GetVector3Values(value) {
+    return value instanceof Vector3 ? value.ToArray() : value;
+}
+
+// Validates a JSON array or a Vector3 and returns a plain-array copy for JSON output.
+export function ReadVector3Array(value, name, options) {
+    return ReadValues(GetVector3Values(value), 3, name, options);
+}
+
+// Accepts a JSON array or a Vector3 and returns a new Vector3.
 export function ReadVector3(value, name, options) {
-    return ReadVector(value, 3, name, options);
+    return Vector3.FromArray(ReadVector3Array(value, name, options));
+}
+
+// Colors stay plain arrays: [red, green, blue].
+export function ReadColor3(value, name, options) {
+    return ReadValues(value, 3, name, options);
 }
 
 export function ReadVector4(value, name) {
-    return ReadVector(value, 4, name);
+    return ReadValues(value, 4, name);
 }

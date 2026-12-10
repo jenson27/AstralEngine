@@ -2,124 +2,146 @@
 
 ## Purpose
 
-The math module provides vector, matrix, quaternion, bounds, and vector-input validation operations for transforms, cameras, graphics, and physics. It does not own scene transform or camera state; the `Transform` component and camera systems own that state, while the renderer consumes the resulting matrices. See [Transform](../components/TRANSFORM_README.md) and [Camera](../components/graphics/CAMERA_README.md) for context.
+The math module provides vector, matrix, quaternion, and bounds classes, plus vector-input validation, for transforms, cameras, graphics, and physics. Runtime code holds these class objects; scene JSON, cooked collider files, and GPU buffers keep plain numbers, and conversion happens at a few named seams. The module does not own scene transform or camera state; the `Transform` component and camera systems own that state, while the renderer consumes the resulting matrices. See [Transform](../components/TRANSFORM_README.md) and [Camera](../components/graphics/CAMERA_README.md) for context.
 
 ## Main parts and responsibilities
 
 | Part | Responsibility |
 | --- | --- |
-| `Vector2.Add()` / `Subtract()` / `Scale()` | Writes 2D arithmetic results to an output array |
-| `Vector2.Lerp()` | Interpolates or extrapolates between two 2D vectors |
-| `Vector2.Dot()` / `Cross()` | Returns the dot product or 2D scalar cross product |
-| `Vector2.LengthSquared()` / `Length()` | Returns the squared or regular vector length |
-| `Vector2.Normalize()` | Returns a unit vector or the supplied fallback for a near-zero vector |
-| `Vector3.Add()` / `Subtract()` / `Scale()` | Writes 3D arithmetic results to an output array |
-| `Vector3.Lerp()` | Interpolates or extrapolates between two 3D vectors |
-| `Vector3.Dot()` / `Cross()` | Returns the dot product or 3D cross-product vector |
-| `Vector3.LengthSquared()` / `Length()` | Returns the squared or regular vector length |
-| `Vector3.Normalize()` | Returns a unit vector or the supplied fallback for a near-zero vector |
-| `ReadVector3()` / `ReadVector4()` | Validates vector arrays and returns copies |
-| `Matrix2.Identity()` | Writes a 2 by 2 identity matrix |
-| `Matrix2.Multiply()` | Multiplies two 2 by 2 matrices |
-| `Matrix2.TransformVector()` | Transforms a 2D vector without translation |
-| `Matrix2.Determinant()` | Returns a 2 by 2 matrix determinant |
-| `Matrix2.Invert()` | Writes the inverse or a zero matrix when the input is singular |
-| `Matrix3.Multiply()` | Multiplies two 3 by 3 matrices |
-| `Matrix3.TransformVector()` | Transforms a 3D vector without translation |
-| `Matrix3.FromQuaternion()` | Creates a 3 by 3 rotation matrix from a quaternion |
-| `Matrix3.Transpose()` | Transposes a 3 by 3 matrix |
+| `Vector2` / `Vector3` | Store `x`, `y` (and `z`) and provide vector arithmetic |
+| `Vector3.UnitX` / `UnitY` / `UnitZ` | Shared frozen unit axes; write into a copy instead |
+| `Vector3.FromArray()` / `ToArray()` / `toJSON()` | Convert between vectors and plain arrays |
+| `ReadVector3Array()` | Validate vector input and return a plain-array copy for JSON output |
+| `Set()` / `CopyFrom()` / `Clone()` | Write values in place, copy another value in, or return a copy |
+| `GetAxis()` / `SetAxis()` | Read or write one axis by index `0`, `1`, or `2` |
+| `Add()` / `Subtract()` / `Scale()` / `Lerp()` | Return a new vector from vector arithmetic |
+| `Dot()` / `Cross()` | Return the dot product, or the cross product (`Vector2.Cross()` returns a scalar) |
+| `LengthSquared()` / `Length()` | Return the squared or regular length |
+| `Normalize()` | Returns a unit vector or a copy of the fallback for a near-zero vector |
+| `WriteTo(target, offset)` | Writes the values into an array or typed array, such as a GPU buffer |
+| `Quaternion` | Stores `x`, `y`, `z`, `w` rotations; the constructor gives the identity rotation |
+| `Quaternion.FromEuler()` / `ToEuler()` | Convert between Euler angles and quaternion rotation |
+| `Quaternion.Normalize()` / `Multiply()` / `Conjugate()` | Normalize, compose and normalize, or conjugate a rotation |
+| `Quaternion.Rotate()` / `InverseRotate()` | Rotate a vector by the quaternion or its inverse |
+| `Quaternion.Integrate()` / `Quaternion.AngularVelocity()` | Advance a rotation by angular velocity, or derive angular velocity from two rotations |
+| `Quaternion.Axes()` / `Slerp()` | Return the three rotated basis axes, or interpolate between rotations |
+| `Matrix2` / `Matrix3` | Store 2 by 2 or 3 by 3 matrices in an `elements` number array |
+| `Matrix2.Determinant()` / `Invert()` / `TransformVector()` | Return a determinant, an inverse, or a transformed vector |
+| `Matrix3.Zero()` / `FromQuaternion()` / `Transpose()` | Create a zero or rotation matrix, or transpose a matrix |
 | `Matrix3.RotateInertiaTensor()` | Rotates an inertia tensor by a quaternion |
-| `Matrix3.Invert()` | Writes the inverse or a zero matrix when the input is singular |
-| `Matrix4.Identity()` | Writes a 4 by 4 identity matrix |
-| `Matrix4.FromTRS()` / `FromQuaternionTRS()` | Builds a transform matrix from position, rotation, and scale |
-| `Matrix4.ViewFromTransform()` / `ViewFromWorld()` | Builds a camera view matrix from a transform or world matrix |
-| `Matrix4.Perspective()` / `Orthographic()` | Builds perspective or orthographic projection matrices |
-| `Matrix4.Multiply()` | Multiplies two 4 by 4 matrices |
+| `Matrix4` | Stores a 4 by 4 matrix in an `elements` `Float32Array` |
+| `Matrix4.FromTRS()` / `FromQuaternionTRS()` | Build a transform matrix from position, rotation, and scale |
+| `Matrix4.ViewFromTransform()` / `ViewFromWorld()` | Build a camera view matrix from a transform or a world matrix |
+| `Matrix4.Perspective()` / `Orthographic()` | Build perspective or orthographic projection matrices |
 | `Matrix4.NormalFromWorld()` | Builds a normal matrix from a world matrix |
-| `Bounds3.FromPoints()` / `Union()` | Creates bounds from points or combines two bounds |
-| `Bounds3.Overlaps()` / `GetCorners()` | Tests bounds overlap or returns the eight corners |
-| `Quaternion.FromEuler()` / `ToEuler()` | Converts between Euler angles and quaternion rotation |
-| `Quaternion.Normalize()` | Normalizes a quaternion or returns the identity quaternion for invalid input |
-| `Quaternion.Multiply()` | Composes two quaternion rotations and normalizes the result |
-| `Quaternion.Conjugate()` | Returns the quaternion conjugate |
-| `Quaternion.Rotate()` / `InverseRotate()` | Rotates a vector by a quaternion or its inverse |
-| `Quaternion.Integrate()` | Advances a quaternion using angular velocity and elapsed time |
-| `Quaternion.AngularVelocity()` | Derives angular velocity from two orientations and elapsed time |
-| `Quaternion.Axes()` | Returns the three rotated basis axes |
-| `Quaternion.Slerp()` | Interpolates between two orientations |
+| `Multiply()` on each matrix class | Returns `this × right` |
+| `Identity()` / `FromArray()` on each matrix class | Create an identity matrix or copy values from an array |
+| `Bounds3.FromPoints()` / `Union()` | Create bounds from points or combine two bounds |
+| `Bounds3.Overlaps()` / `GetCorners()` | Test bounds overlap or return the eight corners |
+| `ReadVector3()` | Validates an array or `Vector3` and returns a new `Vector3` |
+| `ReadColor3()` / `ReadVector4()` | Validate a three-value or four-value array and return an array copy |
 
-## Data layout and output buffers
+## Data layout
 
-- `Vector2` values use two array entries: `[x, y]`.
-- `Vector3` values use three array entries: `[x, y, z]`.
-- `Quaternion` values use `[x, y, z, w]`.
-- `Bounds3` values use an object with `minimum` and `maximum` 3D vectors.
-- `ReadVector3()` requires a JavaScript array of exactly three finite values. Its `nonNegative` option also requires each value to be zero or greater.
-- `ReadVector4()` requires a JavaScript array of exactly four finite values.
-- Both readers return copies and throw `TypeError` for invalid inputs.
-- Matrices use column-major storage.
-- The default output for vectors, quaternions, `Matrix2`, and `Matrix3` is a JavaScript array.
-- `Matrix4` methods default to a 16-value `Float32Array`.
-- Methods with an `out` parameter write into that buffer and return it. Callers can reuse buffers to reduce allocations.
-- Inputs must have the expected number of values. The vector and matrix methods do not validate every input length.
+- `Vector2` - fields `x`, `y`
+- `Vector3` - fields `x`, `y`, `z`
+- `Quaternion` - fields `x`, `y`, `z`, `w`
+- `Matrix2` - `elements`, a plain array of 4 numbers
+- `Matrix3` - `elements`, a plain array of 9 numbers with 64-bit precision
+- `Matrix4` - `elements`, a `Float32Array` of 16 numbers, the same format that the GPU reads
+- All matrices use column-major order
+- Constructors give zero vectors, the identity rotation, and identity matrices; `Matrix3.Zero()` gives a zero matrix
+- `Bounds3` values are plain objects: `{ minimum: Vector3, maximum: Vector3 }`
+- Euler angles are a `Vector3` in radians
+
+## Method forms and output objects
+
+- `a.Op(args)` returns a new object and does not change its inputs
+- `a.OpInto(args, out)` writes the result into `out` and returns `out`; callers reuse `out` to avoid allocations
+- Every `Into` method takes `out` before optional arguments, for example `NormalizeInto(out, fallback)`
+- Static factories follow the same rule, for example `Matrix4.FromTRS()` and `Matrix4.FromTRSInto(..., out)`
+- Static factories without `Into` take no output argument; an extra argument is ignored without an error
+- `out` may be one of the inputs for every `Into` method except `Matrix4.NormalFromWorldInto()` and `Matrix4.ViewFromWorldInto()`, which throw `TypeError` when `out` is the world matrix
+- Methods reuse private module-level work objects; no method returns one of them
+
+## Array seams
+
+- Scene JSON, cooked collider files, and GLB data keep plain arrays; colors (light color, sprite tint, material base color) stay plain arrays at runtime
+- `ReadVector3()` turns JSON arrays into `Vector3` values at public inputs; component deserializers, `Scene.SetTransform()`, and physics commands and queries use it
+- Serializers write arrays with `ReadVector3Array()`; `JSON.stringify()` also writes arrays through `toJSON()`
+- `WriteTo()` copies values into GPU buffers; for `Matrix4` it is one typed-array copy
+- Index access such as `v[0]` returns `undefined`; use named fields or `elements`.
+- Math objects are not iterable, so spread, destructuring, and `Math.hypot(...v)` throw
+- `Float32Array.prototype.set()` with a math object copies nothing; use `WriteTo()`.
+- Passing a plain array into a class method is not detected; the result contains `NaN` or `undefined`
+- `Object.freeze()` on a vector makes `Set()`, `SetAxis()`, and `Into` writes into it throw
 
 ## Vector operations
 
-- `Add`, `Subtract`, and `Scale` write arithmetic results to `out`.
-- `Dot` returns a scalar.
-- `Vector2.Cross` returns a scalar determinant. `Vector3.Cross` returns a vector.
-- `LengthSquared` avoids the square root used by `Length`.
-- `Normalize` uses a fallback when length is at most `1e-12`. The fallback is copied as supplied and is not normalized.
-- `Lerp` uses `start + (end - start) * alpha`. It does not clamp `alpha`, so values outside `[0, 1]` extrapolate.
+- `Normalize(fallback)` returns a copy of the fallback when the length is at most `1e-12`; the fallback must be a vector and is not normalized
+- The default fallback is `(1, 0)` for `Vector2` and `(1, 0, 0)` for `Vector3`
+- `Lerp` uses `start + (end - start) * alpha`; it does not clamp `alpha`, so values outside `[0, 1]` extrapolate
+- `GetAxis()` and `SetAxis()` throw `RangeError` for an axis outside the vector
 
 ## Bounds operations
 
-- `Bounds3.FromPoints(points)` finds the minimum and maximum on each axis.
-- An empty point list returns minimum `[Infinity, Infinity, Infinity]` and maximum `[-Infinity, -Infinity, -Infinity]`.
-- `Bounds3.Union(left, right)` returns bounds that contain both inputs.
-- `Bounds3.Overlaps(left, right)` treats touching bounds as overlapping.
-- `Bounds3.GetCorners(bounds)` returns eight corner vectors.
-- Bounds methods expect correctly structured values and do not validate their input.
+- `Bounds3.FromPoints(points)` finds the minimum and maximum on each axis
+- An empty point list returns minimum `(Infinity, Infinity, Infinity)` and maximum `(-Infinity, -Infinity, -Infinity)`
+- `Bounds3.Union(left, right)` returns new bounds that contain both inputs
+- `Bounds3.Overlaps(left, right)` treats touching bounds as overlapping
+- `Bounds3.GetCorners(bounds)` returns eight new `Vector3` corners
+- Bounds methods expect correctly structured values and do not validate their input
 
 ## Matrix operations
 
-- `Matrix2`, `Matrix3`, and `Matrix4` store values in column-major order.
-- Matrix `Multiply` methods calculate `left × right`. They support using either input as `out`.
-- `Matrix2.TransformVector()` and `Matrix3.TransformVector()` apply their matrix without translation.
-- `Matrix3.FromQuaternion()` returns an identity matrix when the quaternion is zero or has a non-finite length.
-- `Matrix4.FromTRS()` takes Euler rotation in radians. `Matrix4.FromQuaternionTRS()` takes a quaternion.
-- `Matrix4.ViewFromTransform()` takes a position and Euler rotation. `Matrix4.ViewFromWorld()` takes a camera world matrix.
-- All projection parameters must be finite. `Matrix4.Perspective()` requires a field of view greater than `0` and less than π, a positive aspect ratio and near plane, and a far plane greater than the near plane.
-- `Matrix4.Orthographic()` requires a positive vertical size and aspect ratio, a positive near plane, and a far plane greater than the near plane.
-- Invalid projection parameters throw `RangeError`.
-- `Matrix2.Invert()` and `Matrix3.Invert()` write zeros when the determinant is non-finite or too close to zero.
-- `Matrix4.NormalFromWorld()` returns an identity normal matrix for a singular, near-singular, or non-finite world matrix. Its output must not alias its input.
-- `Matrix4.ViewFromWorld()` throws when the world matrix is singular or non-finite. Its output must not alias its input.
+- `Matrix2.Invert()` and `Matrix3.Invert()` write zeros when the determinant is non-finite or too close to zero
+- `Matrix3.FromQuaternion()` returns an identity matrix when the quaternion is zero or has a non-finite length
+- `Matrix4.FromTRS()` takes an Euler rotation; `Matrix4.FromQuaternionTRS()` takes a quaternion
+- `Matrix4.ViewFromTransform()` takes a position and an Euler rotation; `Matrix4.ViewFromWorld()` takes a camera world matrix
+- `Matrix4.ViewFromWorld()` throws `RangeError` when the world matrix is singular or non-finite
+- `Matrix4.NormalFromWorld()` returns an identity normal matrix for a singular, near-singular, or non-finite world matrix
+- All projection parameters must be finite. `Matrix4.Perspective()` requires a field of view greater than `0` and less than π, a positive aspect ratio and near plane, and a far plane greater than the near plane
+- `Matrix4.Orthographic()` requires a positive vertical size and aspect ratio, a positive near plane, and a far plane greater than the near plane
+- Invalid projection parameters throw `RangeError`
 
 ## Quaternion operations
 
-- Euler angles use radians.
-- `FromEuler()` returns a normalized quaternion. `ToEuler()` first normalizes its quaternion input.
-- `Normalize()` returns identity `[0, 0, 0, 1]` when the input length is non-finite or at most `1e-12`.
-- `Multiply()` normalizes its output.
-- `Slerp()` requires `alpha` from `0` to `1`. It selects the shorter rotation path and uses normalized linear interpolation for nearly matching orientations.
-- `AngularVelocity()` requires a positive finite time step. It returns zero for a negligible rotation.
-- `Integrate()` normalizes the updated orientation.
+- `FromEuler()` returns a normalized quaternion; `ToEuler()` first normalizes its input
+- `Normalize()` returns identity `(0, 0, 0, 1)` when the length is non-finite or at most `1e-12`
+- `Multiply()` and `Integrate()` normalize their output
+- `Slerp()` requires `alpha` from `0` to `1` and throws `RangeError` otherwise. It selects the shorter path and uses normalized linear interpolation for nearly matching orientations
+- `AngularVelocity()` requires a positive finite time step and throws `RangeError` otherwise. It returns zero for a negligible rotation
+
+## Vector input
+
+- `GetVector3Values(value)` converts a `Vector3` to a new array and returns any other value unchanged
+- `ReadVector3Array(value, name, { nonNegative })` accepts an array or `Vector3` and returns a validated plain-array copy
+- `ReadVector3(value, name, { nonNegative })` accepts an array of exactly three finite numbers or a `Vector3` with finite fields
+- The `nonNegative` option also requires each value to be zero or greater
+- `ReadColor3()` applies the same rules to an array and returns an array
+- `ReadVector4()` requires an array of exactly four finite numbers
+- All readers return new values and throw `TypeError` with "`<name>` must contain three finite numbers." (or four) for invalid input; typed arrays are rejected
+
+## Design choices and tradeoffs
+
+- **Classes with named fields.** Code reads `v.x` instead of `v[0]`; every runtime caller had to change, and arrays remain at JSON, asset, and GPU seams.
+- **Both method forms.** New-object methods are easiest to read but allocate; `Into` methods avoid allocation but let two variables share one object.
+- **`Float32Array` only for `Matrix4`.** GPU upload is one copy and render results match the GPU; `Matrix2` and `Matrix3` keep 64-bit precision for physics.
 
 ## Current scope
 
-- There is no `Vector4` algebra class; `ReadVector4()` only validates and copies four-value input.
-- There is no general `Matrix4.Invert()` method.
-- The math methods do not manage scene entities, transforms, or camera settings.
-- Most input values are used directly; callers must provide correctly sized arrays and valid values.
+- There is no `Vector4` class; four-value colors stay arrays
+- There is no general `Matrix4.Invert()` method
+- There are no `Negate()`, `Distance()`, or component-wise min, max, and clamp methods; callers use existing methods or local helpers
+- The math classes do not manage scene entities, transforms, or camera settings
 
 ## Source
 
 - `src/math/vector2.js`
 - `src/math/vector3.js`
+- `src/math/quaternion.js`
 - `src/math/matrix2.js`
 - `src/math/matrix3.js`
 - `src/math/matrix4.js`
-- `src/math/quaternion.js`
 - `src/math/bounds3.js`
 - `src/math/vector-input.js`

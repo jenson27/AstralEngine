@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+    ClampToHalfExtents,
     FindPolyhedronContact,
     FindSphereTriangleContact,
 } from "../../src/physics/3d/collision/physics-poly-collision-3d.js";
+import { Vector3 } from "../../src/math/vector3.js";
 
 const BOX_FACES = [
     [0, 2, 3, 1],
@@ -47,10 +49,12 @@ function CreateBox(center, halfExtent = 0.5, rotation = [0, 0, 0]) {
         [-1, 1, 1],
         [1, 1, 1],
     ].map((vertex) =>
-        RotateVertex(
-            vertex.map((value) => value * halfExtent),
-            rotation,
-        ).map((value, axis) => value + center[axis]),
+        Vector3.FromArray(
+            RotateVertex(
+                vertex.map((value) => value * halfExtent),
+                rotation,
+            ).map((value, axis) => value + center[axis]),
+        ),
     );
 }
 
@@ -62,9 +66,11 @@ function AssertClose(actual, expected) {
 }
 
 function AssertVectorClose(actual, expected) {
-    assert.equal(actual.length, expected.length);
+    assert.ok(actual instanceof Vector3);
+    const values = actual.ToArray();
+    assert.equal(values.length, expected.length);
     for (let index = 0; index < expected.length; index += 1) {
-        AssertClose(actual[index], expected[index]);
+        AssertClose(values[index], expected[index]);
     }
 }
 
@@ -99,19 +105,31 @@ test("uses edge-edge axes when finding contact between rotated convex polyhedra"
 });
 
 test("finds sphere contact against a triangle and rejects a separated sphere", () => {
-    const triangle = [[0, 0, 0], [1, 0, 0], [0, 1, 0]];
-    const contact = FindSphereTriangleContact([0.2, 0.2, 0.4], 0.5, triangle);
+    const triangle = [
+        new Vector3(0, 0, 0),
+        new Vector3(1, 0, 0),
+        new Vector3(0, 1, 0),
+    ];
+    const contact = FindSphereTriangleContact(
+        new Vector3(0.2, 0.2, 0.4),
+        0.5,
+        triangle,
+    );
 
     assert.ok(contact);
     assert.ok(Math.abs(contact.points[0].penetration - 0.1) < 1e-10);
     assert.equal(
-        FindSphereTriangleContact([0.2, 0.2, 1], 0.5, triangle),
+        FindSphereTriangleContact(new Vector3(0.2, 0.2, 1), 0.5, triangle),
         null,
     );
 });
 
 test("finds sphere contacts at all triangle edges and vertices", () => {
-    const triangle = [[0, 0, 0], [1, 0, 0], [0, 1, 0]];
+    const triangle = [
+        new Vector3(0, 0, 0),
+        new Vector3(1, 0, 0),
+        new Vector3(0, 1, 0),
+    ];
     const diagonal = 1 / Math.sqrt(2);
     const vertexPenetration = 0.5 - Math.sqrt(0.08);
     const cases = [
@@ -140,9 +158,32 @@ test("finds sphere contacts at all triangle edges and vertices", () => {
     ];
 
     for (const { center, normal, penetration } of cases) {
-        const contact = FindSphereTriangleContact(center, 0.5, triangle);
+        const contact = FindSphereTriangleContact(
+            Vector3.FromArray(center),
+            0.5,
+            triangle,
+        );
         assert.ok(contact, `Expected a contact for sphere at ${center}`);
         AssertVectorClose(contact.normal, normal);
         AssertClose(contact.points[0].penetration, penetration);
     }
+});
+
+test("clamps points to box half extents without changing inputs", () => {
+    const halfExtents = new Vector3(1, 2, 3);
+    const outside = new Vector3(2, -3, 4);
+    const clamped = ClampToHalfExtents(outside, halfExtents);
+
+    assert.ok(clamped instanceof Vector3);
+    assert.notEqual(clamped, outside);
+    assert.deepEqual(clamped.ToArray(), [1, -2, 3]);
+    assert.deepEqual(outside.ToArray(), [2, -3, 4]);
+
+    const inside = new Vector3(0.5, -1, 2);
+    const unchanged = ClampToHalfExtents(inside, halfExtents);
+
+    assert.ok(unchanged instanceof Vector3);
+    assert.notEqual(unchanged, inside);
+    assert.deepEqual(unchanged.ToArray(), [0.5, -1, 2]);
+    assert.deepEqual(inside.ToArray(), [0.5, -1, 2]);
 });

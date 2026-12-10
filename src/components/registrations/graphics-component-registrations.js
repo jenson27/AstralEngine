@@ -9,7 +9,7 @@ import { DirectionalLight } from "../graphics/directional-light.js";
 import { SpriteRenderer } from "../graphics/sprite-renderer.js";
 import { SpriteAnimator } from "../graphics/sprite-animator.js";
 import { SceneComponentMetadata } from "../scene-component-metadata.js";
-import { ReadVector3, ReadVector4 } from "../../math/vector-input.js";
+import { ReadColor3, ReadVector3Array, ReadVector4 } from "../../math/vector-input.js";
 
 export function RegisterGraphicsComponents(registry) {
     registry.Register(
@@ -64,8 +64,8 @@ export function RegisterGraphicsComponents(registry) {
         {
             Version: 1,
             Serialize: (light) => ({
-                direction: ReadVector3(light.Direction, "Directional light direction"),
-                color: ReadVector3(light.Color, "Directional light color"),
+                direction: ReadVector3Array(light.Direction, "Directional light direction"),
+                color: ReadColor3(light.Color, "Directional light color"),
                 intensity: light.Intensity,
             }),
         },

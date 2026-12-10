@@ -5,6 +5,8 @@ export {
 export {
     IsColliderSetSnapshot,
     MarkColliderSetSnapshot,
+    NormalizeColliderWithoutGeometry3D,
+    NormalizeColliderShape3D,
     ValidateColliderShape3D,
 } from "./physics-collider-rules-3d.js";
 export {

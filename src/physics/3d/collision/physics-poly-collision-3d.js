@@ -25,12 +25,11 @@ function GetFaceNormals(vertices, faces) {
         }
         const first = vertices[face[0]];
         for (let index = 1; index < face.length - 1; index += 1) {
-            const normal = Vector3.Cross(
-                Vector3.Subtract(vertices[face[index]], first),
-                Vector3.Subtract(vertices[face[index + 1]], first),
+            const normal = vertices[face[index]].Subtract(first).Cross(
+                vertices[face[index + 1]].Subtract(first),
             );
-            if (Vector3.Length(normal) > AXIS_EPSILON) {
-                normals.push(Vector3.Normalize(normal));
+            if (normal.Length() > AXIS_EPSILON) {
+                normals.push(normal.Normalize());
                 break;
             }
         }
@@ -39,17 +38,17 @@ function GetFaceNormals(vertices, faces) {
 }
 
 function GetCenter(vertices) {
-    return Vector3.Scale(
-        vertices.reduce((sum, vertex) => Vector3.Add(sum, vertex), [0, 0, 0]),
-        1 / vertices.length,
-    );
+    return vertices.reduce(
+        (sum, vertex) => sum.Add(vertex),
+        new Vector3(),
+    ).Scale(1 / vertices.length);
 }
 
 function Project(vertices, axis) {
     let minimum = Infinity;
     let maximum = -Infinity;
     for (const vertex of vertices) {
-        const projection = Vector3.Dot(vertex, axis);
+        const projection = vertex.Dot(axis);
         minimum = Math.min(minimum, projection);
         maximum = Math.max(maximum, projection);
     }
@@ -58,9 +57,9 @@ function Project(vertices, axis) {
 
 function GetSupport(vertices, direction) {
     let support = vertices[0];
-    let supportProjection = Vector3.Dot(support, direction);
+    let supportProjection = support.Dot(direction);
     for (let index = 1; index < vertices.length; index += 1) {
-        const projection = Vector3.Dot(vertices[index], direction);
+        const projection = vertices[index].Dot(direction);
         if (projection > supportProjection) {
             support = vertices[index];
             supportProjection = projection;
@@ -70,14 +69,14 @@ function GetSupport(vertices, direction) {
 }
 
 function AddAxis(axes, candidate) {
-    const length = Vector3.Length(candidate);
+    const length = candidate.Length();
     if (length <= AXIS_EPSILON) {
         return;
     }
-    const axis = Vector3.Scale(candidate, 1 / length);
+    const axis = candidate.Scale(1 / length);
     if (
         axes.some(
-            (existing) => Math.abs(Vector3.Dot(existing, axis)) > 1 - 1e-6,
+            (existing) => Math.abs(existing.Dot(axis)) > 1 - 1e-6,
         )
     ) {
         return;
@@ -110,16 +109,14 @@ export function FindPolyhedronContact(
         AddAxis(axes, normal);
     }
     for (const [leftFirst, leftSecond] of leftEdges) {
-        const leftEdge = Vector3.Subtract(
-            leftVertices[leftSecond],
+        const leftEdge = leftVertices[leftSecond].Subtract(
             leftVertices[leftFirst],
         );
         for (const [rightFirst, rightSecond] of rightEdges) {
-            const rightEdge = Vector3.Subtract(
-                rightVertices[rightSecond],
+            const rightEdge = rightVertices[rightSecond].Subtract(
                 rightVertices[rightFirst],
             );
-            AddAxis(axes, Vector3.Cross(leftEdge, rightEdge));
+            AddAxis(axes, leftEdge.Cross(rightEdge));
         }
     }
 
@@ -143,16 +140,12 @@ export function FindPolyhedronContact(
         return null;
     }
 
-    if (Vector3.Dot(minimumAxis, Vector3.Subtract(GetCenter(rightVertices), GetCenter(leftVertices))) < 0) {
-        minimumAxis = Vector3.Scale(minimumAxis, -1);
+    if (minimumAxis.Dot(GetCenter(rightVertices).Subtract(GetCenter(leftVertices))) < 0) {
+        minimumAxis = minimumAxis.Scale(-1);
     }
-    const point = Vector3.Scale(
-        Vector3.Add(
-            GetSupport(leftVertices, minimumAxis),
-            GetSupport(rightVertices, Vector3.Scale(minimumAxis, -1)),
-        ),
-        0.5,
-    );
+    const point = GetSupport(leftVertices, minimumAxis).Add(
+        GetSupport(rightVertices, minimumAxis.Scale(-1)),
+    ).Scale(0.5);
     return {
         normal: minimumAxis,
         points: [{ point, penetration: minimumOverlap }],
@@ -182,18 +175,18 @@ function IsSecondToThirdEdgeRegion(
 }
 
 export function ClosestPointOnTriangle(point, first, second, third) {
-    const firstToPoint = Vector3.Subtract(point, first);
-    const firstToSecond = Vector3.Subtract(second, first);
-    const firstToThird = Vector3.Subtract(third, first);
-    const firstProjection = Vector3.Dot(firstToSecond, firstToPoint);
-    const secondProjection = Vector3.Dot(firstToThird, firstToPoint);
+    const firstToPoint = point.Subtract(first);
+    const firstToSecond = second.Subtract(first);
+    const firstToThird = third.Subtract(first);
+    const firstProjection = firstToSecond.Dot(firstToPoint);
+    const secondProjection = firstToThird.Dot(firstToPoint);
     if (firstProjection <= 0 && secondProjection <= 0) {
         return first;
     }
 
-    const secondToPoint = Vector3.Subtract(point, second);
-    const thirdProjection = Vector3.Dot(firstToSecond, secondToPoint);
-    const fourthProjection = Vector3.Dot(firstToThird, secondToPoint);
+    const secondToPoint = point.Subtract(second);
+    const thirdProjection = firstToSecond.Dot(secondToPoint);
+    const fourthProjection = firstToThird.Dot(secondToPoint);
     if (thirdProjection >= 0 && fourthProjection <= thirdProjection) {
         return second;
     }
@@ -208,12 +201,12 @@ export function ClosestPointOnTriangle(point, first, second, third) {
         )
     ) {
         const amount = firstProjection / (firstProjection - thirdProjection);
-        return Vector3.Add(first, Vector3.Scale(firstToSecond, amount));
+        return first.Add(firstToSecond.Scale(amount));
     }
 
-    const thirdToPoint = Vector3.Subtract(point, third);
-    const fifthProjection = Vector3.Dot(firstToSecond, thirdToPoint);
-    const sixthProjection = Vector3.Dot(firstToThird, thirdToPoint);
+    const thirdToPoint = point.Subtract(third);
+    const fifthProjection = firstToSecond.Dot(thirdToPoint);
+    const sixthProjection = firstToThird.Dot(thirdToPoint);
     if (sixthProjection >= 0 && fifthProjection <= sixthProjection) {
         return third;
     }
@@ -228,7 +221,7 @@ export function ClosestPointOnTriangle(point, first, second, third) {
         )
     ) {
         const amount = secondProjection / (secondProjection - sixthProjection);
-        return Vector3.Add(first, Vector3.Scale(firstToThird, amount));
+        return first.Add(firstToThird.Scale(amount));
     }
 
     const thirdEdgeRegion =
@@ -246,15 +239,23 @@ export function ClosestPointOnTriangle(point, first, second, third) {
             (fourthProjection - thirdProjection) /
             ((fourthProjection - thirdProjection) +
                 (fifthProjection - sixthProjection));
-        return Vector3.Lerp(second, third, amount);
+        return second.Lerp(third, amount);
     }
 
     const denominator = 1 / (firstEdgeRegion + secondEdgeRegion + thirdEdgeRegion);
     const secondAmount = secondEdgeRegion * denominator;
     const thirdAmount = firstEdgeRegion * denominator;
-    return Vector3.Add(
-        Vector3.Add(first, Vector3.Scale(firstToSecond, secondAmount)),
-        Vector3.Scale(firstToThird, thirdAmount),
+    return first.Add(firstToSecond.Scale(secondAmount)).Add(
+        firstToThird.Scale(thirdAmount),
+    );
+}
+
+// Clamps each component to the range from -halfExtents to halfExtents.
+export function ClampToHalfExtents(vector, halfExtents) {
+    return new Vector3(
+        Math.max(-halfExtents.x, Math.min(vector.x, halfExtents.x)),
+        Math.max(-halfExtents.y, Math.min(vector.y, halfExtents.y)),
+        Math.max(-halfExtents.z, Math.min(vector.z, halfExtents.z)),
     );
 }
 
@@ -265,28 +266,24 @@ export function FindSphereTriangleContact(center, radius, triangle) {
         triangle[1],
         triangle[2],
     );
-    const delta = Vector3.Subtract(closest, center);
-    const distance = Vector3.Length(delta);
+    const delta = closest.Subtract(center);
+    const distance = delta.Length();
     if (distance >= radius) {
         return null;
     }
 
-    const triangleNormal = Vector3.Normalize(
-        Vector3.Cross(
-            Vector3.Subtract(triangle[1], triangle[0]),
-            Vector3.Subtract(triangle[2], triangle[0]),
-        ),
-        [0, 1, 0],
-    );
+    const triangleNormal = triangle[1].Subtract(triangle[0]).Cross(
+        triangle[2].Subtract(triangle[0]),
+    ).Normalize(Vector3.UnitY);
     const normal = distance > AXIS_EPSILON
-        ? Vector3.Scale(delta, 1 / distance)
+        ? delta.Scale(1 / distance)
         : triangleNormal;
-    const spherePoint = Vector3.Add(center, Vector3.Scale(normal, radius));
+    const spherePoint = center.Add(normal.Scale(radius));
     return {
         normal,
         points: [
             {
-                point: Vector3.Scale(Vector3.Add(spherePoint, closest), 0.5),
+                point: spherePoint.Add(closest).Scale(0.5),
                 penetration: radius - distance,
             },
         ],

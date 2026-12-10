@@ -2,7 +2,12 @@ import { GetErrorMessage } from "../shared/error-message.js";
 import { AstralLogger } from "../../diagnostics/logger.js";
 import { GlbModelLoader } from "../../graphics/assets/glb-model-loader.js";
 import { CookConvexCollider3D, CookStaticMeshCollider3D } from "../../physics/3d/shapes/physics-shape-cooker-3d.js";
-import { ValidatePhysicsColliderAsset3D } from "../../physics/3d/shapes/physics-collider-asset-3d.js";
+import {
+    MapConvexHullVectors3D,
+    MapStaticMeshVectors3D,
+    ToJsonVector3,
+    ValidatePhysicsColliderAsset3D,
+} from "../../physics/3d/shapes/physics-collider-asset-3d.js";
 import { GetAssetFileUrl } from "../shared/asset-file-url.js";
 
 const COLLIDER_ASSET_PATH = "physics/colliders/";
@@ -62,11 +67,12 @@ function ReadPrimitiveGeometry(primitive, sourcePrimitiveIndex) {
     if (positions.length === 0 || positions.length % 3 !== 0) {
         throw new TypeError(`GLB primitive ${sourcePrimitiveIndex} has invalid positions.`);
     }
+    const transform = primitive.transform.elements;
     const vertices = [];
     for (let index = 0; index < positions.length; index += 3) {
         vertices.push(
             TransformPosition(
-                primitive.transform,
+                transform,
                 positions[index],
                 positions[index + 1],
                 positions[index + 2],
@@ -80,7 +86,7 @@ function ReadPrimitiveGeometry(primitive, sourcePrimitiveIndex) {
     if (indices.length === 0 || indices.length % 3 !== 0) {
         throw new TypeError(`GLB primitive ${sourcePrimitiveIndex} must contain triangles.`);
     }
-    if (HasMirroredTransform(primitive.transform)) {
+    if (HasMirroredTransform(transform)) {
         for (let index = 0; index < indices.length; index += 3) {
             [indices[index + 1], indices[index + 2]] = [
                 indices[index + 2],
@@ -265,17 +271,24 @@ export class PhysicsColliderCookerController {
         const convexHulls = [];
         const staticMeshes = [];
         for (const primitive of snapshot.primitives) {
+            // The cooked file stores plain arrays; the cookers return Vector3 values.
             if (primitive.shape === "convex") {
                 convexHulls.push({
                     sourcePrimitiveIndex: primitive.sourcePrimitiveIndex,
-                    ...CookConvexCollider3D(primitive.vertices),
+                    ...MapConvexHullVectors3D(
+                        CookConvexCollider3D(primitive.vertices),
+                        ToJsonVector3,
+                    ),
                 });
             } else if (primitive.shape === "staticMesh") {
                 staticMeshes.push({
                     sourcePrimitiveIndex: primitive.sourcePrimitiveIndex,
-                    ...CookStaticMeshCollider3D(
-                        primitive.vertices,
-                        primitive.indices,
+                    ...MapStaticMeshVectors3D(
+                        CookStaticMeshCollider3D(
+                            primitive.vertices,
+                            primitive.indices,
+                        ),
+                        ToJsonVector3,
                     ),
                 });
             } else if (primitive.shape !== "ignore") {

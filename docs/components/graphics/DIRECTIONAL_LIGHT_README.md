@@ -29,7 +29,8 @@
 - The Inspector shows `Direction to light (world space)`, `Color (linear)`, and `Intensity`
 - `SetSettings()` validates all values before replacing the component settings
 - A zero direction, invalid vector, negative color, or negative/non-finite intensity throws
-- Direction and color getters return copies; callers cannot mutate the stored vectors through those getters
+- `Direction` returns a `Vector3` copy and `Color` returns an array copy; callers cannot mutate the stored values through those getters
+- Scene data stores direction and color as three-value arrays; color stays an array at runtime
 
 ## Render behavior
 

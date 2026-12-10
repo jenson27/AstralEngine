@@ -10,35 +10,35 @@ function CreateDefaultNormals(positions, indices) {
         const first = readIndex(index) * 3;
         const second = readIndex(index + 1) * 3;
         const third = readIndex(index + 2) * 3;
-        const edgeA = [
+        const edgeA = new Vector3(
             positions[second] - positions[first],
             positions[second + 1] - positions[first + 1],
             positions[second + 2] - positions[first + 2],
-        ];
-        const edgeB = [
+        );
+        const edgeB = new Vector3(
             positions[third] - positions[first],
             positions[third + 1] - positions[first + 1],
             positions[third + 2] - positions[first + 2],
-        ];
-        const normal = Vector3.Cross(edgeA, edgeB);
+        );
+        const normal = edgeA.Cross(edgeB);
         for (const vertex of [first, second, third]) {
-            normals[vertex] += normal[0];
-            normals[vertex + 1] += normal[1];
-            normals[vertex + 2] += normal[2];
+            normals[vertex] += normal.x;
+            normals[vertex + 1] += normal.y;
+            normals[vertex + 2] += normal.z;
         }
     }
 
-    const normal = new Array(3);
+    const normal = new Vector3();
     for (let index = 0; index < normals.length; index += 3) {
-        normal[0] = normals[index];
-        normal[1] = normals[index + 1];
-        normal[2] = normals[index + 2];
-        const length = Vector3.Length(normal);
+        normal.x = normals[index];
+        normal.y = normals[index + 1];
+        normal.z = normals[index + 2];
+        const length = normal.Length();
         if (length > 0) {
-            Vector3.Scale(normal, 1 / length, normal);
-            normals[index] = normal[0];
-            normals[index + 1] = normal[1];
-            normals[index + 2] = normal[2];
+            normal.ScaleInto(1 / length, normal);
+            normals[index] = normal.x;
+            normals[index + 1] = normal.y;
+            normals[index + 2] = normal.z;
         } else {
             normals[index + 1] = 1;
         }

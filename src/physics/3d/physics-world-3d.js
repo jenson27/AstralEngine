@@ -1,5 +1,3 @@
-import { Quaternion } from "../../math/quaternion.js";
-import { Vector3 } from "../../math/vector3.js";
 import { ReadVector3 } from "../../math/vector-input.js";
 
 import { PhysicsBodyType } from "./physics-domain-3d.js";
@@ -77,21 +75,22 @@ function CreateStepResults(bodies) {
     return bodies.map((body) => ({
         entityId: body.entityId,
         position: GetBodyOrigin(body),
-        rotation: Quaternion.ToEuler(body.rotation),
-        linearVelocity: [...body.linearVelocity],
-        angularVelocity: [...body.angularVelocity],
+        rotation: body.rotation.ToEuler(),
+        linearVelocity: body.linearVelocity.Clone(),
+        angularVelocity: body.angularVelocity.Clone(),
     }));
 }
 
 function HasBodyPoseChanged(body, descriptor) {
     const origin = GetBodyOrigin(body);
     return (
-        origin.some((value, index) =>
-            Math.abs(value - descriptor.position[index]) > 1e-8,
-        ) ||
-        body.rotation.some((value, index) =>
-            Math.abs(value - descriptor.rotation[index]) > 1e-8,
-        )
+        Math.abs(origin.x - descriptor.position.x) > 1e-8 ||
+        Math.abs(origin.y - descriptor.position.y) > 1e-8 ||
+        Math.abs(origin.z - descriptor.position.z) > 1e-8 ||
+        Math.abs(body.rotation.x - descriptor.rotation.x) > 1e-8 ||
+        Math.abs(body.rotation.y - descriptor.rotation.y) > 1e-8 ||
+        Math.abs(body.rotation.z - descriptor.rotation.z) > 1e-8 ||
+        Math.abs(body.rotation.w - descriptor.rotation.w) > 1e-8
     );
 }
 
@@ -107,12 +106,12 @@ function HasKinematicBodyChanged(body, descriptor, deltaTime) {
         return false;
     }
     return (
-        body.linearVelocity.some(
-            (value, index) => value !== descriptor.linearVelocity[index],
-        ) ||
-        body.angularVelocity.some(
-            (value, index) => value !== descriptor.angularVelocity[index],
-        )
+        body.linearVelocity.x !== descriptor.linearVelocity.x ||
+        body.linearVelocity.y !== descriptor.linearVelocity.y ||
+        body.linearVelocity.z !== descriptor.linearVelocity.z ||
+        body.angularVelocity.x !== descriptor.angularVelocity.x ||
+        body.angularVelocity.y !== descriptor.angularVelocity.y ||
+        body.angularVelocity.z !== descriptor.angularVelocity.z
     );
 }
 
@@ -243,7 +242,7 @@ export class PhysicsWorld3D {
     }
 
     GetGravity() {
-        return [...this._gravity];
+        return this._gravity.Clone();
     }
 
     ApplyForce(entityId, force) {
@@ -253,7 +252,7 @@ export class PhysicsWorld3D {
             return false;
         }
         this._solverSet.Wake(body);
-        body.force = Vector3.Add(body.force, vector);
+        body.force = body.force.Add(vector);
         return true;
     }
 
@@ -264,9 +263,8 @@ export class PhysicsWorld3D {
             return false;
         }
         this._solverSet.Wake(body);
-        body.linearVelocity = Vector3.Add(
-            body.linearVelocity,
-            Vector3.Scale(vector, body.inverseMass),
+        body.linearVelocity = body.linearVelocity.Add(
+            vector.Scale(body.inverseMass),
         );
         return true;
     }

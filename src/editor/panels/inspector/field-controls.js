@@ -73,10 +73,11 @@ export function CreateCheckbox(container, labelText, fieldId, checked) {
 export function CreateVectorFields(
     container,
     title,
-    vector,
+    values,
     fieldName,
     formatValue = (value) => value,
 ) {
+    // values is a plain array of three numbers.
     const group = CreateElement("fieldset", "inspector-vector");
     const legend = document.createElement("legend");
     legend.textContent = title;
@@ -87,7 +88,7 @@ export function CreateVectorFields(
             group,
             ["X", "Y", "Z"][axis],
             `${fieldName}.${axis}`,
-            formatValue(vector[axis]),
+            formatValue(values[axis]),
         );
     }
 

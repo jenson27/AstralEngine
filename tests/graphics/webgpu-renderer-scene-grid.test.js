@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { WebGPURenderer } from "../../src/graphics/webgpu/webgpu-renderer.js";
+import { Matrix4 } from "../../src/math/matrix4.js";
+import { Vector3 } from "../../src/math/vector3.js";
 
 function InstallWebGpuEnvironment(context) {
     const previous = new Map(
@@ -201,11 +203,11 @@ function CreateSpriteItem(texture) {
     return {
         texture,
         uvRect: [0, 0, 1, 1],
-        position: [0, 0, 0],
+        position: new Vector3(0, 0, 0),
         width: 1,
-        right: [1, 0, 0],
+        right: new Vector3(1, 0, 0),
         height: 1,
-        up: [0, 1, 0],
+        up: new Vector3(0, 1, 0),
         pivot: [0.5, 0.5],
         tint: [1, 1, 1, 1],
     };
@@ -217,7 +219,7 @@ function GetSetPipelines(environment) {
         .map(([, pipeline]) => pipeline);
 }
 
-const identityMatrix = new Float32Array([
+const identityMatrix = Matrix4.FromArray([
     1, 0, 0, 0,
     0, 1, 0, 0,
     0, 0, 1, 0,
@@ -297,13 +299,32 @@ test("renderer validates the grid option and setter values", async (context) => 
     renderer.Shutdown();
 });
 
+test("SetRenderItems rejects a view matrix that is not a Matrix4", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const renderer = CreateRenderer(environment);
+    await renderer.Initialize();
+
+    try {
+        assert.throws(
+            () => renderer.SetRenderItems(
+                [],
+                new Float32Array(16),
+                identityMatrix,
+            ),
+            { name: "TypeError", message: /must be a Matrix4/ },
+        );
+    } finally {
+        renderer.Shutdown();
+    }
+});
+
 test("enabled but hidden grid is not drawn", async (context) => {
     const environment = InstallWebGpuEnvironment(context);
     const renderer = CreateRenderer(environment, { enableSceneGrid: true });
     await renderer.Initialize();
 
     renderer.SetRenderItems([], identityMatrix, identityMatrix, {
-        cameraPosition: [0, 0, 5],
+        cameraPosition: new Vector3(0, 0, 5),
     });
     renderer.Render();
 
@@ -324,7 +345,7 @@ test("visible grid draws between meshes and sprites", async (context) => {
         [],
         identityMatrix,
         identityMatrix,
-        { cameraPosition: [0, 0, 5] },
+        { cameraPosition: new Vector3(0, 0, 5) },
         [CreateSpriteItem({ bitmap: {}, width: 1, height: 1 })],
     );
     renderer.Render();
@@ -343,7 +364,7 @@ test("scene grid uses the default cell size when no size is set", async (context
     await renderer.Initialize();
 
     renderer.SetRenderItems([], identityMatrix, identityMatrix, {
-        cameraPosition: [0, 0, 5],
+        cameraPosition: new Vector3(0, 0, 5),
     });
 
     const gridBuffer = renderer._sceneGridRenderer._frameBuffer;
@@ -362,7 +383,7 @@ test("scene grid cell size can be set after initialization", async (context) => 
     renderer.SetSceneGridCellSize(0.5);
 
     renderer.SetRenderItems([], identityMatrix, identityMatrix, {
-        cameraPosition: [0, 0, 5],
+        cameraPosition: new Vector3(0, 0, 5),
     });
 
     const gridBuffer = renderer._sceneGridRenderer._frameBuffer;
@@ -380,7 +401,7 @@ test("clearing render items prevents the visible grid from drawing", async (cont
     await renderer.Initialize();
     renderer.SetSceneGridVisible(true);
     renderer.SetRenderItems([], identityMatrix, identityMatrix, {
-        cameraPosition: [0, 0, 5],
+        cameraPosition: new Vector3(0, 0, 5),
     });
 
     renderer.ClearRenderItems();

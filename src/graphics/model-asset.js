@@ -1,16 +1,17 @@
 import { Material } from "./material.js";
+import { Matrix4 } from "../math/matrix4.js";
 import { Mesh } from "./mesh.js";
 
 function ValidateTransform(transform) {
-    if (!(transform instanceof Float32Array) || transform.length !== 16) {
-        throw new TypeError("Model primitive transform must contain 16 values.");
+    if (!(transform instanceof Matrix4)) {
+        throw new TypeError("Model primitive transform must be a Matrix4.");
     }
 
-    if (!transform.every(Number.isFinite)) {
+    if (!transform.elements.every(Number.isFinite)) {
         throw new RangeError("Model primitive transform must be finite.");
     }
 
-    return transform.slice();
+    return transform.Clone();
 }
 
 export class ModelAsset {

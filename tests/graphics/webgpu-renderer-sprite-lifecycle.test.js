@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { WebGPURenderer } from "../../src/graphics/webgpu/webgpu-renderer.js";
 import { WebGpuSpriteRenderer } from "../../src/graphics/webgpu/webgpu-sprite-renderer.js";
+import { Matrix4 } from "../../src/math/matrix4.js";
+import { Vector3 } from "../../src/math/vector3.js";
 
 function InstallWebGpuEnvironment(context) {
     const previous = new Map(
@@ -113,17 +115,17 @@ function CreateSpriteItem(texture) {
     return {
         texture,
         uvRect: [0, 0, 1, 1],
-        position: [0, 0, 0],
+        position: new Vector3(0, 0, 0),
         width: 1,
-        right: [1, 0, 0],
+        right: new Vector3(1, 0, 0),
         height: 1,
-        up: [0, 1, 0],
+        up: new Vector3(0, 1, 0),
         pivot: [0.5, 0.5],
         tint: [1, 1, 1, 1],
     };
 }
 
-const identityMatrix = new Float32Array([
+const identityMatrix = Matrix4.FromArray([
     1, 0, 0, 0,
     0, 1, 0, 0,
     0, 0, 1, 0,

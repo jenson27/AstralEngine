@@ -9,22 +9,20 @@ export const MAX_CAST_ITERATIONS = 32;
 function Support(proxy, direction) {
     const supportType = proxy.supportType ?? proxy.collider?.shape;
     if (supportType === "sphere") {
-        return Vector3.Add(
-            proxy.center,
-            Vector3.Scale(Vector3.Normalize(direction, [1, 0, 0]), proxy.collider.radius),
+        return proxy.center.Add(
+            direction.Normalize(Vector3.UnitX).Scale(proxy.collider.radius),
         );
     }
     if (supportType === "point") {
-        return [...proxy.center];
+        return proxy.center.Clone();
     }
     if (supportType === "capsule") {
-        const end = Vector3.Dot(proxy.firstEnd, direction) >
-            Vector3.Dot(proxy.secondEnd, direction)
+        const end = proxy.firstEnd.Dot(direction) >
+            proxy.secondEnd.Dot(direction)
             ? proxy.firstEnd
             : proxy.secondEnd;
-        return Vector3.Add(
-            end,
-            Vector3.Scale(Vector3.Normalize(direction, [1, 0, 0]), proxy.radius),
+        return end.Add(
+            direction.Normalize(Vector3.UnitX).Scale(proxy.radius),
         );
     }
 
@@ -33,22 +31,22 @@ function Support(proxy, direction) {
             ? proxy.triangleVertices
             : proxy.polyVertices;
     let supportVertex = vertices[0];
-    let supportDistance = Vector3.Dot(supportVertex, direction);
+    let supportDistance = supportVertex.Dot(direction);
     for (let index = 1; index < vertices.length; index += 1) {
-        const distance = Vector3.Dot(vertices[index], direction);
+        const distance = vertices[index].Dot(direction);
         if (distance > supportDistance) {
             supportVertex = vertices[index];
             supportDistance = distance;
         }
     }
-    return [...supportVertex];
+    return supportVertex.Clone();
 }
 
 function GetMinkowskiSupport(left, right, direction) {
     const pointA = Support(left, direction);
-    const pointB = Support(right, Vector3.Scale(direction, -1));
+    const pointB = Support(right, direction.Scale(-1));
     return {
-        difference: Vector3.Subtract(pointA, pointB),
+        difference: pointA.Subtract(pointB),
         pointA,
         pointB,
     };
@@ -95,8 +93,7 @@ function GetSubsetWeights(points) {
     );
     for (let row = 0; row < size; row += 1) {
         for (let column = 0; column < size; column += 1) {
-            matrix[row][column] = Vector3.Dot(
-                points[row].difference,
+            matrix[row][column] = points[row].difference.Dot(
                 points[column].difference,
             );
         }
@@ -130,13 +127,12 @@ function GetClosestSimplex(simplex) {
         );
         const difference = points.reduce(
             (sum, point, index) =>
-                Vector3.Add(
-                    sum,
-                    Vector3.Scale(point.difference, normalizedWeights[index]),
+                sum.Add(
+                    point.difference.Scale(normalizedWeights[index]),
                 ),
-            [0, 0, 0],
+            new Vector3(),
         );
-        const distanceSquared = Vector3.Dot(difference, difference);
+        const distanceSquared = difference.Dot(difference);
         if (best && distanceSquared >= best.distanceSquared - 1e-14) {
             continue;
         }
@@ -149,13 +145,13 @@ function GetClosestSimplex(simplex) {
             distanceSquared,
             pointA: points.reduce(
                 (sum, point, index) =>
-                    Vector3.Add(sum, Vector3.Scale(point.pointA, normalizedWeights[index])),
-                [0, 0, 0],
+                    sum.Add(point.pointA.Scale(normalizedWeights[index])),
+                new Vector3(),
             ),
             pointB: points.reduce(
                 (sum, point, index) =>
-                    Vector3.Add(sum, Vector3.Scale(point.pointB, normalizedWeights[index])),
-                [0, 0, 0],
+                    sum.Add(point.pointB.Scale(normalizedWeights[index])),
+                new Vector3(),
             ),
         };
     }
@@ -163,26 +159,26 @@ function GetClosestSimplex(simplex) {
 }
 
 export function GetConvexDistance(left, right) {
-    let simplex = [GetMinkowskiSupport(left, right, [1, 0, 0])];
+    let simplex = [GetMinkowskiSupport(left, right, Vector3.UnitX)];
     let closest = GetClosestSimplex(simplex);
     for (let iteration = 0; iteration < MAX_CAST_ITERATIONS; iteration += 1) {
         if (!closest || closest.distanceSquared <= DISTANCE_EPSILON_SQUARED) {
             return {
                 intersects: true,
                 distance: 0,
-                normal: Vector3.Normalize(closest?.difference ?? [1, 0, 0]),
+                normal: (closest?.difference ?? Vector3.UnitX).Normalize(),
                 point: closest
-                    ? Vector3.Scale(Vector3.Add(closest.pointA, closest.pointB), 0.5)
-                    : [...left.center],
+                    ? closest.pointA.Add(closest.pointB).Scale(0.5)
+                    : left.center.Clone(),
             };
         }
 
-        const direction = Vector3.Scale(closest.difference, -1);
+        const direction = closest.difference.Scale(-1);
         const support = GetMinkowskiSupport(left, right, direction);
         if (
             simplex.some(
                 (point) =>
-                    Vector3.Length(Vector3.Subtract(point.difference, support.difference)) <=
+                    point.difference.Subtract(support.difference).Length() <=
                     DISTANCE_EPSILON,
             )
         ) {
@@ -203,7 +199,7 @@ export function GetConvexDistance(left, right) {
     return {
         intersects: distance <= OVERLAP_EPSILON,
         distance,
-        normal: Vector3.Normalize(closest.difference, [1, 0, 0]),
-        point: Vector3.Scale(Vector3.Add(closest.pointA, closest.pointB), 0.5),
+        normal: closest.difference.Normalize(Vector3.UnitX),
+        point: closest.pointA.Add(closest.pointB).Scale(0.5),
     };
 }

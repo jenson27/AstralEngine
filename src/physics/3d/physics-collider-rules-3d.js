@@ -1,4 +1,6 @@
 import { GetPhysicsColliderGeometry3D } from "./shapes/physics-collider-asset-3d.js";
+import { Vector3 } from "../../math/vector3.js";
+import { GetVector3Values } from "../../math/vector-input.js";
 
 const colliderSetSnapshots = new WeakSet();
 
@@ -9,7 +11,7 @@ export function MarkColliderSetSnapshot(shapes) {
 export function IsColliderSetSnapshot(shapes) {
     return colliderSetSnapshots.has(shapes);
 }
-
+// Vector fields can be JSON arrays or Vector3 objects.
 function ValidateVertices(vertices, index, shapeName, minimumCount) {
     if (!Array.isArray(vertices) || vertices.length < minimumCount) {
         throw new TypeError(
@@ -17,7 +19,7 @@ function ValidateVertices(vertices, index, shapeName, minimumCount) {
         );
     }
     for (let vertexIndex = 0; vertexIndex < vertices.length; vertexIndex += 1) {
-        const vertex = vertices[vertexIndex];
+        const vertex = GetVector3Values(vertices[vertexIndex]);
         if (
             !Array.isArray(vertex) ||
             vertex.length !== 3 ||
@@ -31,7 +33,8 @@ function ValidateVertices(vertices, index, shapeName, minimumCount) {
 }
 
 function ValidateVector3(value, index, fieldName, positive = false) {
-    if (!Array.isArray(value) || value.length !== 3) {
+    const values = GetVector3Values(value);
+    if (!Array.isArray(values) || values.length !== 3) {
         throw new TypeError(
             positive
                 ? `Collider shape ${index} ${fieldName} must contain three positive finite numbers.`
@@ -40,7 +43,7 @@ function ValidateVector3(value, index, fieldName, positive = false) {
     }
 
     for (let axis = 0; axis < 3; axis += 1) {
-        const entry = value[axis];
+        const entry = values[axis];
         if (!Number.isFinite(entry) || (positive && entry <= 0)) {
             throw new TypeError(
                 positive
@@ -225,4 +228,50 @@ export function ValidateColliderShape3D(shape, index) {
     throw new TypeError(
         `Collider shape ${index} must be a sphere or box.`,
     );
+}
+
+function ToVector3(value) {
+    return Vector3.FromArray(GetVector3Values(value));
+}
+
+// Validates a collider shape and returns its type, transform, material, and filter fields,
+// plus the sphere radius or box half extents. Convex and static mesh geometry is not copied.
+export function NormalizeColliderWithoutGeometry3D(shape, index) {
+    ValidateColliderShape3D(shape, index);
+    const normalized = {
+        shape: shape.shape,
+        offset: shape.offset == null ? new Vector3() : ToVector3(shape.offset),
+        rotation: shape.rotation == null ? new Vector3() : ToVector3(shape.rotation),
+        friction: shape.friction ?? 0.5,
+        restitution: shape.restitution ?? 0,
+        isTrigger: shape.isTrigger ?? false,
+        layer: shape.layer ?? 0,
+        collisionMask: shape.collisionMask ?? 0xffffffff,
+    };
+    if (shape.shape === "sphere") {
+        normalized.radius = shape.radius;
+    } else if (shape.shape === "box") {
+        normalized.halfExtents = ToVector3(shape.halfExtents);
+    }
+    return normalized;
+}
+
+// Validates a collider shape and returns a new shape with defaults filled in.
+// Vector fields become new Vector3 values, so the result never shares input vectors.
+export function NormalizeColliderShape3D(shape, index) {
+    const normalized = NormalizeColliderWithoutGeometry3D(shape, index);
+    if (shape.shape !== "convex" && shape.shape !== "staticMesh") {
+        return normalized;
+    }
+    if (HasCookedGeometryReference(shape)) {
+        normalized.physicsAssetId = shape.physicsAssetId;
+        normalized.geometryIndex = shape.geometryIndex;
+        normalized.physicsAssetHandle = shape.physicsAssetHandle;
+        return normalized;
+    }
+    normalized.vertices = shape.vertices.map((vertex) => ToVector3(vertex));
+    if (shape.shape === "staticMesh") {
+        normalized.indices = [...shape.indices];
+    }
+    return normalized;
 }

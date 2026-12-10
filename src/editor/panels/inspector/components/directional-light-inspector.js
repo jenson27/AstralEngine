@@ -4,14 +4,14 @@ import { AreDataValuesEqual } from "../component-value-utils.js";
 
 function CopySettings(component) {
     return {
-        direction: component.Direction,
+        direction: component.Direction.ToArray(),
         color: component.Color,
         intensity: component.Intensity,
     };
 }
 
 function Render(container, { component }) {
-    CreateVectorFields(container, "Direction to light (world space)", component.Direction, "directionalLight.direction");
+    CreateVectorFields(container, "Direction to light (world space)", component.Direction.ToArray(), "directionalLight.direction");
     CreateVectorFields(container, "Color (linear)", component.Color, "directionalLight.color");
     CreateField(container, "Intensity", "directionalLight.intensity", component.Intensity);
 }

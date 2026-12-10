@@ -21,17 +21,18 @@
 ## Ownership
 
 - The entity manager stores each `Transform` object by reference
-- `Transform` owns its local arrays, interpolation state, and matrix buffers
-- Matrix getters and matrix-building methods return reusable internal buffers; copy a buffer if it must be retained across updates
-- `GetInterpolatedState()` returns a reusable object whose arrays change on the next call
+- `Transform` owns its local vectors, interpolation state, and matrices
+- Matrix getters and matrix-building methods return reusable internal `Matrix4` objects; call `Clone()` if a matrix must be retained across updates
+- `GetInterpolatedState()` returns a reusable object whose vector and quaternion change on the next call
 
 ## Transform data
 
-- `position` - Mutable `[x, y, z]` local position
-- `rotation` - Mutable `[x, y, z]` Euler angles in radians
-- `scale` - Mutable `[x, y, z]` local scale; defaults to `[1, 1, 1]`
-- Position and rotation default to `[0, 0, 0]`
-- Scene serialization requires each vector to contain exactly three finite numbers
+- `position` - Mutable `Vector3` local position
+- `rotation` - Mutable `Vector3` Euler angles in radians
+- `scale` - Mutable `Vector3` local scale; defaults to `(1, 1, 1)`
+- Position and rotation default to `(0, 0, 0)`
+- Change the values in place with `Set()`, `SetAxis()`, or `CopyFrom()`; assigning a plain array produces `NaN` in later matrix updates
+- Scene data stores each vector as an `[x, y, z]` array; serialization requires exactly three finite numbers
 
 ## Interpolation and matrices
 
@@ -40,7 +41,7 @@
 - `GetInterpolatedState(alpha)` requires a finite alpha from `0` to `1`; if no prior state exists, it first captures the current state
 - Position and scale use linear interpolation
 - Rotation uses spherical quaternion interpolation and follows the shorter orientation path
-- `GetInterpolatedState(alpha)` returns rotation in `rotationQuaternion` as `[x, y, z, w]`
+- `GetInterpolatedState(alpha)` returns rotation in `rotationQuaternion` as a `Quaternion`
 - `GetInterpolatedModelMatrix(alpha)` builds a local matrix from the interpolated state
 - `GetModelMatrix()` builds a local matrix from the current state without interpolation
 - `UpdateWorldMatrix(null, alpha)` writes the local matrix to `WorldMatrix`; with a parent matrix, it writes `parent × local`
@@ -49,14 +50,14 @@
 
 - In the current application setup, `TransformSnapshotSystem` runs before `AngularVelocitySystem` and `CameraControlSystem`
 - After teleporting a transform, call `SnapInterpolationToCurrentState()` so rendering does not interpolate from its previous position or rotation
-- The `position`, `rotation`, and `scale` arrays are mutable and are not validated during runtime updates; scene serialization checks that each contains three finite numbers
+- The `position`, `rotation`, and `scale` vectors are mutable and are not validated during runtime updates; scene serialization checks that each contains three finite numbers
 
 ## Matrix convention
 
-- Matrices are `Float32Array` values with 16 elements
+- Matrices are `Matrix4` objects that store 16 values in an `elements` `Float32Array`
 - The matrix helpers write column-major matrices for the WGSL shader
 - Euler-to-quaternion conversion uses Z, then Y, then X rotation order
-- Quaternions use `[x, y, z, w]` order
+- Quaternions use `x`, `y`, `z`, `w` fields
 - `MultiplyMatrix4(out, left, right)` rejects an output buffer that aliases either input
 
 ## Current scope
