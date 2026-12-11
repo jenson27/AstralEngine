@@ -1,9 +1,11 @@
 import { Parent } from "../../components/parent.js";
 import { Transform } from "../../components/transform.js";
-import { Matrix4 } from "../../math/matrix4.js";
 import { Vector3 } from "../../math/vector3.js";
 import { EditorTransformDragSession } from "./editor-transform-drag-session.js";
-import { ReadEntityWorldPositionInto } from "./entity-world-position.js";
+import {
+    ComputeParentWorldInto,
+    CreateParentWorld,
+} from "./entity-world-position.js";
 
 export class EditorSceneAuthoringController {
     constructor({
@@ -41,7 +43,13 @@ export class EditorSceneAuthoringController {
         return this._history.IsBusy || this._pendingOperations > 0;
     }
 
-    BeginTransformDrag(scene, entityId) {
+    BeginTransformDrag(scene, entityId, label) {
+        if (typeof label !== "string" || label.length === 0) {
+            throw new TypeError(
+                "Transform drag label must be a non-empty string.",
+            );
+        }
+
         this._PrepareEdit(scene);
 
         const entityManager = scene.EntityManager;
@@ -50,22 +58,33 @@ export class EditorSceneAuthoringController {
             throw new Error("Entity must have a Transform component.");
         }
 
-        const startWorldPosition = ReadEntityWorldPositionInto(
+        const parentWorld = CreateParentWorld();
+        const hasParent = ComputeParentWorldInto(
             entityManager,
             entityId,
-            transform,
-            new Vector3(),
+            parentWorld,
         );
-        const inverseParentWorld = this._GetInverseParentWorld(entityManager, entityId);
+        if (hasParent) {
+            parentWorld.linear.InvertInto(parentWorld.inverseLinear);
+            if (parentWorld.inverseLinear.elements.every((value) => value === 0)) {
+                throw new Error("Parent transform cannot be inverted.");
+            }
+        }
+
         const session = new EditorTransformDragSession({
             scene,
             entityId,
             transform,
-            startWorldPosition,
-            inverseParentWorld,
+            parentWorld: hasParent ? parentWorld : null,
             onEnd: () => (this._pendingOperations -= 1),
-            onCommit: (startState, endPosition) =>
-                this._RecordTransformMove(scene, entityId, startState, endPosition),
+            onCommit: (startState, endState) =>
+                this._RecordTransformChange(
+                    scene,
+                    entityId,
+                    label,
+                    startState,
+                    endState,
+                ),
         });
 
         this._pendingOperations += 1;
@@ -501,34 +520,13 @@ export class EditorSceneAuthoringController {
         scene.SetTransform(entityId, state);
     }
 
-    _GetInverseParentWorld(entityManager, entityId) {
-        const parent = entityManager.GetComponent(entityId, Parent);
-        if (!parent) {
-            return null;
-        }
-
-        const parentTransform = entityManager.GetComponent(
-            parent.ParentEntityId,
-            Transform,
-        );
-        return Matrix4.ViewFromWorldInto(
-            parentTransform.WorldMatrix,
-            new Matrix4(),
-        );
-    }
-
-    _RecordTransformMove(scene, entityId, startState, endPosition) {
-        const nextState = {
-            position: endPosition,
-            rotation: startState.rotation,
-            scale: startState.scale,
-        };
+    _RecordTransformChange(scene, entityId, label, startState, endState) {
         // The session never changes startState after construction.
         this._history.RecordApplied({
             scene,
-            label: "Move Transform",
+            label,
             undo: () => this._ApplyTransform(scene, entityId, startState),
-            redo: () => this._ApplyTransform(scene, entityId, nextState),
+            redo: () => this._ApplyTransform(scene, entityId, endState),
         });
     }
 

@@ -1,93 +1,36 @@
-import { Transform } from "../../components/transform.js";
-import { PlayModeState } from "../scene/editor-play-mode-controller.js";
 import { Ray3 } from "../../math/ray3.js";
 import { Vector2 } from "../../math/vector2.js";
 import { Vector3 } from "../../math/vector3.js";
 import { SnapToStep } from "../../math/snap.js";
-import { ReadEntityWorldPositionInto } from "../scene/entity-world-position.js";
+import {
+    GIZMO_SIZE_PIXELS,
+    HOVER_TOLERANCE_PIXELS,
+    WORLD_AXES,
+    GetDistanceToSegment,
+    RequireGizmoAxis,
+} from "./gizmo-shared.js";
 
-const GIZMO_SIZE_PIXELS = 100;
-const HOVER_TOLERANCE_PIXELS = 8;
 const MIN_ARROW_SCREEN_PIXELS =
     GIZMO_SIZE_PIXELS * Math.sin((8 * Math.PI) / 180);
-const MIN_VIEW_DEPTH = 0.1;
-const WORLD_AXES = Object.freeze([Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ]);
-
-function ValidateDependencies({
-    canvas,
-    cameras,
-    sceneManager,
-    playMode,
-    selection,
-}) {
-    if (
-        !canvas ||
-        typeof canvas !== "object" ||
-        !("clientWidth" in canvas) ||
-        !("clientHeight" in canvas)
-    ) {
-        throw new TypeError(
-            "EditorMoveGizmo requires a canvas with clientWidth and clientHeight.",
-        );
-    }
-    if (!cameras || typeof cameras.Find !== "function") {
-        throw new TypeError("EditorMoveGizmo requires cameras with Find().");
-    }
-    if (
-        !sceneManager ||
-        typeof sceneManager !== "object" ||
-        !("ActiveScene" in sceneManager)
-    ) {
-        throw new TypeError(
-            "EditorMoveGizmo requires a scene manager with ActiveScene.",
-        );
-    }
-    if (
-        !playMode ||
-        typeof playMode !== "object" ||
-        !("State" in playMode)
-    ) {
-        throw new TypeError("EditorMoveGizmo requires play mode with State.");
-    }
-    if (
-        !selection ||
-        typeof selection !== "object" ||
-        !("Current" in selection)
-    ) {
-        throw new TypeError(
-            "EditorMoveGizmo requires selection with Current.",
-        );
-    }
-}
-
-function GetDistanceToSegment(pointX, pointY, start, end) {
-    const deltaX = end.x - start.x;
-    const deltaY = end.y - start.y;
-    const lengthSquared = deltaX * deltaX + deltaY * deltaY;
-    const offsetX = pointX - start.x;
-    const offsetY = pointY - start.y;
-    const parameter = Math.max(
-        0,
-        Math.min(1, (offsetX * deltaX + offsetY * deltaY) / lengthSquared),
-    );
-
-    return Math.hypot(
-        pointX - (start.x + deltaX * parameter),
-        pointY - (start.y + deltaY * parameter),
-    );
-}
 
 export class EditorMoveGizmo {
-    constructor({ canvas, cameras, sceneManager, playMode, selection }) {
-        ValidateDependencies({ canvas, cameras, sceneManager, playMode, selection });
+    constructor({ target, getSnapStep }) {
+        if (!target || typeof target.Resolve !== "function") {
+            throw new TypeError(
+                "EditorMoveGizmo requires a target with Resolve().",
+            );
+        }
+        if (typeof getSnapStep !== "function") {
+            throw new TypeError(
+                "EditorMoveGizmo requires a snap step function.",
+            );
+        }
 
-        this._canvas = canvas;
-        this._cameras = cameras;
-        this._sceneManager = sceneManager;
-        this._playMode = playMode;
-        this._selection = selection;
+        this._target = target;
+        this._getSnapStep = getSnapStep;
 
         this._drawState = {
+            shape: "arrow",
             origin: new Vector3(),
             axisLength: 0,
             visibleAxes: [false, false, false],
@@ -102,56 +45,19 @@ export class EditorMoveGizmo {
         this._dragStartOrigin = new Vector3();
         this._dragStartParameter = null;
         this._dragCamera = null;
+        this._dragPosition = new Vector3();
+        this._lastResolvedWidth = 0;
+        this._lastResolvedHeight = 0;
     }
 
-    _FindTargetCamera() {
-        if (this._playMode.State !== PlayModeState.Edit) {
-            return null;
-        }
-
-        const selection = this._selection.Current;
-        const scene = selection?.scene;
-        if (!scene || scene !== this._sceneManager.ActiveScene) {
-            return null;
-        }
-
-        const transform = scene.EntityManager.GetComponent(
-            selection.entityId,
-            Transform,
-        );
-        if (!transform) {
-            return null;
-        }
-
-        const camera = this._cameras.Find(scene);
-        if (!camera) {
-            return null;
-        }
-
-        const width = this._canvas.clientWidth;
-        const height = this._canvas.clientHeight;
-        if (!(width > 0) || !(height > 0)) {
-            return null;
-        }
-
-        ReadEntityWorldPositionInto(
-            scene.EntityManager,
-            selection.entityId,
-            transform,
-            this._drawState.origin,
-        );
-        if (camera.GetViewDepth(this._drawState.origin) < MIN_VIEW_DEPTH) {
-            return null;
-        }
-
-        return camera;
+    get EditLabel() {
+        return "Move Transform";
     }
 
-    _UpdateArrowLayout(camera, width, height) {
+    _UpdateArrowLayout(result) {
+        const { camera, width, height } = result;
         const origin = this._drawState.origin;
-        const depth = camera.GetViewDepth(origin);
-        const axisLength =
-            GIZMO_SIZE_PIXELS * camera.GetWorldUnitsPerPixel(depth, height);
+        const axisLength = GIZMO_SIZE_PIXELS * result.worldUnitsPerPixel;
         this._drawState.axisLength = axisLength;
         if (!camera.WorldToScreenInto(origin, width, height, this._screenOrigin)) {
             return false;
@@ -186,17 +92,16 @@ export class EditorMoveGizmo {
     }
 
     _Resolve() {
-        const camera = this._FindTargetCamera();
-        if (!camera) {
+        const result = this._target.Resolve();
+        if (!result) {
             return null;
         }
 
-        return this._UpdateArrowLayout(
-            camera,
-            this._canvas.clientWidth,
-            this._canvas.clientHeight,
-        )
-            ? camera
+        this._drawState.origin.CopyFrom(result.origin);
+        this._lastResolvedWidth = result.width;
+        this._lastResolvedHeight = result.height;
+        return this._UpdateArrowLayout(result)
+            ? result.camera
             : null;
     }
 
@@ -232,11 +137,7 @@ export class EditorMoveGizmo {
     }
 
     SetHoveredAxis(axis) {
-        if (axis !== null && axis !== 0 && axis !== 1 && axis !== 2) {
-            throw new RangeError(
-                "Editor move gizmo axis must be null, 0, 1, or 2.",
-            );
-        }
+        RequireGizmoAxis(axis, "Editor move gizmo");
         this._hoveredAxis = axis;
     }
 
@@ -249,8 +150,8 @@ export class EditorMoveGizmo {
         camera.ScreenPointToRayInto(
             screenX,
             screenY,
-            this._canvas.clientWidth,
-            this._canvas.clientHeight,
+            this._lastResolvedWidth,
+            this._lastResolvedHeight,
             this._ray,
         );
         const startParameter = this._ray.ClosestParameterToLine(
@@ -276,8 +177,8 @@ export class EditorMoveGizmo {
         this._dragCamera.ScreenPointToRayInto(
             screenX,
             screenY,
-            this._canvas.clientWidth,
-            this._canvas.clientHeight,
+            this._lastResolvedWidth,
+            this._lastResolvedHeight,
             this._ray,
         );
         const direction = WORLD_AXES[this._activeAxis];
@@ -306,6 +207,18 @@ export class EditorMoveGizmo {
             );
         }
         return outPosition;
+    }
+
+    UpdateDrag(session, screenX, screenY, isSnapping) {
+        const position = this.DragTo(
+            screenX,
+            screenY,
+            this._dragPosition,
+            isSnapping ? this._getSnapStep() : null,
+        );
+        if (position !== null) {
+            session.UpdatePosition(position);
+        }
     }
 
     EndDrag() {

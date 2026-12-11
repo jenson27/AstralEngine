@@ -17,6 +17,21 @@ export class Quaternion {
         );
     }
 
+    static FromAxisAngle(axis, angle) {
+        return Quaternion.FromAxisAngleInto(axis, angle, new Quaternion());
+    }
+
+    // Expects a unit axis. Positive angles follow the right-hand rule.
+    static FromAxisAngleInto(axis, angle, out) {
+        const sine = Math.sin(angle * 0.5);
+        return out.Set(
+            axis.x * sine,
+            axis.y * sine,
+            axis.z * sine,
+            Math.cos(angle * 0.5),
+        );
+    }
+
     static FromEuler(rotation) {
         return Quaternion.FromEulerInto(rotation, new Quaternion());
     }

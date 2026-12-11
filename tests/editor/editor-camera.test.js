@@ -320,6 +320,17 @@ test("Position, Pivot, and Forward getters return independent copies", () => {
     assert.notStrictEqual(camera.Forward, forward);
 });
 
+test("CopyPositionInto writes to and returns the supplied vector", () => {
+    const camera = CreateCamera({
+        position: new Vector3(1, 2, 3),
+    });
+    const out = new Vector3();
+
+    assert.strictEqual(camera.CopyPositionInto(out), out);
+    AssertVectorClose(out, new Vector3(1, 2, 3));
+    assert.strictEqual(camera.CopyPositionInto(out), out);
+});
+
 test("the constructor clamps pitch and focus distance", () => {
     const camera = CreateCamera({
         pitch: Math.PI,

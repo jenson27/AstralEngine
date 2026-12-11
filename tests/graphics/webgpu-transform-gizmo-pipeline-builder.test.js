@@ -5,7 +5,7 @@ import {
     CreateWebGpuTransformGizmoPipeline,
 } from "../../src/graphics/webgpu/webgpu-transform-gizmo-pipeline-builder.js";
 
-const shaderStages = { VERTEX: 1 };
+const shaderStages = { VERTEX: 1, FRAGMENT: 2 };
 
 function InstallWebGpuEnvironment(context, fetchResponse = {
     ok: true,
@@ -85,7 +85,7 @@ function CreatePipelineOptions(environment, signal = null) {
         device: environment.device,
         format: "bgra8unorm",
         depthFormat: "depth24plus",
-        frameUniformSize: 192,
+        frameUniformSize: 208,
         shaderUrl: "/shaders/transform-gizmo.wgsl",
         signal,
     };
@@ -125,8 +125,8 @@ test("transform gizmo pipeline creates its uniform layout and pipeline descripto
             entries: [
                 {
                     binding: 0,
-                    visibility: shaderStages.VERTEX,
-                    buffer: { type: "uniform", minBindingSize: 192 },
+                    visibility: shaderStages.VERTEX | shaderStages.FRAGMENT,
+                    buffer: { type: "uniform", minBindingSize: 208 },
                 },
             ],
         },
@@ -189,6 +189,8 @@ test("transform gizmo shader declares its entry points and axis selection", () =
         "fn FragmentMain(",
         "@builtin(instance_index)",
         "axisColors",
+        "cameraClip",
+        "discard",
     ]) {
         assert.ok(shader.includes(marker), marker);
     }

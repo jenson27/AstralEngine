@@ -263,6 +263,7 @@ test("transform gizmo draws after the grid and sprites", async (context) => {
     await renderer.Initialize();
     renderer.SetSceneGridVisible(true);
     renderer.SetTransformGizmoSource(() => ({
+        shape: "arrow",
         origin: new Vector3(0, 0, 0),
         axisLength: 1,
         visibleAxes: [true, true, true],
@@ -295,6 +296,7 @@ test("clearing render items prevents the gizmo from drawing", async (context) =>
     const renderer = CreateRenderer(environment, { enableEditorOverlays: true });
     await renderer.Initialize();
     renderer.SetTransformGizmoSource(() => ({
+        shape: "arrow",
         origin: new Vector3(0, 0, 0),
         axisLength: 1,
         visibleAxes: [true, true, true],

@@ -22,6 +22,7 @@ The math module provides vector, matrix, quaternion, ray, and bounds classes, pl
 | `WriteTo(target, offset)` | Writes the values into an array or typed array, such as a GPU buffer |
 | `Quaternion` | Stores `x`, `y`, `z`, `w` rotations; the constructor gives the identity rotation |
 | `Quaternion.FromEuler()` / `ToEuler()` | Convert between Euler angles and quaternion rotation |
+| `Quaternion.FromAxisAngle()` / `Quaternion.FromAxisAngleInto()` | Build a quaternion from a unit axis and a radian angle |
 | `Quaternion.Normalize()` / `Multiply()` / `Conjugate()` | Normalize, compose and normalize, or conjugate a rotation |
 | `Quaternion.Rotate()` / `InverseRotate()` | Rotate a vector by the quaternion or its inverse |
 | `Quaternion.Integrate()` / `Quaternion.AngularVelocity()` | Advance a rotation by angular velocity, or derive angular velocity from two rotations |
@@ -42,6 +43,8 @@ The math module provides vector, matrix, quaternion, ray, and bounds classes, pl
 | `Bounds3.Overlaps()` / `GetCorners()` | Test bounds overlap or return the eight corners |
 | `ReadVector3()` | Validates an array or `Vector3` and returns a new `Vector3` |
 | `ReadColor3()` / `ReadVector4()` | Validate a three-value or four-value array and return an array copy |
+| `ToEulerNearInto()` | Write equivalent Euler angles nearest to a reference into a reusable output vector |
+| `RemoveFloatNoise(value)` | Round a numeric value to 12 significant digits |
 | `SnapToStep(value, step)` | Round to the nearest multiple of a positive finite step and remove floating-point noise with 12 significant digits; throw `RangeError` when the step or value is invalid |
 
 ## Data layout
@@ -118,10 +121,17 @@ The math module provides vector, matrix, quaternion, ray, and bounds classes, pl
 ## Quaternion operations
 
 - `FromEuler()` returns a normalized quaternion; `ToEuler()` first normalizes its input
+- `FromAxisAngle()` and `FromAxisAngleInto()` expect a unit axis and an angle in radians; positive angles follow the right-hand rule
 - `Normalize()` returns identity `(0, 0, 0, 1)` when the length is non-finite or at most `1e-12`
 - `Multiply()` and `Integrate()` normalize their output
 - `Slerp()` requires `alpha` from `0` to `1` and throws `RangeError` otherwise. It selects the shorter path and uses normalized linear interpolation for nearly matching orientations
 - `AngularVelocity()` requires a positive finite time step and throws `RangeError` otherwise. It returns zero for a negligible rotation
+
+## Euler and snap helpers
+
+- `ToEulerNearInto(quaternion, reference, out)` checks two equivalent Euler branches, shifts them by full turns near `reference`, and writes the closer result to `out`. Reusing the previous frame's Euler values keeps changing rotations continuous across angle wraps
+- `RemoveFloatNoise(value)` returns `Number(value.toPrecision(12))`
+- `SnapToStep(value, step)` rounds to the nearest multiple of `step` and uses `RemoveFloatNoise()` on the result
 
 ## Vector input
 
@@ -152,6 +162,7 @@ The math module provides vector, matrix, quaternion, ray, and bounds classes, pl
 - `src/math/vector3.js`
 - `src/math/ray3.js`
 - `src/math/quaternion.js`
+- `src/math/euler.js`
 - `src/math/matrix2.js`
 - `src/math/matrix3.js`
 - `src/math/matrix4.js`

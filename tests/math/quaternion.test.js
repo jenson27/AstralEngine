@@ -29,6 +29,22 @@ test("converts Euler angles, rotates vectors, and interpolates orientations", ()
     AssertClose(middle, [0, 0, Math.SQRT1_2, Math.SQRT1_2]);
 });
 
+test("rotates vectors around an axis with the right-hand rule", () => {
+    const positive = Quaternion.FromAxisAngle(Vector3.UnitY, Math.PI / 2);
+    AssertClose(
+        positive.Rotate(new Vector3(1, 0, 0)),
+        [0, 0, -1],
+        1e-12,
+    );
+
+    const out = new Quaternion();
+    assert.equal(
+        Quaternion.FromAxisAngleInto(Vector3.UnitY, -Math.PI / 2, out),
+        out,
+    );
+    AssertClose(out.Rotate(new Vector3(1, 0, 0)), [0, 0, 1], 1e-12);
+});
+
 test("composes rotations and reports angular motion", () => {
     const quarterTurn = Quaternion.FromEuler(new Vector3(0, 0, Math.PI / 2));
     AssertClose(quarterTurn.ToEuler(), [0, 0, Math.PI / 2]);

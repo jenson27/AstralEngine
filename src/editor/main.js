@@ -11,6 +11,10 @@ import { CreateSceneComponentRegistry } from "../components/register-scene-compo
 import { EcsDocumentAdapter } from "../serialization/adapters/ecs-document-adapter.js";
 import { EditorSelection } from "./state/editor-selection.js";
 import { EditorCommandHistory } from "./state/editor-command-history.js";
+import {
+    EditorTransformToolState,
+    TransformTool,
+} from "./state/editor-transform-tool-state.js";
 import { EditorSceneAssetTracker } from "./scene/editor-scene-asset-tracker.js";
 import { EditorSceneWorkspace } from "./scene/editor-scene-workspace.js";
 import { EditorSceneChangePolicy } from "./scene/editor-scene-change-policy.js";
@@ -20,12 +24,17 @@ import {
 } from "./scene/editor-play-mode-controller.js";
 import { EditorSceneCameras } from "./viewport/editor-scene-cameras.js";
 import { EditorCameraInput } from "./viewport/editor-camera-input.js";
+import { EditorGizmoTarget } from "./viewport/editor-gizmo-target.js";
 import { EditorMoveGizmo } from "./viewport/editor-move-gizmo.js";
-import { EditorMoveGizmoInput } from "./viewport/editor-move-gizmo-input.js";
+import { EditorRotateGizmo } from "./viewport/editor-rotate-gizmo.js";
+import { EditorTransformGizmoInput } from "./viewport/editor-transform-gizmo-input.js";
 import { EditorSceneGridSettings } from "./state/editor-scene-grid-settings.js";
+import { EditorTransformSnapSettings } from "./state/editor-transform-snap-settings.js";
 import { EditorSceneGridSync } from "./scene/editor-scene-grid-sync.js";
 import { EditorPlayModeToolbar } from "./ui/editor-play-mode-toolbar.js";
 import { EditorSceneGridControls } from "./ui/editor-scene-grid-controls.js";
+import { EditorSnapControls } from "./ui/editor-snap-controls.js";
+import { EditorTransformToolControls } from "./ui/editor-transform-tool-controls.js";
 import { EditorEntityNameResolver } from "./scene/editor-entity-name-resolver.js";
 import { EditorSceneDocumentController } from "./scene/editor-scene-document-controller.js";
 import { EditorDocumentWorkspace } from "./documents/editor-document-workspace.js";
@@ -49,6 +58,8 @@ const memoryTracker = new MemoryTracker();
 const editorShell = new EditorShell(root);
 const editorSelection = new EditorSelection();
 const editorSceneGridSettings = new EditorSceneGridSettings();
+const editorTransformSnapSettings = new EditorTransformSnapSettings();
+const editorTransformToolState = new EditorTransformToolState();
 const editorCommandHistory = new EditorCommandHistory();
 const editorComponentCatalog = CreateEditorComponentAuthoringCatalog();
 NeutrophilGame.RegisterEditorComponents(editorComponentCatalog);
@@ -64,11 +75,14 @@ let editorSceneWorkspace = null;
 let editorPlayModeController = null;
 let editorSceneCameras = null;
 let editorMoveGizmo = null;
-let editorMoveGizmoInput = null;
+let editorRotateGizmo = null;
+let editorTransformGizmoInput = null;
 let editorCameraInput = null;
 let editorPlayModeToolbar = null;
 let editorSceneGridSync = null;
 let editorSceneGridControls = null;
+let editorSnapControls = null;
+let editorTransformToolControls = null;
 let editorEntityNameResolver = null;
 let editorSceneDocumentController = null;
 let disposeProjectMenuAutoClose = null;
@@ -93,8 +107,8 @@ function DisposeEditor() {
         return;
     }
     isDisposed = true;
-    editorMoveGizmoInput?.Dispose();
-    editorMoveGizmoInput = null;
+    editorTransformGizmoInput?.Dispose();
+    editorTransformGizmoInput = null;
     try {
         application?.SetTransformGizmoSource(null);
     } catch (error) {
@@ -104,10 +118,15 @@ function DisposeEditor() {
         );
     }
     editorMoveGizmo = null;
+    editorRotateGizmo = null;
+    editorTransformToolControls?.Dispose();
+    editorTransformToolControls = null;
     editorPlayModeToolbar?.Dispose();
     editorPlayModeToolbar = null;
     editorSceneGridControls?.Dispose();
     editorSceneGridControls = null;
+    editorSnapControls?.Dispose();
+    editorSnapControls = null;
     editorSceneGridSync?.Dispose();
     editorSceneGridSync = null;
     editorCameraInput?.Dispose();
@@ -192,26 +211,13 @@ async function MountRunningApplication(runningApplication) {
     editorSceneCameras = new EditorSceneCameras({
         playMode: editorPlayModeController,
     });
-    editorMoveGizmo = new EditorMoveGizmo({
+    const editorGizmoTarget = new EditorGizmoTarget({
         canvas,
         cameras: editorSceneCameras,
         sceneManager: runningApplication.SceneManager,
         playMode: editorPlayModeController,
         selection: editorSelection,
     });
-    runningApplication.SetTransformGizmoSource(
-        () => editorMoveGizmo.GetDrawState(),
-    );
-    editorMoveGizmoInput = new EditorMoveGizmoInput({
-        canvas,
-        gizmo: editorMoveGizmo,
-        authoring: editorSceneAuthoringController,
-        sceneManager: runningApplication.SceneManager,
-        selection: editorSelection,
-        playMode: editorPlayModeController,
-        snapSettings: editorSceneGridSettings,
-    });
-    editorMoveGizmoInput.Mount();
     editorCameraInput = new EditorCameraInput({
         canvas,
         cameras: editorSceneCameras,
@@ -220,6 +226,32 @@ async function MountRunningApplication(runningApplication) {
         selection: editorSelection,
     });
     editorCameraInput.Mount();
+    editorMoveGizmo = new EditorMoveGizmo({
+        target: editorGizmoTarget,
+        getSnapStep: () => editorSceneGridSettings.CellSize,
+    });
+    editorRotateGizmo = new EditorRotateGizmo({
+        target: editorGizmoTarget,
+        getSnapStepDegrees: () => editorTransformSnapSettings.RotationStepDegrees,
+    });
+    const gizmos = {
+        [TransformTool.Move]: editorMoveGizmo,
+        [TransformTool.Rotate]: editorRotateGizmo,
+    };
+    runningApplication.SetTransformGizmoSource(
+        () => gizmos[editorTransformToolState.ActiveTool].GetDrawState(),
+    );
+    editorTransformGizmoInput = new EditorTransformGizmoInput({
+        canvas,
+        gizmos,
+        toolState: editorTransformToolState,
+        authoring: editorSceneAuthoringController,
+        target: editorGizmoTarget,
+        selection: editorSelection,
+        playMode: editorPlayModeController,
+        snapSettings: editorTransformSnapSettings,
+    });
+    editorTransformGizmoInput.Mount();
     editorEntityNameResolver = new EditorEntityNameResolver(
         editorSceneWorkspace,
     );
@@ -261,6 +293,24 @@ async function MountRunningApplication(runningApplication) {
         playMode: editorPlayModeController,
     });
     editorSceneGridControls.Mount();
+    editorTransformToolControls = new EditorTransformToolControls({
+        rootElement: root,
+        toolState: editorTransformToolState,
+        playMode: editorPlayModeController,
+        canvas,
+        isInputBusy: () =>
+            Boolean(
+                editorCameraInput?.IsDragActive ||
+                    editorTransformGizmoInput?.IsDragActive,
+            ),
+    });
+    editorTransformToolControls.Mount();
+    editorSnapControls = new EditorSnapControls({
+        rootElement: root,
+        snapSettings: editorTransformSnapSettings,
+        playMode: editorPlayModeController,
+    });
+    editorSnapControls.Mount();
     editorSceneDocumentController = new EditorSceneDocumentController({
         rootElement: root,
         workspace: editorSceneWorkspace,

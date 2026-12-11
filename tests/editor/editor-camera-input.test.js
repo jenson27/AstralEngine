@@ -287,6 +287,34 @@ test("right drag looks and keeps the camera position", () => {
     input.Dispose();
 });
 
+test("IsLooking follows the right-button camera look lifecycle", () => {
+    const { canvas, input } = CreateHarness();
+
+    assert.equal(input.IsLooking, false);
+    input.Mount();
+    StartRightDrag({ canvas });
+    assert.equal(input.IsLooking, true);
+
+    canvas.Dispatch("pointerup", CreateEvent({ pointerId: 7 }));
+    assert.equal(input.IsLooking, false);
+
+    input.Dispose();
+    assert.equal(input.IsLooking, false);
+});
+
+test("IsDragActive follows the camera drag lifecycle", () => {
+    const { canvas, input } = CreateHarness();
+
+    assert.equal(input.IsDragActive, false);
+    input.Mount();
+    StartRightDrag({ canvas });
+    assert.equal(input.IsDragActive, true);
+
+    canvas.Dispatch("pointerup", CreateEvent({ pointerId: 7 }));
+    assert.equal(input.IsDragActive, false);
+    input.Dispose();
+});
+
 test("middle drag pans the camera pivot", () => {
     const { camera, canvas, input } = CreateHarness();
     input.Mount();

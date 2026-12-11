@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The graphics layer defines CPU-side meshes and materials, builds render items from scene components, and renders static PBR-lit geometry and animated billboards through WebGPU. It also draws the editor scene grid and move gizmo. It does not load scene JSON or choose the active scene; the scene and asset systems provide those inputs. See [Directional Light](../components/graphics/DIRECTIONAL_LIGHT_README.md), [Mesh Renderer](../components/graphics/MESH_RENDERER_README.md), [Model Renderer](../components/graphics/MODEL_RENDERER_README.md), [Sprites](SPRITES_README.md), [Scene Grid](SCENE_GRID_README.md), [Move Gizmo](../editor/MOVE_GIZMO_README.md), [GLB Assets](GLB_ASSETS_README.md), and [Asset Manager](../core/ASSET_MANAGER_README.md) for context.
+The graphics layer defines CPU-side meshes and materials, builds render items from scene components, and renders static PBR-lit geometry and animated billboards through WebGPU. It also draws the editor scene grid and transform gizmo. It does not load scene JSON or choose the active scene; the scene and asset systems provide those inputs. See [Directional Light](../components/graphics/DIRECTIONAL_LIGHT_README.md), [Mesh Renderer](../components/graphics/MESH_RENDERER_README.md), [Model Renderer](../components/graphics/MODEL_RENDERER_README.md), [Sprites](SPRITES_README.md), [Scene Grid](SCENE_GRID_README.md), [Transform Gizmo](../editor/TRANSFORM_GIZMO_README.md), [GLB Assets](GLB_ASSETS_README.md), and [Asset Manager](../core/ASSET_MANAGER_README.md) for context.
 
 ## Main parts and responsibilities
 
@@ -16,7 +16,7 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 | `WebGPURenderer` | Uploads mesh, material, and lighting data and submits render commands through WebGPU |
 | `WebGpuSceneGridRenderer` | Draws the editor's world-space reference grid |
 | `CreateWebGpuSceneGridPipeline()` | Creates the scene grid render pipeline |
-| `WebGpuTransformGizmoRenderer` | Draws the editor's flat-color world-axis arrows |
+| `WebGpuTransformGizmoRenderer` | Draws the editor's flat-color world-axis arrows and rotation rings |
 | `CreateWebGpuTransformGizmoPipeline()` | Creates the transform gizmo pipeline and uniform layout |
 | `WebGPURenderer.SetTransformGizmoSource(source)` | Gives the renderer the editor's draw-state source |
 | `webgpu-pipeline-helpers.js` | Loads shader code and defines the shared alpha blend state |
@@ -40,7 +40,8 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 | `triangle.wgsl` | Transforms vertices and shades PBR materials with direct directional light |
 | `scene-grid.wgsl` | Draws editor grid lines and axes on the world XZ plane |
 | `CreateArrowPositions()` | Builds the shared Y-axis arrow vertex positions |
-| `transform-gizmo.wgsl` | Maps arrow instances to world axes and outputs flat colors |
+| `CreateRingPositions()` | Builds the shared torus ring vertex positions |
+| `transform-gizmo.wgsl` | Maps arrow and ring instances to world axes and outputs flat colors |
 | `mipmap.wgsl` | Samples each texture level to generate the next mip level |
 
 ## Mesh and material data
@@ -133,6 +134,15 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 - The gizmo uses flat axis colors and a pipeline with `depthCompare: "always"` and depth writes disabled
 - `Render()` draws meshes, then the grid, sprites, and the gizmo on top
 
+### Transform gizmo meshes and clipping
+
+- The arrow mesh combines a cylinder shaft (radius 0.02, length 0.8) and cone head (radius 0.07, length 0.2), each with 16 radial segments
+- The ring mesh is a torus with major radius 1, tube radius 0.02, 64 radial segments, and 8 tube segments
+- The renderer keeps a separate GPU vertex buffer for ring positions and selects the arrow or ring buffer from the draw state's `shape`
+- The `GIZMO_SHAPES` table maps each shape name to a `createPositions` factory and a `clipBackHalf` flag: `arrow` uses `CreateArrowPositions` with clipping off, and `ring` uses `CreateRingPositions` with clipping on
+- The 208-byte gizmo frame uniform contains view and projection matrices, origin and length, three axis colors, and `cameraClip`. `originLength.xyz` stores the world origin; `originLength.w` stores the shape size in world units (arrow length or ring radius). `cameraClip.xyz` stores camera world position; `cameraClip.w` enables ring clipping
+- For rings, the shader discards fragments when `dot(worldPosition - origin, normalize(cameraPosition - origin)) < -0.02 × axisLength`. This removes the far half while keeping a small tolerance. Arrows do not use this discard
+
 ## Current scope
 
 - The shader supports direct Cook-Torrance PBR lighting with one directional light and ACES tone mapping for SDR output; it does not support ambient or image-based lighting, shadows, normal maps, emissive lighting, occlusion, or transparent blending
@@ -186,6 +196,7 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 - `src/graphics/primitives/cylinder.js`
 - `src/graphics/primitives/cone.js`
 - `src/graphics/primitives/arrow.js`
+- `src/graphics/primitives/ring.js`
 - `src/graphics/primitives/capsule.js`
 - `src/graphics/primitives/primitive-utils.js`
 - `src/systems/render-system.js`

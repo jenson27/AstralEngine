@@ -1,5 +1,6 @@
 import { AstralLogger } from "../../diagnostics/logger.js";
 import { CreateArrowPositions } from "../primitives/arrow.js";
+import { CreateRingPositions } from "../primitives/ring.js";
 import {
     CreateWebGpuTransformGizmoPipeline,
 } from "./webgpu-transform-gizmo-pipeline-builder.js";
@@ -13,7 +14,8 @@ const VIEW_OFFSET = 0;
 const PROJECTION_OFFSET = 16;
 const ORIGIN_LENGTH_OFFSET = 32;
 const AXIS_COLORS_OFFSET = 36;
-const FRAME_FLOAT_COUNT = 48;
+const CAMERA_CLIP_OFFSET = 48;
+const FRAME_FLOAT_COUNT = 52;
 const FRAME_UNIFORM_SIZE =
     FRAME_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT;
 const AXIS_COLORS = Object.freeze([
@@ -22,6 +24,11 @@ const AXIS_COLORS = Object.freeze([
     Object.freeze([0.3, 0.5, 0.95, 1]),
 ]);
 const HIGHLIGHT_COLOR = Object.freeze([1, 0.85, 0.2, 1]);
+// One row per gizmo shape. clipBackHalf discards the half that faces away from the camera.
+const GIZMO_SHAPES = Object.freeze({
+    arrow: Object.freeze({ createPositions: CreateArrowPositions, clipBackHalf: false }),
+    ring: Object.freeze({ createPositions: CreateRingPositions, clipBackHalf: true }),
+});
 
 export class WebGpuTransformGizmoRenderer {
     constructor({
@@ -43,10 +50,8 @@ export class WebGpuTransformGizmoRenderer {
         this._frameBindGroupLayout = null;
         this._frameBuffer = null;
         this._frameMemoryToken = null;
-        this._vertexBuffer = null;
-        this._vertexMemoryToken = null;
+        this._shapeBuffers = new Map();
         this._frameBindGroup = null;
-        this._vertexCount = 0;
 
         this._frameData = new Float32Array(FRAME_FLOAT_COUNT);
         this._drawOrder = [0, 1, 2];
@@ -54,6 +59,7 @@ export class WebGpuTransformGizmoRenderer {
         this._drawCount = 0;
         this._source = null;
         this._hasFrame = false;
+        this._drawShapeBuffer = null;
     }
 
     async Initialize({ signal } = {}) {
@@ -82,18 +88,19 @@ export class WebGpuTransformGizmoRenderer {
             FRAME_UNIFORM_SIZE,
         );
 
-        const positions = CreateArrowPositions();
-        this._vertexCount = positions.length / 3;
-        this._vertexBuffer = this._device.createBuffer({
-            size: positions.byteLength,
-            usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
-        });
-        this._vertexMemoryToken = this._trackGpuResource(
-            "Transform gizmo arrow vertex buffer",
-            "GPUBuffer",
-            positions.byteLength,
-        );
-        this._device.queue.writeBuffer(this._vertexBuffer, 0, positions);
+        for (const [name] of Object.entries(GIZMO_SHAPES)) {
+            this._shapeBuffers.set(name, {
+                buffer: null,
+                memoryToken: null,
+                vertexCount: 0,
+            });
+        }
+        for (const [name, shape] of Object.entries(GIZMO_SHAPES)) {
+            this._shapeBuffers.set(
+                name,
+                this._CreateShapeBuffer(name, shape),
+            );
+        }
 
         this._frameBindGroup = this._device.createBindGroup({
             layout: this._frameBindGroupLayout,
@@ -107,6 +114,24 @@ export class WebGpuTransformGizmoRenderer {
                 },
             ],
         });
+    }
+
+    _CreateShapeBuffer(name, shape) {
+        const positions = shape.createPositions();
+        const shapeBuffer = this._shapeBuffers.get(name);
+        shapeBuffer.vertexCount = positions.length / 3;
+        shapeBuffer.buffer = this._device.createBuffer({
+            size: positions.byteLength,
+            usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+        });
+        shapeBuffer.memoryToken = this._trackGpuResource(
+            `Transform gizmo ${name} vertex buffer`,
+            "GPUBuffer",
+            positions.byteLength,
+        );
+        this._device.queue.writeBuffer(shapeBuffer.buffer, 0, positions);
+
+        return shapeBuffer;
     }
 
     SetSource(source) {
@@ -135,11 +160,23 @@ export class WebGpuTransformGizmoRenderer {
         if (state === null) {
             return;
         }
+        const shapeBuffer = this._shapeBuffers.get(state.shape);
+        if (!shapeBuffer) {
+            this._logger.Error(
+                "Transform gizmo draw state has an unknown shape.",
+            );
+            this._source = null;
+            return;
+        }
+        this._drawShapeBuffer = shapeBuffer;
 
         viewMatrix.WriteTo(this._frameData, VIEW_OFFSET);
         projectionMatrix.WriteTo(this._frameData, PROJECTION_OFFSET);
         state.origin.WriteTo(this._frameData, ORIGIN_LENGTH_OFFSET);
         this._frameData[ORIGIN_LENGTH_OFFSET + 3] = state.axisLength;
+        cameraPosition.WriteTo(this._frameData, CAMERA_CLIP_OFFSET);
+        this._frameData[CAMERA_CLIP_OFFSET + 3] =
+            GIZMO_SHAPES[state.shape].clipBackHalf ? 1 : 0;
 
         for (let axis = 0; axis < 3; axis += 1) {
             const color = state.highlightedAxis === axis
@@ -192,10 +229,10 @@ export class WebGpuTransformGizmoRenderer {
         }
         renderPass.setPipeline(this._pipeline);
         renderPass.setBindGroup(0, this._frameBindGroup);
-        renderPass.setVertexBuffer(0, this._vertexBuffer);
+        renderPass.setVertexBuffer(0, this._drawShapeBuffer.buffer);
         for (let index = 0; index < this._drawCount; index += 1) {
             renderPass.draw(
-                this._vertexCount,
+                this._drawShapeBuffer.vertexCount,
                 1,
                 0,
                 this._drawOrder[index],
@@ -208,21 +245,22 @@ export class WebGpuTransformGizmoRenderer {
             this._frameBuffer,
             this._frameMemoryToken,
         );
-        this._destroyGpuResource(
-            this._vertexBuffer,
-            this._vertexMemoryToken,
-        );
+        for (const shapeBuffer of this._shapeBuffers.values()) {
+            this._destroyGpuResource(
+                shapeBuffer.buffer,
+                shapeBuffer.memoryToken,
+            );
+        }
+        this._shapeBuffers.clear();
 
         this._pipeline = null;
         this._frameBindGroupLayout = null;
         this._frameBuffer = null;
         this._frameMemoryToken = null;
-        this._vertexBuffer = null;
-        this._vertexMemoryToken = null;
         this._frameBindGroup = null;
-        this._vertexCount = 0;
         this._drawCount = 0;
         this._source = null;
         this._hasFrame = false;
+        this._drawShapeBuffer = null;
     }
 }

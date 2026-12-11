@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The scene grid draws a world-space reference grid in the editor viewport. `WebGpuSceneGridRenderer` draws it through a separate WebGPU pipeline, and editor settings control its visibility and cell size. It does not create scene entities or affect game physics. See [Graphics](GRAPHICS_README.md) and [Editor Play Mode](../editor/PLAY_MODE_README.md) for context.
+The scene grid draws a world-space reference grid in the editor viewport. `WebGpuSceneGridRenderer` draws it through a separate WebGPU pipeline, and `EditorSceneGridSettings` controls its visibility and cell size. Transform snapping uses the separate `EditorTransformSnapSettings` and `EditorSnapControls` modules. Neither settings module saves its values. See [Graphics](GRAPHICS_README.md), [Transform Gizmo](../editor/TRANSFORM_GIZMO_README.md), and [Editor Play Mode](../editor/PLAY_MODE_README.md) for context.
 
 ## Main parts and responsibilities
 
@@ -13,8 +13,10 @@ The scene grid draws a world-space reference grid in the editor viewport. `WebGp
 | `WebGpuSceneGridRenderer` | Stores grid visibility and cell size, updates frame data, draws, and releases grid GPU resources |
 | `WebGPURenderer` | Enables the grid, delegates grid settings, and draws it with the scene |
 | `EditorSceneGridSettings` | Stores grid visibility and cell size and notifies subscribers |
+| `EditorTransformSnapSettings` | Stores the Snap toggle and rotation step and notifies subscribers |
 | `EditorSceneGridSync` | Applies editor settings and Play mode state to renderer capabilities |
-| `EditorSceneGridControls` | Connects the toolbar toggle and size selector to settings |
+| `EditorSceneGridControls` | Connects the grid toolbar toggle and size selector to settings |
+| `EditorSnapControls` | Connects the Snap button and rotation-step selector to transform snap settings |
 
 ## Rendering
 
@@ -37,12 +39,16 @@ The scene grid draws a world-space reference grid in the editor viewport. `WebGp
 
 ## Editor controls and synchronization
 
-- `EditorSceneGridSettings` starts visible with a cell size of `1` and snapping disabled; the snap setting is not saved
-- `SetVisible()`, `SetSnapEnabled()`, and `SetCellSize()` validate input, notify subscribers only when the value changes, and return `false` for unchanged values
-- The Grid button changes visibility, the size selector changes cell size, and the Snap button changes whether gizmo moves snap to the grid
+- `EditorSceneGridSettings` starts visible with a cell size of `1`
+- `EditorTransformSnapSettings` starts disabled with a 15-degree rotation step; neither value is saved
+- `EditorSceneGridSettings.SetVisible()` and `SetCellSize()` validate input, notify subscribers only when the value changes, and return `false` for unchanged values
+- `EditorTransformSnapSettings.SetEnabled()` and `SetRotationStepDegrees()` validate input, notify subscribers only when values change, and return `false` for unchanged values
+- The Grid button changes visibility, the size selector changes cell size, the Snap button toggles transform snapping, and the rotation-step selector next to grid size chooses a degree increment
 - `EditorSceneGridSync` applies configured visibility only while `EditorPlayModeController` is in `Edit`
 - Entering another play mode state hides the grid; returning to `Edit` restores the configured visibility
-- `EditorSceneGridControls` disables all three controls outside `Edit` and keeps their settings
+- `EditorSceneGridControls` disables its two controls outside `Edit` and keeps their settings
+- `EditorSnapControls` disables the Snap button and rotation-step selector outside `Edit` and keeps their values
+- The grid and transform controls share the `.editor-viewport-toolbar` layout and control styles
 - Sync and controls unsubscribe and remove DOM listeners when disposed
 - Renderer update errors are caught and reported through `AstralLogger`
 
@@ -62,7 +68,9 @@ The scene grid draws a world-space reference grid in the editor viewport. `WebGp
 - `src/browser/browser-application.js`
 - `src/browser/browser-runtime.js`
 - `src/editor/state/editor-scene-grid-settings.js`
+- `src/editor/state/editor-transform-snap-settings.js`
 - `src/editor/scene/editor-scene-grid-sync.js`
 - `src/editor/ui/editor-scene-grid-controls.js`
+- `src/editor/ui/editor-snap-controls.js`
 - `src/editor/main.js`
 - `editor.html`

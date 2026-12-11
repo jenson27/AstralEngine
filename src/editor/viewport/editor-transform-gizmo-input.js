@@ -1,13 +1,28 @@
 import { AstralLogger } from "../../diagnostics/logger.js";
-import { Vector3 } from "../../math/vector3.js";
 import { PlayModeState } from "../scene/editor-play-mode-controller.js";
+import { TransformTool } from "../state/editor-transform-tool-state.js";
 import { GetCanvasWindow, SetEventListeners } from "./viewport-input.js";
+
+function IsValidGizmo(gizmo) {
+    return (
+        gizmo &&
+        typeof gizmo.GetDrawState === "function" &&
+        typeof gizmo.HitTest === "function" &&
+        typeof gizmo.SetHoveredAxis === "function" &&
+        typeof gizmo.BeginDrag === "function" &&
+        typeof gizmo.UpdateDrag === "function" &&
+        typeof gizmo.EditLabel === "string" &&
+        gizmo.EditLabel.length > 0 &&
+        typeof gizmo.EndDrag === "function"
+    );
+}
 
 function ValidateDependencies({
     canvas,
-    gizmo,
+    gizmos,
+    toolState,
     authoring,
-    sceneManager,
+    target,
     selection,
     playMode,
     snapSettings,
@@ -19,55 +34,63 @@ function ValidateDependencies({
         typeof canvas.removeEventListener !== "function"
     ) {
         throw new TypeError(
-            "EditorMoveGizmoInput requires a canvas event target.",
+            "EditorTransformGizmoInput requires a canvas event target.",
         );
     }
 
-    const window = GetCanvasWindow(canvas, "EditorMoveGizmoInput");
+    const window = GetCanvasWindow(canvas, "EditorTransformGizmoInput");
 
     if (
         !snapSettings ||
         typeof snapSettings !== "object" ||
-        !("IsSnapEnabled" in snapSettings) ||
-        !("CellSize" in snapSettings)
+        !("IsEnabled" in snapSettings)
     ) {
         throw new TypeError(
-            "EditorMoveGizmoInput requires snap settings.",
+            "EditorTransformGizmoInput requires snap settings.",
         );
     }
 
     if (
-        !gizmo ||
-        typeof gizmo.HitTest !== "function" ||
-        typeof gizmo.SetHoveredAxis !== "function" ||
-        typeof gizmo.BeginDrag !== "function" ||
-        typeof gizmo.DragTo !== "function" ||
-        typeof gizmo.EndDrag !== "function"
+        !gizmos ||
+        typeof gizmos !== "object" ||
+        !Object.values(TransformTool).every((tool) =>
+            IsValidGizmo(gizmos[tool]),
+        )
     ) {
-        throw new TypeError("EditorMoveGizmoInput requires a move gizmo.");
+        throw new TypeError(
+            "EditorTransformGizmoInput requires a gizmo for every transform tool.",
+        );
+    }
+
+    if (
+        !toolState ||
+        typeof toolState !== "object" ||
+        !("ActiveTool" in toolState) ||
+        typeof toolState.SetActiveTool !== "function" ||
+        typeof toolState.Subscribe !== "function"
+    ) {
+        throw new TypeError(
+            "EditorTransformGizmoInput requires transform tool state.",
+        );
     }
 
     if (!authoring || typeof authoring.BeginTransformDrag !== "function") {
         throw new TypeError(
-            "EditorMoveGizmoInput requires an authoring controller.",
+            "EditorTransformGizmoInput requires an authoring controller.",
+        );
+    }
+
+    if (!target || typeof target.Resolve !== "function") {
+        throw new TypeError(
+            "EditorTransformGizmoInput requires a gizmo target.",
         );
     }
 
     if (
-        !sceneManager ||
-        typeof sceneManager !== "object" ||
-        !("ActiveScene" in sceneManager)
-    ) {
-        throw new TypeError("EditorMoveGizmoInput requires a scene manager.");
-    }
-
-    if (
         !selection ||
-        typeof selection !== "object" ||
-        !("Current" in selection) ||
         typeof selection.Subscribe !== "function"
     ) {
-        throw new TypeError("EditorMoveGizmoInput requires a selection.");
+        throw new TypeError("EditorTransformGizmoInput requires a selection.");
     }
 
     if (
@@ -76,7 +99,7 @@ function ValidateDependencies({
         !("State" in playMode) ||
         typeof playMode.Subscribe !== "function"
     ) {
-        throw new TypeError("EditorMoveGizmoInput requires play mode.");
+        throw new TypeError("EditorTransformGizmoInput requires play mode.");
     }
 
     if (
@@ -85,18 +108,19 @@ function ValidateDependencies({
         typeof logger.Warn !== "function" ||
         typeof logger.Error !== "function"
     ) {
-        throw new TypeError("EditorMoveGizmoInput requires a logger.");
+        throw new TypeError("EditorTransformGizmoInput requires a logger.");
     }
 
     return window;
 }
 
-export class EditorMoveGizmoInput {
+export class EditorTransformGizmoInput {
     constructor({
         canvas,
-        gizmo,
+        gizmos,
+        toolState,
         authoring,
-        sceneManager,
+        target,
         selection,
         playMode,
         snapSettings,
@@ -104,32 +128,37 @@ export class EditorMoveGizmoInput {
     }) {
         this._window = ValidateDependencies({
             canvas,
-            gizmo,
+            gizmos,
+            toolState,
             authoring,
-            sceneManager,
+            target,
             selection,
             playMode,
             snapSettings,
             logger,
         });
         this._canvas = canvas;
-        this._gizmo = gizmo;
+        this._gizmos = gizmos;
+        this._allGizmos = Object.values(gizmos);
+        this._toolState = toolState;
         this._authoring = authoring;
-        this._sceneManager = sceneManager;
+        this._target = target;
         this._selection = selection;
         this._playMode = playMode;
         this._snapSettings = snapSettings;
         this._logger = logger;
-        this._dragPosition = new Vector3();
         this._drag = null;
         this._hasMounted = false;
         this._isDisposed = false;
         this._unsubscribePlayMode = null;
         this._unsubscribeSelection = null;
+        this._unsubscribeToolState = null;
 
         this._onEditorStateChange = () => {
             this._EndDrag(false);
-            this._gizmo.SetHoveredAxis(null);
+            for (const gizmo of this._allGizmos) {
+                gizmo.SetHoveredAxis(null);
+            }
         };
         this._eventListeners = [
             [canvas, "pointerdown", (event) => this._HandlePointerDown(event)],
@@ -151,10 +180,14 @@ export class EditorMoveGizmoInput {
         ];
     }
 
+    get IsDragActive() {
+        return this._drag !== null;
+    }
+
     Mount() {
         if (this._hasMounted || this._isDisposed) {
             throw new Error(
-                "EditorMoveGizmoInput can only be mounted once.",
+                "EditorTransformGizmoInput can only be mounted once.",
             );
         }
 
@@ -164,6 +197,9 @@ export class EditorMoveGizmoInput {
             this._onEditorStateChange,
         );
         this._unsubscribeSelection = this._selection.Subscribe(
+            this._onEditorStateChange,
+        );
+        this._unsubscribeToolState = this._toolState.Subscribe(
             this._onEditorStateChange,
         );
     }
@@ -185,6 +221,12 @@ export class EditorMoveGizmoInput {
         this._unsubscribePlayMode = null;
         this._unsubscribeSelection?.();
         this._unsubscribeSelection = null;
+        this._unsubscribeToolState?.();
+        this._unsubscribeToolState = null;
+    }
+
+    _ActiveGizmo() {
+        return this._gizmos[this._toolState.ActiveTool];
     }
 
     _HandlePointerDown(event) {
@@ -198,6 +240,8 @@ export class EditorMoveGizmoInput {
             return;
         }
 
+        const gizmo = this._ActiveGizmo();
+
         if (
             this._playMode.State !== PlayModeState.Edit ||
             event.button !== 0 ||
@@ -206,18 +250,18 @@ export class EditorMoveGizmoInput {
             return;
         }
 
-        const axis = this._gizmo.HitTest(event.offsetX, event.offsetY);
+        const axis = gizmo.HitTest(event.offsetX, event.offsetY);
         if (axis === null) {
             return;
         }
 
-        const selection = this._selection.Current;
-        const scene = selection?.scene;
-        if (!selection || !scene || scene !== this._sceneManager.ActiveScene) {
+        const targetResult = this._target.Resolve();
+        if (!targetResult) {
             return;
         }
+        const { scene, entityId } = targetResult;
 
-        if (!this._gizmo.BeginDrag(axis, event.offsetX, event.offsetY)) {
+        if (!gizmo.BeginDrag(axis, event.offsetX, event.offsetY)) {
             return;
         }
 
@@ -225,11 +269,12 @@ export class EditorMoveGizmoInput {
         try {
             session = this._authoring.BeginTransformDrag(
                 scene,
-                selection.entityId,
+                entityId,
+                gizmo.EditLabel,
             );
         } catch (error) {
-            this._gizmo.EndDrag();
-            this._logger.Warn("Move gizmo drag could not start.", error);
+            gizmo.EndDrag();
+            this._logger.Warn("Transform gizmo drag could not start.", error);
             return;
         }
 
@@ -237,17 +282,15 @@ export class EditorMoveGizmoInput {
         try {
             this._canvas.setPointerCapture(event.pointerId);
         } catch (error) {
-            this._logger.Warn("Move gizmo pointer capture failed.", error);
+            this._logger.Warn("Transform gizmo pointer capture failed.", error);
         }
 
-        this._drag = { pointerId: event.pointerId, session };
+        this._drag = { pointerId: event.pointerId, session, gizmo };
     }
 
     // Ctrl inverts the Snap toggle for this move.
-    _GetSnapStep(event) {
-        return this._snapSettings.IsSnapEnabled !== Boolean(event.ctrlKey)
-            ? this._snapSettings.CellSize
-            : null;
+    _IsSnapping(event) {
+        return this._snapSettings.IsEnabled !== Boolean(event.ctrlKey);
     }
 
     _HandlePointerMove(event) {
@@ -257,8 +300,9 @@ export class EditorMoveGizmoInput {
                 this._playMode.State === PlayModeState.Edit &&
                 event.buttons === 0
             ) {
-                this._gizmo.SetHoveredAxis(
-                    this._gizmo.HitTest(event.offsetX, event.offsetY),
+                const gizmo = this._ActiveGizmo();
+                gizmo.SetHoveredAxis(
+                    gizmo.HitTest(event.offsetX, event.offsetY),
                 );
             }
             return;
@@ -278,21 +322,15 @@ export class EditorMoveGizmoInput {
             return;
         }
 
-        const snapStep = this._GetSnapStep(event);
-        const position = this._gizmo.DragTo(
-            event.offsetX,
-            event.offsetY,
-            this._dragPosition,
-            snapStep,
-        );
-        if (position === null) {
-            return;
-        }
-
         try {
-            drag.session.Update(position);
+            drag.gizmo.UpdateDrag(
+                drag.session,
+                event.offsetX,
+                event.offsetY,
+                this._IsSnapping(event),
+            );
         } catch (error) {
-            this._logger.Error("Move gizmo drag failed.", error);
+            this._logger.Error("Transform gizmo drag failed.", error);
             this._EndDrag(false);
         }
     }
@@ -311,7 +349,7 @@ export class EditorMoveGizmoInput {
 
     _HandlePointerLeave() {
         if (!this._drag) {
-            this._gizmo.SetHoveredAxis(null);
+            this._ActiveGizmo().SetHoveredAxis(null);
         }
     }
 
@@ -329,14 +367,14 @@ export class EditorMoveGizmoInput {
         }
 
         this._drag = null;
-        this._gizmo.EndDrag();
+        drag.gizmo.EndDrag();
 
         try {
             if (this._canvas.hasPointerCapture(drag.pointerId)) {
                 this._canvas.releasePointerCapture(drag.pointerId);
             }
         } catch (error) {
-            this._logger.Warn("Move gizmo pointer release failed.", error);
+            this._logger.Warn("Transform gizmo pointer release failed.", error);
         }
 
         try {
@@ -346,7 +384,7 @@ export class EditorMoveGizmoInput {
                 drag.session.Cancel();
             }
         } catch (error) {
-            this._logger.Error("Move gizmo drag could not finish.", error);
+            this._logger.Error("Transform gizmo drag could not finish.", error);
         }
     }
 }

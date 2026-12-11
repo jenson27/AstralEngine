@@ -1,5 +1,6 @@
 import { Transform } from "../../../../components/transform.js";
 import { CreateVectorFields } from "../field-controls.js";
+import { RemoveFloatNoise } from "../../../../math/snap.js";
 import {
     AreDataValuesEqual,
     DegreesToRadians,
@@ -26,7 +27,7 @@ function Render(container, { component }) {
         "Rotation (degrees)",
         component.rotation.ToArray(),
         "transform.rotation",
-        RadiansToDegrees,
+        (value) => RemoveFloatNoise(RadiansToDegrees(value)),
     );
     CreateVectorFields(container, "Scale", component.scale.ToArray(), "transform.scale");
 }
@@ -53,7 +54,9 @@ function Sync({ component }) {
         for (let axis = 0; axis < 3; axis += 1) {
             const value = component[vectorName].GetAxis(axis);
             values[`transform.${vectorName}.${axis}`] =
-                vectorName === "rotation" ? RadiansToDegrees(value) : value;
+                vectorName === "rotation"
+                    ? RemoveFloatNoise(RadiansToDegrees(value))
+                    : value;
         }
     }
     return values;

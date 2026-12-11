@@ -6,6 +6,7 @@ import { Transform } from "../../src/components/transform.js";
 import { Matrix4 } from "../../src/math/matrix4.js";
 import { Vector2 } from "../../src/math/vector2.js";
 import { Vector3 } from "../../src/math/vector3.js";
+import { EditorGizmoTarget } from "../../src/editor/viewport/editor-gizmo-target.js";
 import { EditorMoveGizmo } from "../../src/editor/viewport/editor-move-gizmo.js";
 
 function CreateFixture({
@@ -40,12 +41,16 @@ function CreateFixture({
     const sceneManager = { ActiveScene: scene };
     const playMode = { State: PlayModeState.Edit };
     const selection = { Current: { scene, entityId: "entity-1" } };
-    const gizmo = new EditorMoveGizmo({
+    const target = new EditorGizmoTarget({
         canvas,
         cameras,
         sceneManager,
         playMode,
         selection,
+    });
+    const gizmo = new EditorMoveGizmo({
+        target,
+        getSnapStep: () => 0.5,
     });
 
     return {
@@ -77,6 +82,7 @@ test("draw state follows the selected entity and reuses its object", () => {
 
     assert.ok(state);
     assert.strictEqual(gizmo.GetDrawState(), state);
+    assert.equal(state.shape, "arrow");
     assert.deepEqual(state.origin.ToArray(), [0, 0, 0]);
     AssertClose(
         state.axisLength,
@@ -86,68 +92,30 @@ test("draw state follows the selected entity and reuses its object", () => {
     assert.equal(state.highlightedAxis, null);
 });
 
-test("draw state is hidden when its scene, selection, camera, or viewport is invalid", () => {
-    const hiddenCases = [
-        ["outside Edit", (fixture) => {
-            fixture.playMode.State = PlayModeState.Playing;
-        }],
-        ["without a selection", (fixture) => {
-            fixture.selection.Current = null;
-        }],
-        ["for a selection in another scene", (fixture) => {
-            fixture.selection.Current = {
-                scene: {},
-                entityId: "entity-1",
-            };
-        }],
-        ["without a Transform", (fixture) => {
-            fixture.setTransform(null);
-        }],
-        ["without a camera", (fixture) => {
-            fixture.cameras.Find = () => null;
-        }],
-        ["with a zero width", (fixture) => {
-            fixture.canvas.clientWidth = 0;
-        }],
-        ["with a zero height", (fixture) => {
-            fixture.canvas.clientHeight = 0;
-        }],
-    ];
-
-    for (const [caseName, prepare] of hiddenCases) {
-        const fixture = CreateFixture();
-        prepare(fixture);
-        assert.equal(fixture.gizmo.GetDrawState(), null, caseName);
-    }
+test("constructor requires a target with Resolve", () => {
+    assert.throws(
+        () => new EditorMoveGizmo({ target: {}, getSnapStep: () => 1 }),
+        TypeError,
+    );
 });
 
-test("draw state is hidden for an entity behind or too close to the camera", () => {
-    for (const z of [11, 9.95]) {
-        const fixture = CreateFixture({ position: new Vector3(0, 0, z) });
-        assert.equal(fixture.gizmo.GetDrawState(), null);
-    }
-});
-
-test("constructor checks dependencies by shape", () => {
+test("constructor requires a snap step function", () => {
     const fixture = CreateFixture();
-    const dependencies = {
-        canvas: fixture.canvas,
-        cameras: fixture.cameras,
-        sceneManager: fixture.sceneManager,
-        playMode: fixture.playMode,
-        selection: fixture.selection,
-    };
-    const invalidDependencies = [
-        { ...dependencies, canvas: {} },
-        { ...dependencies, cameras: {} },
-        { ...dependencies, sceneManager: {} },
-        { ...dependencies, playMode: {} },
-        { ...dependencies, selection: {} },
-    ];
 
-    for (const invalid of invalidDependencies) {
-        assert.throws(() => new EditorMoveGizmo(invalid), TypeError);
-    }
+    assert.throws(
+        () => new EditorMoveGizmo({ target: fixture.target }),
+        TypeError,
+    );
+    assert.throws(
+        () => new EditorMoveGizmo({ target: fixture.target, getSnapStep: 1 }),
+        TypeError,
+    );
+});
+
+test("EditLabel identifies move transform history entries", () => {
+    const { gizmo } = CreateFixture();
+
+    assert.equal(gizmo.EditLabel, "Move Transform");
 });
 
 test("HitTest returns the closest visible arrow within the hover tolerance", () => {
@@ -279,6 +247,42 @@ test("dragging X uses the snap helper precision", () => {
     AssertClose(result.z, 0);
 });
 
+test("UpdateDrag sends the unsnapped position to the session", () => {
+    const { camera, gizmo } = CreateFixture();
+    const screenOrigin = new Vector2();
+    const screenTarget = new Vector2();
+    const updates = [];
+    const session = { UpdatePosition: (position) => updates.push(position.Clone()) };
+    camera.WorldToScreenInto(new Vector3(), 800, 600, screenOrigin);
+    camera.WorldToScreenInto(new Vector3(1.37, 0, 0), 800, 600, screenTarget);
+    assert.equal(gizmo.BeginDrag(0, screenOrigin.x, screenOrigin.y), true);
+
+    gizmo.UpdateDrag(session, screenTarget.x, screenTarget.y, false);
+
+    assert.equal(updates.length, 1);
+    AssertClose(updates[0].x, 1.37);
+    AssertClose(updates[0].y, 0);
+    AssertClose(updates[0].z, 0);
+});
+
+test("UpdateDrag snaps through its configured snap step", () => {
+    const { camera, gizmo } = CreateFixture();
+    const screenOrigin = new Vector2();
+    const screenTarget = new Vector2();
+    const updates = [];
+    const session = { UpdatePosition: (position) => updates.push(position.Clone()) };
+    camera.WorldToScreenInto(new Vector3(), 800, 600, screenOrigin);
+    camera.WorldToScreenInto(new Vector3(1.37, 0, 0), 800, 600, screenTarget);
+    assert.equal(gizmo.BeginDrag(0, screenOrigin.x, screenOrigin.y), true);
+
+    gizmo.UpdateDrag(session, screenTarget.x, screenTarget.y, true);
+
+    assert.equal(updates.length, 1);
+    assert.equal(updates[0].x, 1.5);
+    AssertClose(updates[0].y, 0);
+    AssertClose(updates[0].z, 0);
+});
+
 test("BeginDrag rejects hidden axes and valid starts replace the active axis", () => {
     const { camera, gizmo } = CreateFixture();
     const screenOrigin = new Vector2();
@@ -347,4 +351,40 @@ test("dragging keeps the camera captured at BeginDrag", () => {
 
     assert.ok(result);
     assert.ok(result.x > 0);
+});
+
+test("dragging uses the last resolved viewport dimensions", () => {
+    const expectedFixture = CreateFixture();
+    const resizedFixture = CreateFixture();
+    const screenOrigin = new Vector2();
+    expectedFixture.camera.WorldToScreenInto(
+        new Vector3(0, 0, 0),
+        800,
+        600,
+        screenOrigin,
+    );
+
+    assert.equal(
+        expectedFixture.gizmo.BeginDrag(0, screenOrigin.x, screenOrigin.y),
+        true,
+    );
+    assert.equal(
+        resizedFixture.gizmo.BeginDrag(0, screenOrigin.x, screenOrigin.y),
+        true,
+    );
+    resizedFixture.canvas.clientWidth = 1600;
+    resizedFixture.canvas.clientHeight = 1200;
+
+    const expectedPosition = expectedFixture.gizmo.DragTo(
+        screenOrigin.x + 50,
+        screenOrigin.y,
+        new Vector3(),
+    );
+    const resizedPosition = resizedFixture.gizmo.DragTo(
+        screenOrigin.x + 50,
+        screenOrigin.y,
+        new Vector3(),
+    );
+
+    assert.deepEqual(resizedPosition, expectedPosition);
 });

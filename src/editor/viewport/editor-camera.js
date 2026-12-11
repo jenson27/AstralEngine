@@ -111,6 +111,10 @@ export class EditorCamera {
         return this._position.Clone();
     }
 
+    CopyPositionInto(out) {
+        return out.CopyFrom(this._position);
+    }
+
     get Pivot() {
         return this._pivot.Clone();
     }

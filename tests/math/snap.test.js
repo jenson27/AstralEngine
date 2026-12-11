@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { SnapToStep } from "../../src/math/snap.js";
+import { RemoveFloatNoise, SnapToStep } from "../../src/math/snap.js";
+
+test("RemoveFloatNoise removes insignificant floating-point noise", () => {
+    assert.equal(RemoveFloatNoise(0.1 + 0.2), 0.3);
+});
 
 test("SnapToStep removes floating-point noise", () => {
     assert.equal(SnapToStep(0.27, 0.1), 0.3);

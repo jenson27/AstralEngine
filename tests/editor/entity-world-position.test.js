@@ -1,23 +1,44 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Parent } from "../../src/components/parent.js";
-import { ReadEntityWorldPositionInto } from "../../src/editor/scene/entity-world-position.js";
+import { Transform } from "../../src/components/transform.js";
+import {
+    ComputeParentWorldInto,
+    CreateParentWorld,
+    ReadEntityWorldPositionInto,
+} from "../../src/editor/scene/entity-world-position.js";
 import { Vector3 } from "../../src/math/vector3.js";
 
 const ENTITY_ID = "10203040-aaaa-4aaa-8aaa-102030405060";
+const PARENT_ID = "20304050-bbbb-4bbb-9bbb-203040506070";
+const GRANDPARENT_ID = "30405060-cccc-4ccc-accc-304050607080";
 
-function CreateTransform(position, worldPosition) {
-    const elements = new Float32Array(16);
-    elements.set(worldPosition, 12);
-    return { position, WorldMatrix: { elements } };
+function CreateTransform(position, rotation = [0, 0, 0], scale = [1, 1, 1]) {
+    const transform = new Transform();
+    transform.position.Set(...position);
+    transform.rotation.Set(...rotation);
+    transform.scale.Set(...scale);
+    return transform;
+}
+
+function CreateEntityManager(entries) {
+    const componentsByEntityId = new Map(
+        entries.map(([entityId, components]) => [
+            entityId,
+            new Map(components),
+        ]),
+    );
+    return {
+        GetComponent(entityId, componentType) {
+            return componentsByEntityId.get(entityId)?.get(componentType) ?? null;
+        },
+    };
 }
 
 test("copies the exact local position when the entity has no parent", () => {
-    const transform = CreateTransform(
-        new Vector3(0.1, 2, 3),
-        [0.1, 20, 30],
-    );
-    const entityManager = { GetComponent: () => null };
+    const transform = CreateTransform([0.1, 2, 3]);
+    transform.WorldMatrix.elements[12] = 0.1;
+    const entityManager = CreateEntityManager([]);
     const out = new Vector3();
 
     assert.strictEqual(
@@ -28,20 +49,101 @@ test("copies the exact local position when the entity has no parent", () => {
     assert.equal(transform.WorldMatrix.elements[12], 0.10000000149011612);
 });
 
-test("reads the world matrix translation when the entity has a parent", () => {
-    const parent = new Parent("20304050-bbbb-4bbb-9bbb-203040506070");
-    const transform = CreateTransform(
-        new Vector3(9, 8, 7),
-        [0.1, 4.25, -7.5],
+test("returns false when the entity has no parent", () => {
+    const entityManager = CreateEntityManager([]);
+    const parentWorld = CreateParentWorld();
+
+    assert.equal(
+        ComputeParentWorldInto(entityManager, ENTITY_ID, parentWorld),
+        false,
     );
-    const entityManager = {
-        GetComponent(_entityId, componentType) {
-            return componentType === Parent ? parent : null;
-        },
-    };
-    const out = new Vector3();
+});
 
-    ReadEntityWorldPositionInto(entityManager, ENTITY_ID, transform, out);
+test("reads a child's world position from a 64-bit parent chain", () => {
+    const grandparent = CreateTransform([1, 0, 0]);
+    const parent = CreateTransform([0, 2, 0], [0, 0, 0], [2, 2, 2]);
+    const child = CreateTransform([1, 0, 0]);
+    const entityManager = CreateEntityManager([
+        [GRANDPARENT_ID, [[Transform, grandparent]]],
+        [
+            PARENT_ID,
+            [
+                [Transform, parent],
+                [Parent, new Parent(GRANDPARENT_ID)],
+            ],
+        ],
+        [
+            ENTITY_ID,
+            [
+                [Transform, child],
+                [Parent, new Parent(PARENT_ID)],
+            ],
+        ],
+    ]);
+    const parentWorld = CreateParentWorld();
+    const worldPosition = new Vector3();
 
-    assert.deepEqual(out.ToArray(), [0.10000000149011612, 4.25, -7.5]);
+    assert.equal(
+        ComputeParentWorldInto(entityManager, ENTITY_ID, parentWorld),
+        true,
+    );
+    ReadEntityWorldPositionInto(
+        entityManager,
+        ENTITY_ID,
+        child,
+        worldPosition,
+    );
+
+    assert.deepEqual(worldPosition.ToArray(), [3, 2, 0]);
+});
+
+test("matches the 32-bit world matrix for a rotated and scaled chain", () => {
+    const grandparent = CreateTransform(
+        [1.25, -2, 3],
+        [0.31, -0.47, 0.22],
+        [1.5, 0.75, 2.1],
+    );
+    const parent = CreateTransform(
+        [-0.4, 1.2, 0.7],
+        [-0.18, 0.63, -0.35],
+        [0.8, 1.3, 0.6],
+    );
+    const child = CreateTransform([0.27, -1.1, 2.4]);
+    const entityManager = CreateEntityManager([
+        [GRANDPARENT_ID, [[Transform, grandparent]]],
+        [
+            PARENT_ID,
+            [
+                [Transform, parent],
+                [Parent, new Parent(GRANDPARENT_ID)],
+            ],
+        ],
+        [
+            ENTITY_ID,
+            [
+                [Transform, child],
+                [Parent, new Parent(PARENT_ID)],
+            ],
+        ],
+    ]);
+    const worldPosition = new Vector3();
+
+    grandparent.UpdateWorldMatrix(null, 1);
+    parent.UpdateWorldMatrix(grandparent.WorldMatrix, 1);
+    child.UpdateWorldMatrix(parent.WorldMatrix, 1);
+    ReadEntityWorldPositionInto(
+        entityManager,
+        ENTITY_ID,
+        child,
+        worldPosition,
+    );
+
+    for (let axis = 0; axis < 3; axis += 1) {
+        assert.ok(
+            Math.abs(
+                worldPosition.GetAxis(axis) -
+                    child.WorldMatrix.elements[12 + axis],
+            ) < 1e-6,
+        );
+    }
 });

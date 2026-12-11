@@ -1,0 +1,133 @@
+import { Transform } from "../../components/transform.js";
+import { Vector3 } from "../../math/vector3.js";
+import { PlayModeState } from "../scene/editor-play-mode-controller.js";
+import { ReadEntityWorldPositionInto } from "../scene/entity-world-position.js";
+
+const MIN_VIEW_DEPTH = 0.1;
+
+function ValidateDependencies({
+    canvas,
+    cameras,
+    sceneManager,
+    playMode,
+    selection,
+}) {
+    if (
+        !canvas ||
+        typeof canvas !== "object" ||
+        !("clientWidth" in canvas) ||
+        !("clientHeight" in canvas)
+    ) {
+        throw new TypeError(
+            "EditorGizmoTarget requires a canvas with clientWidth and clientHeight.",
+        );
+    }
+    if (!cameras || typeof cameras.Find !== "function") {
+        throw new TypeError("EditorGizmoTarget requires cameras with Find().");
+    }
+    if (
+        !sceneManager ||
+        typeof sceneManager !== "object" ||
+        !("ActiveScene" in sceneManager)
+    ) {
+        throw new TypeError(
+            "EditorGizmoTarget requires a scene manager with ActiveScene.",
+        );
+    }
+    if (
+        !playMode ||
+        typeof playMode !== "object" ||
+        !("State" in playMode)
+    ) {
+        throw new TypeError("EditorGizmoTarget requires play mode with State.");
+    }
+    if (
+        !selection ||
+        typeof selection !== "object" ||
+        !("Current" in selection)
+    ) {
+        throw new TypeError(
+            "EditorGizmoTarget requires selection with Current.",
+        );
+    }
+}
+
+export class EditorGizmoTarget {
+    constructor({ canvas, cameras, sceneManager, playMode, selection }) {
+        ValidateDependencies({
+            canvas,
+            cameras,
+            sceneManager,
+            playMode,
+            selection,
+        });
+
+        this._canvas = canvas;
+        this._cameras = cameras;
+        this._sceneManager = sceneManager;
+        this._playMode = playMode;
+        this._selection = selection;
+        this._result = {
+            camera: null,
+            scene: null,
+            entityId: null,
+            origin: new Vector3(),
+            width: 0,
+            height: 0,
+            worldUnitsPerPixel: 0,
+        };
+    }
+
+    // Returns one reused object; read it before the next call.
+    Resolve() {
+        if (this._playMode.State !== PlayModeState.Edit) {
+            return null;
+        }
+
+        const selection = this._selection.Current;
+        const scene = selection?.scene;
+        if (!scene || scene !== this._sceneManager.ActiveScene) {
+            return null;
+        }
+
+        const transform = scene.EntityManager.GetComponent(
+            selection.entityId,
+            Transform,
+        );
+        if (!transform) {
+            return null;
+        }
+
+        const camera = this._cameras.Find(scene);
+        if (!camera) {
+            return null;
+        }
+
+        const width = this._canvas.clientWidth;
+        const height = this._canvas.clientHeight;
+        if (!(width > 0) || !(height > 0)) {
+            return null;
+        }
+
+        const result = this._result;
+        ReadEntityWorldPositionInto(
+            scene.EntityManager,
+            selection.entityId,
+            transform,
+            result.origin,
+        );
+        const depth = camera.GetViewDepth(result.origin);
+        if (depth < MIN_VIEW_DEPTH) {
+            return null;
+        }
+
+        result.camera = camera;
+        result.scene = scene;
+        result.entityId = selection.entityId;
+        result.width = width;
+        result.height = height;
+        result.worldUnitsPerPixel =
+            camera.GetWorldUnitsPerPixel(depth, height);
+        return result;
+    }
+}

@@ -46,7 +46,7 @@
 - [Asset Browser](editor/ASSET_BROWSER_README.md) - Browses asset files and displays catalog metadata
 - [Sprite Animation Editor](editor/SPRITE_ANIMATION_EDITOR_README.md) - Creates sprite animation assets and edits clips, frames, and timing
 - [Editor Camera](editor/EDITOR_CAMERA_README.md) - Edit-mode viewport camera, focus model, controls, and limitations
-- [Move Gizmo](editor/MOVE_GIZMO_README.md) - World-axis selection, drag behavior, undo, and current limitations
+- [Transform Gizmo](editor/TRANSFORM_GIZMO_README.md) - Move and Rotate tools, shortcuts, snapping, drag behavior, undo, and current limitations
 - [Editor Play Mode](editor/PLAY_MODE_README.md) - Runs a temporary scene copy from the editor toolbar while preserving authored scene state
 
 ## Diagnostics

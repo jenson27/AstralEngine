@@ -178,6 +178,14 @@ export class EditorCameraInput {
         ];
     }
 
+    get IsLooking() {
+        return this._drag?.mode === "look";
+    }
+
+    get IsDragActive() {
+        return this._drag !== null;
+    }
+
     Mount() {
         if (this._hasMounted || this._isDisposed) {
             throw new Error("EditorCameraInput can only be mounted once.");

@@ -14,6 +14,8 @@ import {
     EditorComponentAuthoringCatalog,
 } from "../../src/editor/component-authoring/catalog.js";
 import { EditorSceneAuthoringController } from "../../src/editor/scene/scene-authoring-controller.js";
+import { RadiansToDegrees } from "../../src/editor/panels/inspector/component-value-utils.js";
+import { Quaternion } from "../../src/math/quaternion.js";
 import { Vector3 } from "../../src/math/vector3.js";
 import { TransformHierarchySystem } from "../../src/systems/transform-hierarchy-system.js";
 
@@ -133,16 +135,253 @@ function CreateDeferred() {
 test("moves transforms live and stays busy during a drag", (context) => {
     const { scene, controller } = CreateHarness(context);
     const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
-    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
+    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID, "Move Transform");
 
     assert.equal(controller.IsBusy, true);
-    drag.Update(new Vector3(2, 3, 4));
+    drag.UpdatePosition(new Vector3(2, 3, 4));
 
     assert.deepEqual(transform.position.ToArray(), [2, 3, 4]);
     assert.equal(controller.IsBusy, true);
 
     drag.Commit();
     assert.equal(controller.IsBusy, false);
+});
+
+test("rotates an unparented entity and shows exact Inspector degrees", (context) => {
+    const { scene, controller } = CreateHarness(context);
+    const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
+    const startPosition = transform.position.Clone();
+    const drag = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Rotate Transform",
+    );
+
+    try {
+        drag.UpdateRotation(Vector3.UnitY, Math.PI / 2);
+
+        assert.deepEqual(
+            [
+                RadiansToDegrees(transform.rotation.x),
+                RadiansToDegrees(transform.rotation.y),
+                RadiansToDegrees(transform.rotation.z),
+            ],
+            [0, 90, 0],
+        );
+        assert.deepEqual(transform.position.ToArray(), startPosition.ToArray());
+    } finally {
+        drag.Cancel();
+    }
+});
+
+test("keeps rotation values continuous past 180 degrees", (context) => {
+    const { scene, controller } = CreateHarness(context);
+    const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(),
+        rotation: new Vector3(0, (170 * Math.PI) / 180, 0),
+        scale: new Vector3(1, 1, 1),
+    });
+    const drag = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Rotate Transform",
+    );
+
+    try {
+        drag.UpdateRotation(Vector3.UnitY, (20 * Math.PI) / 180);
+
+        assert.deepEqual(
+            [
+                RadiansToDegrees(transform.rotation.x),
+                RadiansToDegrees(transform.rotation.y),
+                RadiansToDegrees(transform.rotation.z),
+            ],
+            [0, 190, 0],
+        );
+    } finally {
+        drag.Cancel();
+    }
+});
+
+test("stores exact radians when rotating a child under a rotated parent", (context) => {
+    const { scene, controller } = CreateHarness(context);
+    const childTransform = scene.EntityManager.GetComponent(
+        CHILD_ENTITY_ID,
+        Transform,
+    );
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(5, 0, 0),
+        rotation: new Vector3(0, Math.PI / 2, 0),
+        scale: new Vector3(1, 1, 1),
+    });
+    const drag = controller.BeginTransformDrag(
+        scene,
+        CHILD_ENTITY_ID,
+        "Rotate Transform",
+    );
+
+    try {
+        drag.UpdateRotation(Vector3.UnitY, Math.PI / 12);
+
+        assert.equal(childTransform.rotation.y, (15 * Math.PI) / 180);
+    } finally {
+        drag.Cancel();
+    }
+});
+
+test("applies world-axis rotation to the starting quaternion", (context) => {
+    const { scene, controller } = CreateHarness(context);
+    const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
+    const startRotation = new Vector3((30 * Math.PI) / 180, 0, 0);
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(),
+        rotation: startRotation,
+        scale: new Vector3(1, 1, 1),
+    });
+    const drag = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Rotate Transform",
+    );
+
+    try {
+        drag.UpdateRotation(Vector3.UnitY, Math.PI / 4);
+
+        const expected = Quaternion.FromAxisAngle(
+            Vector3.UnitY,
+            Math.PI / 4,
+        ).Multiply(Quaternion.FromEuler(startRotation));
+        const actual = Quaternion.FromEuler(transform.rotation);
+        for (const component of ["x", "y", "z", "w"]) {
+            assert.ok(
+                Math.abs(actual[component] - expected[component]) < 1e-9,
+                `Quaternion ${component} differs by more than 1e-9.`,
+            );
+        }
+    } finally {
+        drag.Cancel();
+    }
+});
+
+test("rotates a parented entity around a world axis", (context) => {
+    const { scene, controller } = CreateHarness(context);
+    const parentTransform = scene.EntityManager.GetComponent(
+        ROOT_ENTITY_ID,
+        Transform,
+    );
+    const childTransform = scene.EntityManager.GetComponent(
+        CHILD_ENTITY_ID,
+        Transform,
+    );
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(),
+        rotation: new Vector3(0, Math.PI / 2, 0),
+        scale: new Vector3(1, 1, 1),
+    });
+    const parentRotation = Quaternion.FromEuler(parentTransform.rotation);
+    const childStartRotation = Quaternion.FromEuler(childTransform.rotation);
+    const drag = controller.BeginTransformDrag(
+        scene,
+        CHILD_ENTITY_ID,
+        "Rotate Transform",
+    );
+
+    try {
+        drag.UpdateRotation(Vector3.UnitX, Math.PI / 2);
+
+        const expected = Quaternion.FromAxisAngle(
+            Vector3.UnitX,
+            Math.PI / 2,
+        ).Multiply(parentRotation.Multiply(childStartRotation));
+        const actual = parentRotation.Multiply(
+            Quaternion.FromEuler(childTransform.rotation),
+        );
+        for (const component of ["x", "y", "z", "w"]) {
+            assert.ok(
+                Math.abs(actual[component] - expected[component]) < 1e-9,
+                `Quaternion ${component} differs by more than 1e-9.`,
+            );
+        }
+    } finally {
+        drag.Cancel();
+    }
+});
+
+test("commits rotation with one labeled history entry and supports undo and redo", async (context) => {
+    const { scene, history, controller } = CreateHarness(context);
+    const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
+    const startRotation = new Vector3(Math.PI / 6, 0, 0);
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(),
+        rotation: startRotation,
+        scale: new Vector3(1, 1, 1),
+    });
+    const drag = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Rotate Transform",
+    );
+
+    drag.UpdateRotation(Vector3.UnitY, Math.PI / 2);
+    const endRotation = transform.rotation.Clone();
+    drag.Commit();
+
+    assert.equal(history.CanUndo, true);
+    assert.equal(history.UndoLabel, "Rotate Transform");
+    assert.equal(await history.Undo(), true);
+    assert.deepEqual(transform.rotation.ToArray(), startRotation.ToArray());
+    assert.equal(await history.Redo(), true);
+    assert.deepEqual(transform.rotation.ToArray(), endRotation.ToArray());
+});
+
+test("does not record history for a zero-angle rotation", (context) => {
+    const { scene, history, controller } = CreateHarness(context);
+    const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(),
+        rotation: new Vector3(0.2, 0, 0),
+        scale: new Vector3(1, 1, 1),
+    });
+    const drag = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Rotate Transform",
+    );
+
+    drag.UpdateRotation(Vector3.UnitY, 0);
+    drag.Commit();
+
+    assert.equal(history.CanUndo, false);
+    assert.deepEqual(transform.rotation.ToArray(), [0.2, 0, 0]);
+});
+
+test("rejects rotation updates after commit or cancel", (context) => {
+    const { scene, controller } = CreateHarness(context);
+    const committed = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Rotate Transform",
+    );
+
+    committed.UpdateRotation(Vector3.UnitY, Math.PI / 2);
+    committed.Commit();
+    assert.throws(
+        () => committed.UpdateRotation(Vector3.UnitY, Math.PI / 2),
+        /drag has ended/,
+    );
+
+    const cancelled = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Rotate Transform",
+    );
+    cancelled.UpdateRotation(Vector3.UnitY, Math.PI / 2);
+    cancelled.Cancel();
+    assert.throws(
+        () => cancelled.UpdateRotation(Vector3.UnitY, Math.PI / 2),
+        /drag has ended/,
+    );
 });
 
 test("keeps exact world positions when dragging unparented entities", (context) => {
@@ -164,8 +403,8 @@ test("keeps exact world positions when dragging unparented entities", (context) 
     });
     scene.PrepareRender(1, 1);
 
-    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
-    drag.Update(new Vector3(0.3, 2, 3));
+    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID, "Move Transform");
+    drag.UpdatePosition(new Vector3(0.3, 2, 3));
 
     assert.equal(transform.position.x, 0.3);
     assert.equal(transform.position.y, 2);
@@ -176,18 +415,78 @@ test("keeps exact world positions when dragging unparented entities", (context) 
 test("commits one labeled transform history entry", async (context) => {
     const { scene, history, controller } = CreateHarness(context);
     const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
-    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
+    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID, "Rotate Transform");
 
-    drag.Update(new Vector3(1, 0, 0));
+    drag.UpdatePosition(new Vector3(1, 0, 0));
     drag.Commit();
 
     assert.equal(history.CanUndo, true);
-    assert.equal(history.UndoLabel, "Move Transform");
+    assert.equal(history.UndoLabel, "Rotate Transform");
     assert.equal(await history.Undo(), true);
     assert.deepEqual(transform.position.ToArray(), [0, 0, 0]);
     assert.equal(history.CanUndo, false);
     assert.equal(await history.Redo(), true);
     assert.deepEqual(transform.position.ToArray(), [1, 0, 0]);
+});
+
+test("transform drag label is required", (context) => {
+    const { scene, controller } = CreateHarness(context);
+
+    for (const label of ["", null, 1]) {
+        assert.throws(
+            () => controller.BeginTransformDrag(scene, ROOT_ENTITY_ID, label),
+            TypeError,
+        );
+    }
+});
+
+test("transform history restores full start and end states", async (context) => {
+    const { scene, history, controller } = CreateHarness(context);
+    const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
+    const drag = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Rotate Transform",
+    );
+    drag.UpdatePosition(new Vector3(2, 0, 0));
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(2, 0, 0),
+        rotation: new Vector3(0, Math.PI / 2, 0),
+        scale: new Vector3(2, 3, 4),
+    });
+    drag.Commit();
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(7, 8, 9),
+        rotation: new Vector3(1, 2, 3),
+        scale: new Vector3(5, 6, 7),
+    });
+
+    assert.equal(history.UndoLabel, "Rotate Transform");
+    assert.equal(await history.Undo(), true);
+    assert.deepEqual(transform.position.ToArray(), [0, 0, 0]);
+    assert.deepEqual(transform.rotation.ToArray(), [0, 0, 0]);
+    assert.deepEqual(transform.scale.ToArray(), [1, 1, 1]);
+    assert.equal(await history.Redo(), true);
+    assert.deepEqual(transform.position.ToArray(), [2, 0, 0]);
+    assert.deepEqual(transform.rotation.ToArray(), [0, Math.PI / 2, 0]);
+    assert.deepEqual(transform.scale.ToArray(), [2, 3, 4]);
+});
+
+test("scale-only changes do not create transform history", (context) => {
+    const { scene, history, controller } = CreateHarness(context);
+    const drag = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Scale Transform",
+    );
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(),
+        rotation: new Vector3(),
+        scale: new Vector3(2, 3, 4),
+    });
+    drag.Commit();
+
+    assert.equal(history.CanUndo, false);
 });
 
 test("releases the busy state before transform history listeners are notified", (context) => {
@@ -203,8 +502,8 @@ test("releases the busy state before transform history listeners are notified", 
     });
     context.after(unsubscribe);
 
-    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
-    drag.Update(new Vector3(1, 0, 0));
+    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID, "Move Transform");
+    drag.UpdatePosition(new Vector3(1, 0, 0));
     drag.Commit();
 
     assert.equal(observedEdit, true);
@@ -213,9 +512,9 @@ test("releases the busy state before transform history listeners are notified", 
 test("cancels a transform drag without recording history", (context) => {
     const { scene, history, controller } = CreateHarness(context);
     const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
-    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
+    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID, "Move Transform");
 
-    drag.Update(new Vector3(5, 6, 7));
+    drag.UpdatePosition(new Vector3(5, 6, 7));
     drag.Cancel();
 
     assert.deepEqual(transform.position.ToArray(), [0, 0, 0]);
@@ -225,7 +524,7 @@ test("cancels a transform drag without recording history", (context) => {
 
 test("commits an unchanged transform drag without history", (context) => {
     const { scene, history, controller } = CreateHarness(context);
-    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
+    const drag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID, "Move Transform");
 
     drag.Commit();
 
@@ -235,26 +534,29 @@ test("commits an unchanged transform drag without history", (context) => {
 
 test("finishes transform drags once and rejects later updates", (context) => {
     const { scene, controller } = CreateHarness(context);
-    const committed = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
+    const committed = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID, "Move Transform");
 
-    committed.Update(new Vector3(2, 0, 0));
+    committed.UpdatePosition(new Vector3(2, 0, 0));
     committed.Commit();
     committed.Commit();
-    assert.throws(() => committed.Update(new Vector3(3, 0, 0)), /drag has ended/);
+    assert.throws(() => committed.UpdatePosition(new Vector3(3, 0, 0)), /drag has ended/);
 
-    const cancelled = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
-    cancelled.Update(new Vector3(4, 0, 0));
+    const cancelled = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID, "Move Transform");
+    cancelled.UpdatePosition(new Vector3(4, 0, 0));
     cancelled.Cancel();
     cancelled.Cancel();
-    assert.throws(() => cancelled.Update(new Vector3(5, 0, 0)), /drag has ended/);
+    assert.throws(
+        () => cancelled.UpdatePosition(new Vector3(5, 0, 0)),
+        /drag has ended/,
+    );
     assert.equal(controller.IsBusy, false);
 });
 
 test("rejects transform drags while busy, for inactive scenes, and without a transform", (context) => {
     const { scene, controller } = CreateHarness(context);
-    const openDrag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID);
+    const openDrag = controller.BeginTransformDrag(scene, ROOT_ENTITY_ID, "Move Transform");
     assert.throws(
-        () => controller.BeginTransformDrag(scene, CHILD_ENTITY_ID),
+        () => controller.BeginTransformDrag(scene, CHILD_ENTITY_ID, "Move Transform"),
         /current editor action/,
     );
     openDrag.Cancel();
@@ -264,11 +566,11 @@ test("rejects transform drags while busy, for inactive scenes, and without a tra
     ).LoadData(CreateSceneDocument());
     context.after(() => inactiveScene.Dispose());
     assert.throws(
-        () => controller.BeginTransformDrag(inactiveScene, ROOT_ENTITY_ID),
+        () => controller.BeginTransformDrag(inactiveScene, ROOT_ENTITY_ID, "Move Transform"),
         /active scene/,
     );
     assert.throws(
-        () => controller.BeginTransformDrag(scene, EMPTY_ENTITY_ID),
+        () => controller.BeginTransformDrag(scene, EMPTY_ENTITY_ID, "Move Transform"),
         /Entity must have a Transform component/,
     );
 });
@@ -299,8 +601,8 @@ test("moves parented entities by the requested world-space delta", (context) => 
         childTransform.WorldMatrix.elements[13],
         childTransform.WorldMatrix.elements[14],
     ];
-    const drag = controller.BeginTransformDrag(scene, CHILD_ENTITY_ID);
-    drag.Update(new Vector3(startWorld[0] + 1, startWorld[1], startWorld[2]));
+    const drag = controller.BeginTransformDrag(scene, CHILD_ENTITY_ID, "Move Transform");
+    drag.UpdatePosition(new Vector3(startWorld[0] + 1, startWorld[1], startWorld[2]));
 
     const parentWorld = parentTransform.WorldMatrix.elements;
     const localPosition = childTransform.position;
@@ -323,6 +625,72 @@ test("moves parented entities by the requested world-space delta", (context) => 
     assert.ok(Math.abs(movedWorld[1] - startWorld[1]) < 1e-10);
     assert.ok(Math.abs(movedWorld[2] - startWorld[2]) < 1e-10);
     drag.Cancel();
+});
+
+test("writes clean local coordinates when moving a parented entity", (context) => {
+    const { scene, controller } = CreateHarness(context);
+    const childTransform = scene.EntityManager.GetComponent(
+        CHILD_ENTITY_ID,
+        Transform,
+    );
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(5, 0, 0),
+        rotation: new Vector3(),
+        scale: new Vector3(1, 1, 1),
+    });
+
+    const drag = controller.BeginTransformDrag(scene, CHILD_ENTITY_ID, "Move Transform");
+    drag.UpdatePosition(new Vector3(5.3, 2, 3));
+
+    assert.equal(childTransform.position.x, 0.3);
+    assert.equal(childTransform.position.y, 2);
+    assert.equal(childTransform.position.z, 3);
+    drag.Cancel();
+});
+
+test("keeps zero local axes exact when moving under a rotated parent", (context) => {
+    const { scene, controller } = CreateHarness(context);
+    const childTransform = scene.EntityManager.GetComponent(
+        CHILD_ENTITY_ID,
+        Transform,
+    );
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(5, 0, 0),
+        rotation: new Vector3(0, Math.PI / 2, 0),
+        scale: new Vector3(1, 1, 1),
+    });
+    const drag = controller.BeginTransformDrag(
+        scene,
+        CHILD_ENTITY_ID,
+        "Move Transform",
+    );
+
+    try {
+        drag.UpdatePosition(new Vector3(6, 0, 0));
+
+        assert.equal(Object.is(childTransform.position.x, 0), true);
+        assert.equal(Object.is(childTransform.position.y, 0), true);
+        assert.equal(childTransform.position.z, 1);
+    } finally {
+        drag.Cancel();
+    }
+});
+
+test("rejects a drag when the parent transform cannot be inverted", (context) => {
+    const { scene, controller } = CreateHarness(context);
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(),
+        rotation: new Vector3(),
+        scale: new Vector3(0, 1, 1),
+    });
+
+    assert.throws(
+        () => controller.BeginTransformDrag(scene, CHILD_ENTITY_ID, "Move Transform"),
+        (error) =>
+            error instanceof Error &&
+            error.message === "Parent transform cannot be inverted.",
+    );
+    assert.equal(controller.IsBusy, false);
 });
 
 test("creates entities and supports undo and redo", async (context) => {

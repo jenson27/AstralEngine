@@ -9,6 +9,7 @@ The editor camera supplies the Edit-mode viewport view. It keeps a separate pose
 | Part | Responsibility |
 | --- | --- |
 | `EditorCamera` / `GetView()` | Stores the pose, focus point, distance, and fly speed; returns the camera view. |
+| `EditorCamera.CopyPositionInto(out)` | Copies the camera position into a caller-provided `Vector3` and returns it. |
 | `EditorCamera.Look()`, `Orbit()`, `Pan()`, `Dolly()`, `Fly()`, `ChangeFlySpeed()`, and `Frame()` | Apply the camera pose changes used by the controls. |
 | `ScreenPointToRayInto()` / `GetViewDepth()` / `GetWorldUnitsPerPixel()` / `WorldToScreenInto()` | Convert between viewport pixels, world rays, view depth, and world units per pixel. |
 | `EditorSceneCameras.GetView()` / `Find()` | Provides the Edit-mode view and retrieves a cached camera without creating one. |
@@ -24,7 +25,7 @@ The editor camera supplies the Edit-mode viewport view. It keeps a separate pose
 - Each scene tab has a separate scene session and editor camera
 - The first Edit-mode view for a scene copies its active camera `Transform.WorldMatrix` pose
 - The editor camera copies position, yaw, and pitch; it ignores roll
-- `EditorCamera` takes a `Vector3` position; `Position`, `Pivot`, and `Forward` return `Vector3` copies; `Frame()` takes a `Vector3` point
+- `EditorCamera` takes a `Vector3` position; `Position`, `Pivot`, and `Forward` return `Vector3` copies; `CopyPositionInto(out)` writes the position into a reusable vector; `Frame()` takes a `Vector3` point
 - `EditorCamera` owns its `Camera` and reusable `Matrix4`; `GetView()` returns a stable object that references them
 - The editor camera pose stays in memory. It is not part of the scene document or scene serialization
 - When a scene session is released and no other code holds its camera, the weakly keyed camera can be collected

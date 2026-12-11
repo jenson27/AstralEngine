@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Vector3 } from "../../src/math/vector3.js";
 import { PlayModeState } from "../../src/editor/scene/editor-play-mode-controller.js";
-import { EditorMoveGizmoInput } from "../../src/editor/viewport/editor-move-gizmo-input.js";
+import {
+    EditorTransformToolState,
+    TransformTool,
+} from "../../src/editor/state/editor-transform-tool-state.js";
+import { EditorTransformGizmoInput } from "../../src/editor/viewport/editor-transform-gizmo-input.js";
 
 class EventTargetStub {
     constructor() {
@@ -46,7 +50,7 @@ class EventTargetStub {
 class CanvasStub extends EventTargetStub {
     constructor(window) {
         super();
-        this.ownerDocument = { defaultView: window };
+        this.ownerDocument = { defaultView: window, activeElement: this };
         this._capturedPointers = new Set();
     }
 
@@ -70,16 +74,28 @@ function CreateHarness({
     hitAxis = 1,
     beginDragResult = true,
     selectionCurrent = undefined,
+    targetResult = undefined,
+    targetOverride = undefined,
     beginError = null,
     updateError = null,
     commitError = null,
     cancelError = null,
     dragResult = new Vector3(8, 9, 10),
-    snapSettings = { IsSnapEnabled: false, CellSize: 1 },
+    snapSettings = { IsEnabled: false },
+    gizmoOverrides = {},
 } = {}) {
     const window = new EventTargetStub();
     const canvas = new CanvasStub(window);
     const scene = {};
+    const target = targetOverride === undefined
+        ? {
+            Resolve() {
+                return targetResult === undefined
+                    ? { scene, entityId: "entity-1" }
+                    : targetResult;
+            },
+        }
+        : targetOverride;
     let currentState = state;
     let currentSelection =
         selectionCurrent === undefined
@@ -119,11 +135,14 @@ function CreateHarness({
     };
     const hoveredAxes = [];
     const beginDragCalls = [];
-    const dragToCalls = [];
+    const updateDragCalls = [];
     let endDragCount = 0;
     const gizmo = {
         hitAxis,
         hoveredAxes,
+        GetDrawState() {
+            return null;
+        },
         HitTest(screenX, screenY) {
             this.hitTests.push([screenX, screenY]);
             return this.hitAxis;
@@ -136,18 +155,54 @@ function CreateHarness({
             beginDragCalls.push(args);
             return beginDragResult;
         },
-        DragTo(screenX, screenY, outPosition, snapStep) {
-            dragToCalls.push([screenX, screenY, outPosition, snapStep]);
-            return outPosition.Set(
+        EditLabel: "Fake Gizmo",
+        UpdateDrag(session, screenX, screenY, isSnapping) {
+            updateDragCalls.push([session, screenX, screenY, isSnapping]);
+            session.UpdatePosition(new Vector3(
                 dragResult.x,
                 dragResult.y,
                 dragResult.z,
-            );
+            ));
         },
         EndDrag() {
             endDragCount += 1;
         },
     };
+    Object.assign(gizmo, gizmoOverrides);
+    const rotateHoveredAxes = [];
+    const rotateBeginDragCalls = [];
+    const rotateUpdateDragCalls = [];
+    let rotateEndDragCount = 0;
+    const rotateGizmo = {
+        hitAxis,
+        hitTests: [],
+        GetDrawState() {
+            return null;
+        },
+        HitTest(screenX, screenY) {
+            this.hitTests.push([screenX, screenY]);
+            return this.hitAxis;
+        },
+        SetHoveredAxis(axis) {
+            rotateHoveredAxes.push(axis);
+        },
+        BeginDrag(...args) {
+            rotateBeginDragCalls.push(args);
+            return beginDragResult;
+        },
+        EditLabel: "Fake Rotate Gizmo",
+        UpdateDrag(...args) {
+            rotateUpdateDragCalls.push(args);
+        },
+        EndDrag() {
+            rotateEndDragCount += 1;
+        },
+    };
+    const gizmos = {
+        [TransformTool.Move]: gizmo,
+        [TransformTool.Rotate]: rotateGizmo,
+    };
+    const toolState = new EditorTransformToolState();
     const sessions = [];
     const warnings = [];
     const errors = [];
@@ -161,7 +216,7 @@ function CreateHarness({
                 updates: [],
                 commits: 0,
                 cancels: 0,
-                Update(position) {
+                UpdatePosition(position) {
                     if (updateError) {
                         throw updateError;
                     }
@@ -185,11 +240,12 @@ function CreateHarness({
         },
         beginCalls: [],
     };
-    const input = new EditorMoveGizmoInput({
+    const input = new EditorTransformGizmoInput({
         canvas,
-        gizmo,
+        gizmos,
+        toolState,
         authoring,
-        sceneManager: { ActiveScene: scene },
+        target,
         selection,
         playMode,
         snapSettings,
@@ -204,14 +260,24 @@ function CreateHarness({
         canvas,
         window,
         scene,
+        target,
         selection,
         playMode,
         snapSettings,
         playModeListeners,
         selectionListeners,
         gizmo,
+        gizmos,
+        rotateGizmo,
+        toolState,
         beginDragCalls,
-        dragToCalls,
+        updateDragCalls,
+        rotateBeginDragCalls,
+        rotateUpdateDragCalls,
+        rotateHoveredAxes,
+        get rotateEndDragCount() {
+            return rotateEndDragCount;
+        },
         get endDragCount() {
             return endDragCount;
         },
@@ -241,6 +307,79 @@ test("pointer movement hovers only with no buttons held and pointerleave clears 
     harness.canvas.Dispatch("pointerleave");
 
     assert.deepEqual(harness.hoveredAxes, [1, null]);
+    harness.input.Dispose();
+});
+
+test("pointer events route to the active Rotate gizmo", () => {
+    const harness = CreateHarness();
+    harness.toolState.SetActiveTool(TransformTool.Rotate);
+    harness.input.Mount();
+
+    harness.canvas.Dispatch("pointermove", {
+        buttons: 0,
+        offsetX: 14,
+        offsetY: 25,
+    });
+    harness.canvas.Dispatch("pointerdown", {
+        pointerId: 4,
+        button: 0,
+        altKey: false,
+        offsetX: 14,
+        offsetY: 25,
+    });
+    harness.canvas.Dispatch("pointermove", {
+        pointerId: 4,
+        buttons: 1,
+        offsetX: 18,
+        offsetY: 27,
+    });
+
+    assert.deepEqual(harness.rotateGizmo.hitTests, [[14, 25], [14, 25]]);
+    assert.deepEqual(harness.rotateBeginDragCalls, [[1, 14, 25]]);
+    assert.equal(harness.authoring.beginCalls[0][2], "Fake Rotate Gizmo");
+    assert.equal(harness.rotateUpdateDragCalls.length, 1);
+    assert.equal(harness.updateDragCalls.length, 0);
+    harness.input.Dispose();
+});
+
+test("a tool change cancels the drag and clears hover on both gizmos", () => {
+    const harness = CreateHarness();
+    harness.input.Mount();
+    harness.canvas.Dispatch("pointermove", {
+        buttons: 0,
+        offsetX: 14,
+        offsetY: 25,
+    });
+    harness.canvas.Dispatch("pointerdown", {
+        pointerId: 8,
+        button: 0,
+        altKey: false,
+        offsetX: 14,
+        offsetY: 25,
+    });
+
+    harness.toolState.SetActiveTool(TransformTool.Rotate);
+
+    assert.equal(harness.sessions[0].cancels, 1);
+    assert.equal(harness.sessions[0].commits, 0);
+    assert.equal(harness.endDragCount, 1);
+    assert.deepEqual(harness.hoveredAxes, [1, null]);
+    assert.deepEqual(harness.rotateHoveredAxes, [null]);
+    harness.input.Dispose();
+});
+
+test("W and E shortcuts are not handled by gizmo input", () => {
+    const harness = CreateHarness();
+    harness.input.Mount();
+
+    for (const code of ["KeyW", "KeyE"]) {
+        const event = harness.window.Dispatch("keydown", {
+            code,
+            target: harness.canvas,
+        });
+        assert.equal(event.defaultPrevented, false);
+        assert.equal(harness.toolState.ActiveTool, TransformTool.Move);
+    }
     harness.input.Dispose();
 });
 
@@ -277,10 +416,46 @@ test("a left press on a hit axis starts a session and captures the pointer", () 
         offsetY: 36,
     });
 
-    assert.deepEqual(harness.authoring.beginCalls, [[harness.scene, "entity-1"]]);
+    assert.deepEqual(harness.authoring.beginCalls, [
+        [harness.scene, "entity-1", "Fake Gizmo"],
+    ]);
     assert.deepEqual(harness.beginDragCalls, [[1, 24, 36]]);
     assert.equal(harness.canvas.hasPointerCapture(7), true);
     assert.equal(event.defaultPrevented, true);
+    harness.input.Dispose();
+});
+
+test("pointerdown uses the resolved target values before BeginDrag", () => {
+    const targetScene = {};
+    const changedTargetScene = {};
+    const targetResult = {
+        scene: targetScene,
+        entityId: "target-entity",
+    };
+    const harness = CreateHarness({ targetResult });
+    harness.selection.SetCurrent({
+        scene: harness.scene,
+        entityId: "selection-entity",
+    });
+    harness.gizmo.BeginDrag = (...args) => {
+        harness.beginDragCalls.push(args);
+        targetResult.scene = changedTargetScene;
+        targetResult.entityId = "changed-entity";
+        return true;
+    };
+    harness.input.Mount();
+
+    harness.canvas.Dispatch("pointerdown", {
+        pointerId: 7,
+        button: 0,
+        altKey: false,
+        offsetX: 24,
+        offsetY: 36,
+    });
+
+    assert.deepEqual(harness.authoring.beginCalls, [
+        [targetScene, "target-entity", "Fake Gizmo"],
+    ]);
     harness.input.Dispose();
 });
 
@@ -289,7 +464,7 @@ const rejectedPointerDownCases = [
     ["Alt plus left", { altKey: true }],
     ["the right button", { button: 2 }],
     ["outside Edit", { state: PlayModeState.Playing }],
-    ["a selection outside the active scene", { otherScene: true }],
+    ["a selection outside the active scene", { targetResult: null }],
 ];
 
 for (const [description, options] of rejectedPointerDownCases) {
@@ -297,9 +472,7 @@ for (const [description, options] of rejectedPointerDownCases) {
         const harness = CreateHarness({
             state: options.state,
             hitAxis: options.hitAxis,
-            selectionCurrent: options.otherScene
-                ? { scene: {}, entityId: "entity-1" }
-                : undefined,
+            targetResult: options.targetResult,
         });
         harness.input.Mount();
 
@@ -351,7 +524,10 @@ test("drag movement updates the session and pointerup commits once", () => {
 
     assert.equal(harness.sessions[0].updates.length, 1);
     assert.deepEqual(harness.sessions[0].updates[0], new Vector3(8, 9, 10));
-    assert.deepEqual(harness.dragToCalls.map(([x, y]) => [x, y]), [[32, 42]]);
+    assert.deepEqual(
+        harness.updateDragCalls.map(([, x, y]) => [x, y]),
+        [[32, 42]],
+    );
     assert.equal(harness.sessions[0].commits, 1);
     assert.equal(harness.sessions[0].cancels, 0);
     assert.equal(harness.canvas.hasPointerCapture(5), false);
@@ -359,17 +535,17 @@ test("drag movement updates the session and pointerup commits once", () => {
     harness.input.Dispose();
 });
 
-test("pointermove selects snapping from the setting and Ctrl key", () => {
+test("pointermove sends snapping state from transform settings and Ctrl", () => {
     const cases = [
-        { isSnapEnabled: false, ctrlKey: false, expected: null },
-        { isSnapEnabled: false, ctrlKey: true, expected: 1 },
-        { isSnapEnabled: true, ctrlKey: false, expected: 1 },
-        { isSnapEnabled: true, ctrlKey: true, expected: null },
+        { isEnabled: false, ctrlKey: false, expected: false },
+        { isEnabled: false, ctrlKey: true, expected: true },
+        { isEnabled: true, ctrlKey: false, expected: true },
+        { isEnabled: true, ctrlKey: true, expected: false },
     ];
 
-    for (const { isSnapEnabled, ctrlKey, expected } of cases) {
+    for (const { isEnabled, ctrlKey, expected } of cases) {
         const harness = CreateHarness({
-            snapSettings: { IsSnapEnabled: isSnapEnabled, CellSize: 1 },
+            snapSettings: { IsEnabled: isEnabled },
         });
         StartDrag(harness);
         harness.canvas.Dispatch("pointermove", {
@@ -380,44 +556,62 @@ test("pointermove selects snapping from the setting and Ctrl key", () => {
             ctrlKey,
         });
 
-        assert.equal(harness.dragToCalls[0][3], expected);
+        assert.equal(harness.updateDragCalls[0][3], expected);
         harness.input.Dispose();
     }
 });
 
-test("pointermove uses the current cell size during a drag", () => {
-    const snapSettings = { IsSnapEnabled: false, CellSize: 0.5 };
-    const harness = CreateHarness({ snapSettings });
-    StartDrag(harness);
-
-    harness.canvas.Dispatch("pointermove", {
-        pointerId: 5,
-        buttons: 1,
-        offsetX: 30,
-        offsetY: 40,
-        ctrlKey: true,
-    });
-    snapSettings.CellSize = 0.25;
-    harness.canvas.Dispatch("pointermove", {
-        pointerId: 5,
-        buttons: 1,
-        offsetX: 31,
-        offsetY: 41,
-        ctrlKey: true,
-    });
-
-    assert.deepEqual(
-        harness.dragToCalls.map(([, , , snapStep]) => snapStep),
-        [0.5, 0.25],
+test("constructor requires snap settings", () => {
+    assert.throws(
+        () => CreateHarness({ snapSettings: {} }),
+        /EditorTransformGizmoInput requires snap settings\./,
     );
-    harness.input.Dispose();
 });
 
-test("constructor requires snap settings with both expected properties", () => {
+test("constructor requires a gizmo target with Resolve", () => {
     assert.throws(
-        () => CreateHarness({ snapSettings: { CellSize: 1 } }),
-        /EditorMoveGizmoInput requires snap settings\./,
+        () => CreateHarness({ targetOverride: {} }),
+        (error) => {
+            assert.ok(error instanceof TypeError);
+            assert.equal(
+                error.message,
+                "EditorTransformGizmoInput requires a gizmo target.",
+            );
+            return true;
+        },
     );
+});
+
+test("constructor requires the shared gizmo drag interface", () => {
+    for (const gizmoOverrides of [
+        { UpdateDrag: undefined },
+        { EditLabel: undefined },
+        { EditLabel: "" },
+    ]) {
+        assert.throws(
+            () => CreateHarness({ gizmoOverrides }),
+            /EditorTransformGizmoInput requires a gizmo for every transform tool\./,
+        );
+    }
+});
+
+test("pointerdown passes the gizmo edit label to authoring", () => {
+    const harness = CreateHarness();
+    harness.input.Mount();
+    harness.canvas.Dispatch("pointerdown", {
+        pointerId: 9,
+        button: 0,
+        altKey: false,
+        offsetX: 12,
+        offsetY: 14,
+    });
+
+    assert.deepEqual(harness.authoring.beginCalls[0], [
+        harness.scene,
+        "entity-1",
+        "Fake Gizmo",
+    ]);
+    harness.input.Dispose();
 });
 
 test("a move that reports the left button released commits the drag", () => {
@@ -453,6 +647,18 @@ function StartDrag(harness, pointerId = 5) {
         offsetY: 30,
     });
 }
+
+test("IsDragActive follows the gizmo drag lifecycle", () => {
+    const harness = CreateHarness();
+
+    assert.equal(harness.input.IsDragActive, false);
+    StartDrag(harness);
+    assert.equal(harness.input.IsDragActive, true);
+
+    harness.canvas.Dispatch("pointerup", { pointerId: 5 });
+    assert.equal(harness.input.IsDragActive, false);
+    harness.input.Dispose();
+});
 
 function AssertCanceled(harness, pointerId = 5) {
     assert.equal(harness.sessions[0].commits, 0);
@@ -544,7 +750,10 @@ test("a failed authoring start logs a warning and does not capture the pointer",
     });
 
     assert.equal(harness.warnings.length, 1);
-    assert.equal(harness.warnings[0][0], "Move gizmo drag could not start.");
+    assert.equal(
+        harness.warnings[0][0],
+        "Transform gizmo drag could not start.",
+    );
     assert.equal(harness.warnings[0][1], error);
     assert.equal(harness.canvas.hasPointerCapture(4), false);
     assert.equal(harness.endDragCount, 1);
@@ -583,7 +792,7 @@ test("a failed session update logs an error and cancels the drag", () => {
     });
 
     assert.equal(harness.errors.length, 1);
-    assert.equal(harness.errors[0][0], "Move gizmo drag failed.");
+    assert.equal(harness.errors[0][0], "Transform gizmo drag failed.");
     assert.equal(harness.errors[0][1], error);
     AssertCanceled(harness);
     harness.input.Dispose();
@@ -610,7 +819,7 @@ for (const [description, options, endDrag] of [
         assert.equal(harness.errors.length, 1);
         assert.equal(
             harness.errors[0][0],
-            "Move gizmo drag could not finish.",
+            "Transform gizmo drag could not finish.",
         );
         assert.equal(harness.errors[0][1], options[
             description === "commit" ? "commitError" : "cancelError"
@@ -652,7 +861,7 @@ test("capture failures warn and do not prevent drag completion", () => {
     assert.equal(harness.warnings.length, 1);
     assert.equal(
         harness.warnings[0][0],
-        "Move gizmo pointer capture failed.",
+        "Transform gizmo pointer capture failed.",
     );
     assert.equal(harness.warnings[0][1], captureError);
     assert.equal(harness.sessions[0].commits, 1);
@@ -672,7 +881,7 @@ test("a pointer release failure warns and still commits", () => {
     assert.equal(harness.warnings.length, 1);
     assert.equal(
         harness.warnings[0][0],
-        "Move gizmo pointer release failed.",
+        "Transform gizmo pointer release failed.",
     );
     assert.equal(harness.warnings[0][1], releaseError);
     assert.equal(harness.sessions[0].commits, 1);
