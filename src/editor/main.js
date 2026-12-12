@@ -27,6 +27,7 @@ import { EditorCameraInput } from "./viewport/editor-camera-input.js";
 import { EditorGizmoTarget } from "./viewport/editor-gizmo-target.js";
 import { EditorMoveGizmo } from "./viewport/editor-move-gizmo.js";
 import { EditorRotateGizmo } from "./viewport/editor-rotate-gizmo.js";
+import { EditorScaleGizmo } from "./viewport/editor-scale-gizmo.js";
 import { EditorTransformGizmoInput } from "./viewport/editor-transform-gizmo-input.js";
 import { EditorSceneGridSettings } from "./state/editor-scene-grid-settings.js";
 import { EditorTransformSnapSettings } from "./state/editor-transform-snap-settings.js";
@@ -76,6 +77,7 @@ let editorPlayModeController = null;
 let editorSceneCameras = null;
 let editorMoveGizmo = null;
 let editorRotateGizmo = null;
+let editorScaleGizmo = null;
 let editorTransformGizmoInput = null;
 let editorCameraInput = null;
 let editorPlayModeToolbar = null;
@@ -119,6 +121,7 @@ function DisposeEditor() {
     }
     editorMoveGizmo = null;
     editorRotateGizmo = null;
+    editorScaleGizmo = null;
     editorTransformToolControls?.Dispose();
     editorTransformToolControls = null;
     editorPlayModeToolbar?.Dispose();
@@ -234,9 +237,14 @@ async function MountRunningApplication(runningApplication) {
         target: editorGizmoTarget,
         getSnapStepDegrees: () => editorTransformSnapSettings.RotationStepDegrees,
     });
+    editorScaleGizmo = new EditorScaleGizmo({
+        target: editorGizmoTarget,
+        getSnapStep: () => editorTransformSnapSettings.ScaleStep,
+    });
     const gizmos = {
         [TransformTool.Move]: editorMoveGizmo,
         [TransformTool.Rotate]: editorRotateGizmo,
+        [TransformTool.Scale]: editorScaleGizmo,
     };
     runningApplication.SetTransformGizmoSource(
         () => gizmos[editorTransformToolState.ActiveTool].GetDrawState(),

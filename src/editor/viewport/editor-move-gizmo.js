@@ -1,17 +1,14 @@
 import { Ray3 } from "../../math/ray3.js";
-import { Vector2 } from "../../math/vector2.js";
 import { Vector3 } from "../../math/vector3.js";
 import { SnapToStep } from "../../math/snap.js";
 import {
     GIZMO_SIZE_PIXELS,
-    HOVER_TOLERANCE_PIXELS,
+    IDENTITY_ORIENTATION,
     WORLD_AXES,
-    GetDistanceToSegment,
+    AxisHandleLayout,
     RequireGizmoAxis,
+    ResolveHighlight,
 } from "./gizmo-shared.js";
-
-const MIN_ARROW_SCREEN_PIXELS =
-    GIZMO_SIZE_PIXELS * Math.sin((8 * Math.PI) / 180);
 
 export class EditorMoveGizmo {
     constructor({ target, getSnapStep }) {
@@ -31,14 +28,13 @@ export class EditorMoveGizmo {
 
         this._drawState = {
             shape: "arrow",
+            orientation: IDENTITY_ORIENTATION,
             origin: new Vector3(),
             axisLength: 0,
             visibleAxes: [false, false, false],
             highlightedAxis: null,
         };
-        this._screenOrigin = new Vector2();
-        this._screenTips = [new Vector2(), new Vector2(), new Vector2()];
-        this._tip = new Vector3();
+        this._layout = new AxisHandleLayout(this._drawState.visibleAxes);
         this._ray = new Ray3();
         this._hoveredAxis = null;
         this._activeAxis = null;
@@ -59,35 +55,24 @@ export class EditorMoveGizmo {
         const origin = this._drawState.origin;
         const axisLength = GIZMO_SIZE_PIXELS * result.worldUnitsPerPixel;
         this._drawState.axisLength = axisLength;
-        if (!camera.WorldToScreenInto(origin, width, height, this._screenOrigin)) {
+        if (
+            !this._layout.Update(
+                camera,
+                width,
+                height,
+                origin,
+                axisLength,
+                IDENTITY_ORIENTATION,
+            )
+        ) {
             return false;
         }
 
-        for (let axis = 0; axis < 3; axis += 1) {
-            const direction = WORLD_AXES[axis];
-            this._tip.Set(
-                origin.x + direction.x * axisLength,
-                origin.y + direction.y * axisLength,
-                origin.z + direction.z * axisLength,
-            );
-            const screenTip = this._screenTips[axis];
-            if (!camera.WorldToScreenInto(this._tip, width, height, screenTip)) {
-                this._drawState.visibleAxes[axis] = false;
-                continue;
-            }
-
-            this._drawState.visibleAxes[axis] = Math.hypot(
-                screenTip.x - this._screenOrigin.x,
-                screenTip.y - this._screenOrigin.y,
-            ) >= MIN_ARROW_SCREEN_PIXELS;
-        }
-
-        const highlightedAxis = this._activeAxis ?? this._hoveredAxis;
-        this._drawState.highlightedAxis =
-            highlightedAxis !== null &&
-            this._drawState.visibleAxes[highlightedAxis]
-                ? highlightedAxis
-                : null;
+        this._drawState.highlightedAxis = ResolveHighlight(
+            this._activeAxis,
+            this._hoveredAxis,
+            this._drawState.visibleAxes,
+        );
         return true;
     }
 
@@ -114,26 +99,7 @@ export class EditorMoveGizmo {
             return null;
         }
 
-        let closestAxis = null;
-        let bestDistance = Infinity;
-        for (let axis = 0; axis < 3; axis += 1) {
-            if (!this._drawState.visibleAxes[axis]) {
-                continue;
-            }
-
-            const distance = GetDistanceToSegment(
-                screenX,
-                screenY,
-                this._screenOrigin,
-                this._screenTips[axis],
-            );
-            if (distance < bestDistance) {
-                closestAxis = axis;
-                bestDistance = distance;
-            }
-        }
-
-        return bestDistance <= HOVER_TOLERANCE_PIXELS ? closestAxis : null;
+        return this._layout.FindNearest(screenX, screenY);
     }
 
     SetHoveredAxis(axis) {

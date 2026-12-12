@@ -5,7 +5,6 @@ import { PlayModeState } from "../../src/editor/scene/editor-play-mode-controlle
 import { EditorCamera } from "../../src/editor/viewport/editor-camera.js";
 import { EditorGizmoTarget } from "../../src/editor/viewport/editor-gizmo-target.js";
 import { EditorRotateGizmo } from "../../src/editor/viewport/editor-rotate-gizmo.js";
-import { Matrix4 } from "../../src/math/matrix4.js";
 import { Vector2 } from "../../src/math/vector2.js";
 import { Vector3 } from "../../src/math/vector3.js";
 
@@ -21,15 +20,7 @@ function CreateFixture({
     }),
     getSnapStepDegrees = () => 15,
 } = {}) {
-    const position = new Vector3();
-    const transform = {
-        position,
-        WorldMatrix: Matrix4.FromTRS(
-            position,
-            new Vector3(),
-            new Vector3(1, 1, 1),
-        ),
-    };
+    const transform = new Transform();
     const scene = {
         EntityManager: {
             GetComponent(_entityId, componentType) {

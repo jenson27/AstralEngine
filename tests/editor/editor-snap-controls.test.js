@@ -72,7 +72,10 @@ function CreateHarness(state = PlayModeState.Edit) {
     const rotationStepSelect = new FakeElement({
         role: "scene-rotation-step",
     });
-    rootElement.append(snapButton, rotationStepSelect);
+    const scaleStepSelect = new FakeElement({
+        role: "scene-scale-step",
+    });
+    rootElement.append(snapButton, rotationStepSelect, scaleStepSelect);
     const snapSettings = new EditorTransformSnapSettings();
     const playMode = CreateObservable(state);
     const controls = new EditorSnapControls({
@@ -88,6 +91,7 @@ function CreateHarness(state = PlayModeState.Edit) {
         snapSettings,
         snapButton,
         rotationStepSelect,
+        scaleStepSelect,
     };
 }
 
@@ -99,6 +103,7 @@ test("mount renders snap state and enables the button in Edit", () => {
     assert.equal(harness.snapButton.getAttribute("aria-pressed"), "false");
     assert.equal(harness.snapButton.disabled, false);
     assert.equal(harness.rotationStepSelect.value, "15");
+    assert.equal(harness.scaleStepSelect.value, "0.1");
 });
 
 test("the Snap button toggles transform snapping", () => {
@@ -142,6 +147,25 @@ test("settings changes update the rotation step dropdown", () => {
     assert.equal(harness.rotationStepSelect.value, "30");
 });
 
+test("changing the scale step updates snap settings", () => {
+    const harness = CreateHarness();
+    harness.controls.Mount();
+
+    harness.scaleStepSelect.value = "0.25";
+    harness.scaleStepSelect.Dispatch("change");
+
+    assert.equal(harness.snapSettings.ScaleStep, 0.25);
+});
+
+test("settings changes update the scale step dropdown", () => {
+    const harness = CreateHarness();
+    harness.controls.Mount();
+
+    harness.snapSettings.SetScaleStep(0.5);
+
+    assert.equal(harness.scaleStepSelect.value, "0.5");
+});
+
 test("the Snap button disables outside Edit and enables again in Edit", () => {
     const harness = CreateHarness();
     harness.controls.Mount();
@@ -182,6 +206,26 @@ test("the rotation step dropdown disables outside Edit and keeps its value", () 
     assert.equal(harness.rotationStepSelect.value, "45");
 });
 
+test("the scale step dropdown disables outside Edit and keeps its value", () => {
+    const harness = CreateHarness();
+    harness.controls.Mount();
+    harness.snapSettings.SetScaleStep(0.25);
+
+    for (const state of [
+        PlayModeState.Starting,
+        PlayModeState.Playing,
+        PlayModeState.Paused,
+    ]) {
+        harness.playMode.SetState(state);
+        assert.equal(harness.scaleStepSelect.disabled, true);
+        assert.equal(harness.scaleStepSelect.value, "0.25");
+    }
+
+    harness.playMode.SetState(PlayModeState.Edit);
+    assert.equal(harness.scaleStepSelect.disabled, false);
+    assert.equal(harness.scaleStepSelect.value, "0.25");
+});
+
 test("Dispose removes the button listener and is safe twice", () => {
     const harness = CreateHarness();
     harness.controls.Mount();
@@ -208,6 +252,17 @@ test("Dispose removes the rotation step change listener", () => {
     harness.rotationStepSelect.Dispatch("change");
 
     assert.equal(harness.snapSettings.RotationStepDegrees, 15);
+});
+
+test("Dispose removes the scale step change listener", () => {
+    const harness = CreateHarness();
+    harness.controls.Mount();
+    harness.controls.Dispose();
+
+    harness.scaleStepSelect.value = "0.25";
+    harness.scaleStepSelect.Dispatch("change");
+
+    assert.equal(harness.snapSettings.ScaleStep, 0.1);
 });
 
 test("controls can be mounted only once", () => {
@@ -248,6 +303,19 @@ test("constructor rejects a missing button and invalid dependencies", () => {
             new EditorSnapControls({
                 ...valid,
                 rootElement: rootWithoutRotationStep,
+            }),
+        /Snap controls require all controls\./,
+    );
+    const rootWithoutScaleStep = new FakeElement();
+    rootWithoutScaleStep.append(
+        new FakeElement({ role: "scene-snap-toggle" }),
+        new FakeElement({ role: "scene-rotation-step" }),
+    );
+    assert.throws(
+        () =>
+            new EditorSnapControls({
+                ...valid,
+                rootElement: rootWithoutScaleStep,
             }),
         /Snap controls require all controls\./,
     );

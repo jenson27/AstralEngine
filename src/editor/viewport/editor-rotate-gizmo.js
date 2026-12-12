@@ -4,9 +4,11 @@ import { SnapToStep } from "../../math/snap.js";
 import {
     GIZMO_SIZE_PIXELS,
     HOVER_TOLERANCE_PIXELS,
+    IDENTITY_ORIENTATION,
     WORLD_AXES,
     GetDistanceToSegment,
     RequireGizmoAxis,
+    ResolveHighlight,
 } from "./gizmo-shared.js";
 
 const RING_SAMPLES = 64;
@@ -51,6 +53,7 @@ export class EditorRotateGizmo {
         this._getSnapStepDegrees = getSnapStepDegrees;
         this._drawState = {
             origin: new Vector3(),
+            orientation: IDENTITY_ORIENTATION,
             axisLength: 0,
             visibleAxes: [true, true, true],
             highlightedAxis: null,
@@ -90,8 +93,11 @@ export class EditorRotateGizmo {
         this._drawState.origin.CopyFrom(result.origin);
         this._drawState.axisLength =
             GIZMO_SIZE_PIXELS * result.worldUnitsPerPixel;
-        this._drawState.highlightedAxis =
-            this._activeAxis ?? this._hoveredAxis;
+        this._drawState.highlightedAxis = ResolveHighlight(
+            this._activeAxis,
+            this._hoveredAxis,
+            this._drawState.visibleAxes,
+        );
         return result;
     }
 

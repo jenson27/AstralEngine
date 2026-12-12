@@ -2,6 +2,7 @@ export class EditorTransformSnapSettings {
     constructor() {
         this._isEnabled = false;
         this._rotationStepDegrees = 15;
+        this._scaleStep = 0.1;
         this._listeners = new Set();
     }
 
@@ -11,6 +12,10 @@ export class EditorTransformSnapSettings {
 
     get RotationStepDegrees() {
         return this._rotationStepDegrees;
+    }
+
+    get ScaleStep() {
+        return this._scaleStep;
     }
 
     SetEnabled(enabled) {
@@ -37,6 +42,21 @@ export class EditorTransformSnapSettings {
         }
 
         this._rotationStepDegrees = degrees;
+        this._Notify();
+        return true;
+    }
+
+    SetScaleStep(step) {
+        if (!Number.isFinite(step) || step <= 0) {
+            throw new RangeError(
+                "Scale snap step must be a positive finite number.",
+            );
+        }
+        if (step === this._scaleStep) {
+            return false;
+        }
+
+        this._scaleStep = step;
         this._Notify();
         return true;
     }

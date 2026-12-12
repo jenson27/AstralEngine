@@ -472,7 +472,7 @@ test("transform history restores full start and end states", async (context) => 
     assert.deepEqual(transform.scale.ToArray(), [2, 3, 4]);
 });
 
-test("scale-only changes do not create transform history", (context) => {
+test("records scale-only transform history", (context) => {
     const { scene, history, controller } = CreateHarness(context);
     const drag = controller.BeginTransformDrag(
         scene,
@@ -486,7 +486,149 @@ test("scale-only changes do not create transform history", (context) => {
     });
     drag.Commit();
 
+    assert.equal(history.CanUndo, true);
+    assert.equal(history.UndoLabel, "Scale Transform");
+});
+
+test("updates scale while preserving position and rotation", (context) => {
+    const { scene, controller } = CreateHarness(context);
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(3, 4, 5),
+        rotation: new Vector3(0.2, 0.4, 0.6),
+        scale: new Vector3(1, 1, 1),
+    });
+    const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
+    const drag = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Scale Transform",
+    );
+
+    drag.UpdateScale(new Vector3(2, 1, 1));
+
+    assert.deepEqual(transform.scale.ToArray(), [2, 1, 1]);
+    assert.deepEqual(transform.position.ToArray(), [3, 4, 5]);
+    assert.deepEqual(transform.rotation.ToArray(), [0.2, 0.4, 0.6]);
+    drag.Cancel();
+});
+
+test("commits one labeled scale history entry with undo and redo", async (context) => {
+    const { scene, history, controller } = CreateHarness(context);
+    const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
+    const drag = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Scale Transform",
+    );
+
+    drag.UpdateScale(new Vector3(2, 1, 1));
+    drag.Commit();
+
+    assert.equal(history.CanUndo, true);
+    assert.equal(history.UndoLabel, "Scale Transform");
+    assert.equal(await history.Undo(), true);
+    assert.deepEqual(transform.scale.ToArray(), [1, 1, 1]);
     assert.equal(history.CanUndo, false);
+    assert.equal(await history.Redo(), true);
+    assert.deepEqual(transform.scale.ToArray(), [2, 1, 1]);
+});
+
+test("does not record scale when an update returns to the start value", (context) => {
+    const { scene, history, controller } = CreateHarness(context);
+    const drag = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Scale Transform",
+    );
+
+    drag.UpdateScale(new Vector3(2, 1, 1));
+    drag.UpdateScale(new Vector3(1, 1, 1));
+    drag.Commit();
+
+    assert.equal(history.CanUndo, false);
+});
+
+test("keeps untouched scale axes exact", (context) => {
+    const { scene, controller } = CreateHarness(context);
+    const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(),
+        rotation: new Vector3(),
+        scale: new Vector3(1, 1 / 3, 1),
+    });
+    const drag = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Scale Transform",
+    );
+
+    drag.UpdateScale(new Vector3(2, 1 / 3, 1));
+
+    assert.equal(transform.scale.y, 1 / 3);
+    drag.Cancel();
+});
+
+test("does not record history for an unchanged precise scale", (context) => {
+    const { scene, history, controller } = CreateHarness(context);
+    const startScale = new Vector3(0.1234567890123456, 1, 1);
+    scene.SetTransform(ROOT_ENTITY_ID, {
+        position: new Vector3(),
+        rotation: new Vector3(),
+        scale: startScale,
+    });
+    const drag = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Scale Transform",
+    );
+
+    drag.UpdateScale(new Vector3(0.1234567890123456, 1, 1));
+    drag.Commit();
+
+    assert.equal(history.CanUndo, false);
+});
+
+test("cleans scale values before storing them", (context) => {
+    const { scene, controller } = CreateHarness(context);
+    const transform = scene.EntityManager.GetComponent(ROOT_ENTITY_ID, Transform);
+    const drag = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Scale Transform",
+    );
+
+    drag.UpdateScale(new Vector3(0.1 + 0.2, 1, 1));
+
+    assert.equal(transform.scale.x, 0.3);
+    drag.Cancel();
+});
+
+test("rejects scale updates after commit or cancel", (context) => {
+    const { scene, controller } = CreateHarness(context);
+    const committed = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Scale Transform",
+    );
+
+    committed.UpdateScale(new Vector3(2, 1, 1));
+    committed.Commit();
+    assert.throws(
+        () => committed.UpdateScale(new Vector3(3, 1, 1)),
+        /Transform drag has ended\./,
+    );
+
+    const cancelled = controller.BeginTransformDrag(
+        scene,
+        ROOT_ENTITY_ID,
+        "Scale Transform",
+    );
+    cancelled.UpdateScale(new Vector3(4, 1, 1));
+    cancelled.Cancel();
+    assert.throws(
+        () => cancelled.UpdateScale(new Vector3(5, 1, 1)),
+        /Transform drag has ended\./,
+    );
 });
 
 test("releases the busy state before transform history listeners are notified", (context) => {

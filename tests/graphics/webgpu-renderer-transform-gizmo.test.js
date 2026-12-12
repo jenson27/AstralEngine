@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { WebGPURenderer } from "../../src/graphics/webgpu/webgpu-renderer.js";
 import { Matrix4 } from "../../src/math/matrix4.js";
+import { Matrix3 } from "../../src/math/matrix3.js";
 import { Vector3 } from "../../src/math/vector3.js";
 
 function InstallWebGpuEnvironment(context) {
@@ -265,6 +266,7 @@ test("transform gizmo draws after the grid and sprites", async (context) => {
     renderer.SetTransformGizmoSource(() => ({
         shape: "arrow",
         origin: new Vector3(0, 0, 0),
+        orientation: Matrix3.Identity(),
         axisLength: 1,
         visibleAxes: [true, true, true],
         highlightedAxis: null,

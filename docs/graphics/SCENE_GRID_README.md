@@ -13,10 +13,10 @@ The scene grid draws a world-space reference grid in the editor viewport. `WebGp
 | `WebGpuSceneGridRenderer` | Stores grid visibility and cell size, updates frame data, draws, and releases grid GPU resources |
 | `WebGPURenderer` | Enables the grid, delegates grid settings, and draws it with the scene |
 | `EditorSceneGridSettings` | Stores grid visibility and cell size and notifies subscribers |
-| `EditorTransformSnapSettings` | Stores the Snap toggle and rotation step and notifies subscribers |
+| `EditorTransformSnapSettings` | Stores the Snap toggle and rotation and Scale steps and notifies subscribers |
 | `EditorSceneGridSync` | Applies editor settings and Play mode state to renderer capabilities |
 | `EditorSceneGridControls` | Connects the grid toolbar toggle and size selector to settings |
-| `EditorSnapControls` | Connects the Snap button and rotation-step selector to transform snap settings |
+| `EditorSnapControls` | Connects the Snap button and rotation and Scale step selectors to transform snap settings |
 
 ## Rendering
 
@@ -40,14 +40,14 @@ The scene grid draws a world-space reference grid in the editor viewport. `WebGp
 ## Editor controls and synchronization
 
 - `EditorSceneGridSettings` starts visible with a cell size of `1`
-- `EditorTransformSnapSettings` starts disabled with a 15-degree rotation step; neither value is saved
+- `EditorTransformSnapSettings` starts disabled with a 15-degree rotation step and a Scale step of `0.1`; these values are not saved
 - `EditorSceneGridSettings.SetVisible()` and `SetCellSize()` validate input, notify subscribers only when the value changes, and return `false` for unchanged values
-- `EditorTransformSnapSettings.SetEnabled()` and `SetRotationStepDegrees()` validate input, notify subscribers only when values change, and return `false` for unchanged values
-- The Grid button changes visibility, the size selector changes cell size, the Snap button toggles transform snapping, and the rotation-step selector next to grid size chooses a degree increment
+- `EditorTransformSnapSettings.SetEnabled()`, `SetRotationStepDegrees()`, and `SetScaleStep()` validate input, notify subscribers only when values change, and return `false` for unchanged values
+- The Grid button changes visibility, the size selector changes cell size, and the Snap button toggles transform snapping. The rotation-step selector chooses a degree increment; the Scale step dropdown next to it offers `0.01`, `0.05`, `0.1`, `0.25`, `0.5`, and `1`.
 - `EditorSceneGridSync` applies configured visibility only while `EditorPlayModeController` is in `Edit`
 - Entering another play mode state hides the grid; returning to `Edit` restores the configured visibility
 - `EditorSceneGridControls` disables its two controls outside `Edit` and keeps their settings
-- `EditorSnapControls` disables the Snap button and rotation-step selector outside `Edit` and keeps their values
+- `EditorSnapControls` disables the Snap button and both step selectors outside `Edit` and keeps their values
 - The grid and transform controls share the `.editor-viewport-toolbar` layout and control styles
 - Sync and controls unsubscribe and remove DOM listeners when disposed
 - Renderer update errors are caught and reported through `AstralLogger`

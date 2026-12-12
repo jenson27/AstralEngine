@@ -8,7 +8,7 @@ import {
 
 test("IsTransformTool recognizes registered tools", () => {
     assert.equal(IsTransformTool("move"), true);
-    assert.equal(IsTransformTool("scale"), false);
+    assert.equal(IsTransformTool("scale"), true);
 });
 
 test("transform tool state defaults to Move and notifies on change", () => {
@@ -34,5 +34,5 @@ test("setting the active tool to its current value returns false", () => {
 test("transform tool state rejects an unknown tool", () => {
     const state = new EditorTransformToolState();
 
-    assert.throws(() => state.SetActiveTool("scale"), RangeError);
+    assert.throws(() => state.SetActiveTool("skew"), RangeError);
 });

@@ -1,6 +1,7 @@
 export const TransformTool = Object.freeze({
     Move: "move",
     Rotate: "rotate",
+    Scale: "scale",
 });
 
 export function IsTransformTool(value) {

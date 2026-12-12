@@ -14,6 +14,35 @@ export function RequireSegmentCount(value, label, minimum = 3) {
     }
 }
 
+// Cylinder and cone vertices sit at ±height / 2. Cube vertices also sit at
+// ±size / 2. A vertex at 0 can result from Float32 rounding of a tiny height,
+// so keep the previous midpoint.
+export function WriteStackedPart(
+    target,
+    offset,
+    source,
+    bottomY,
+    topY,
+    midpointOffset,
+) {
+    for (let index = 0; index < source.length; index += 3) {
+        const sourceY = source[index + 1];
+        let y;
+
+        if (sourceY < 0) {
+            y = bottomY;
+        } else if (sourceY > 0) {
+            y = topY;
+        } else {
+            y = sourceY + midpointOffset;
+        }
+
+        target[offset + index] = source[index];
+        target[offset + index + 1] = y;
+        target[offset + index + 2] = source[index + 2];
+    }
+}
+
 export function PushTriangle(positions, uvs, first, second, third) {
     for (const vertex of [first, second, third]) {
         positions.push(...vertex.position);

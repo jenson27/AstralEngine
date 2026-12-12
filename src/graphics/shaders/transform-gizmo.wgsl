@@ -1,14 +1,16 @@
-// Draws editor transform gizmo arrows and rings in flat colors.
-// Shapes point along local +Y; the instance index picks the world axis.
+// Draws editor transform gizmo handles in flat colors.
+// Instance 0-2 picks an axis; instance 3 is the centre part.
 
 struct GizmoUniforms {
     viewMatrix: mat4x4<f32>,
     projectionMatrix: mat4x4<f32>,
-    // xyz = gizmo origin in world space, w = shape size in world units (arrow length or ring radius).
+    // xyz = gizmo origin in world space, w = handle size in world units.
     originLength: vec4<f32>,
-    axisColors: array<vec4<f32>, 3>,
+    axisColors: array<vec4<f32>, 4>,
     // xyz = camera position in world space, w = clip the far half of rings.
     cameraClip: vec4<f32>,
+    // Columns of the handle rotation. xyz used.
+    orientation: array<vec4<f32>, 3>,
 };
 
 struct VertexOutput {
@@ -24,8 +26,8 @@ fn VertexMain(
     @location(0) localPosition: vec3<f32>,
     @builtin(instance_index) axis: u32,
 ) -> VertexOutput {
-    // Columns map local x, y, z to world. Column 1 (local +Y) is the arrow axis.
-    var bases = array<mat3x3<f32>, 3>(
+    // Columns map local x, y, z to world. Column 1 (local +Y) is the handle axis; index 3 is the centre part.
+    var bases = array<mat3x3<f32>, 4>(
         mat3x3<f32>(
             vec3<f32>(0.0, 1.0, 0.0),
             vec3<f32>(1.0, 0.0, 0.0),
@@ -40,10 +42,20 @@ fn VertexMain(
             vec3<f32>(1.0, 0.0, 0.0),
             vec3<f32>(0.0, 0.0, 1.0),
             vec3<f32>(0.0, 1.0, 0.0),
+        ),
+        mat3x3<f32>(
+            vec3<f32>(1.0, 0.0, 0.0),
+            vec3<f32>(0.0, 1.0, 0.0),
+            vec3<f32>(0.0, 0.0, 1.0),
         ),
     );
+    let orientation = mat3x3<f32>(
+        gizmo.orientation[0].xyz,
+        gizmo.orientation[1].xyz,
+        gizmo.orientation[2].xyz,
+    );
     let worldPosition = gizmo.originLength.xyz +
-        bases[axis] * localPosition * gizmo.originLength.w;
+        orientation * (bases[axis] * localPosition) * gizmo.originLength.w;
     var output: VertexOutput;
     output.position = gizmo.projectionMatrix * gizmo.viewMatrix *
         vec4<f32>(worldPosition, 1.0);

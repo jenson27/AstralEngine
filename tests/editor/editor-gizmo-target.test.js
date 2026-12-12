@@ -3,18 +3,22 @@ import test from "node:test";
 import { EditorCamera } from "../../src/editor/viewport/editor-camera.js";
 import { PlayModeState } from "../../src/editor/scene/editor-play-mode-controller.js";
 import { Transform } from "../../src/components/transform.js";
+import { Quaternion } from "../../src/math/quaternion.js";
 import { Vector3 } from "../../src/math/vector3.js";
 import { EditorGizmoTarget } from "../../src/editor/viewport/editor-gizmo-target.js";
 
 function CreateFixture({
     position = new Vector3(0, 0, 0),
+    rotation = new Vector3(0, 0, 0),
     camera = new EditorCamera({
         position: new Vector3(0, 0, 10),
         yaw: 0,
         pitch: 0,
     }),
 } = {}) {
-    let transform = { position: position.Clone() };
+    let transform = new Transform();
+    transform.position.CopyFrom(position);
+    transform.rotation.CopyFrom(rotation);
     const scene = {
         EntityManager: {
             GetComponent(_entityId, componentType) {
@@ -70,6 +74,19 @@ test("Resolve returns the selected scene target and its world origin", () => {
     assert.equal(
         result.worldUnitsPerPixel,
         fixture.camera.GetWorldUnitsPerPixel(depth, result.height),
+    );
+});
+
+test("Resolve fills the selected entity's world rotation", () => {
+    const rotation = new Vector3(0.3, -0.2, 0.5);
+    const fixture = CreateFixture({ rotation });
+
+    const result = fixture.target.Resolve();
+
+    assert.ok(result);
+    assert.deepEqual(
+        result.worldRotation.ToArray(),
+        Quaternion.FromEuler(rotation).ToArray(),
     );
 });
 

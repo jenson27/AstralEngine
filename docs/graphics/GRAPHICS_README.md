@@ -16,7 +16,7 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 | `WebGPURenderer` | Uploads mesh, material, and lighting data and submits render commands through WebGPU |
 | `WebGpuSceneGridRenderer` | Draws the editor's world-space reference grid |
 | `CreateWebGpuSceneGridPipeline()` | Creates the scene grid render pipeline |
-| `WebGpuTransformGizmoRenderer` | Draws the editor's flat-color world-axis arrows and rotation rings |
+| `WebGpuTransformGizmoRenderer` | Draws the editor's flat-color world-axis arrows, rotation rings, and scale handles |
 | `CreateWebGpuTransformGizmoPipeline()` | Creates the transform gizmo pipeline and uniform layout |
 | `WebGPURenderer.SetTransformGizmoSource(source)` | Gives the renderer the editor's draw-state source |
 | `webgpu-pipeline-helpers.js` | Loads shader code and defines the shared alpha blend state |
@@ -41,7 +41,10 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 | `scene-grid.wgsl` | Draws editor grid lines and axes on the world XZ plane |
 | `CreateArrowPositions()` | Builds the shared Y-axis arrow vertex positions |
 | `CreateRingPositions()` | Builds the shared torus ring vertex positions |
-| `transform-gizmo.wgsl` | Maps arrow and ring instances to world axes and outputs flat colors |
+| `CreateScaleHandlePositions()` | Builds the scale axis handle vertex positions |
+| `CreateCenterCubePositions()` | Builds the scale centre cube vertex positions |
+| `WriteStackedPart()` | Places a primitive along local Y while preserving its X and Z coordinates |
+| `transform-gizmo.wgsl` | Applies gizmo orientation and clipping, then outputs flat part colors |
 | `mipmap.wgsl` | Samples each texture level to generate the next mip level |
 
 ## Mesh and material data
@@ -134,14 +137,16 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 - The gizmo uses flat axis colors and a pipeline with `depthCompare: "always"` and depth writes disabled
 - `Render()` draws meshes, then the grid, sprites, and the gizmo on top
 
-### Transform gizmo meshes and clipping
+### Transform gizmo parts, orientation, and clipping
 
 - The arrow mesh combines a cylinder shaft (radius 0.02, length 0.8) and cone head (radius 0.07, length 0.2), each with 16 radial segments
 - The ring mesh is a torus with major radius 1, tube radius 0.02, 64 radial segments, and 8 tube segments
-- The renderer keeps a separate GPU vertex buffer for ring positions and selects the arrow or ring buffer from the draw state's `shape`
-- The `GIZMO_SHAPES` table maps each shape name to a `createPositions` factory and a `clipBackHalf` flag: `arrow` uses `CreateArrowPositions` with clipping off, and `ring` uses `CreateRingPositions` with clipping on
-- The 208-byte gizmo frame uniform contains view and projection matrices, origin and length, three axis colors, and `cameraClip`. `originLength.xyz` stores the world origin; `originLength.w` stores the shape size in world units (arrow length or ring radius). `cameraClip.xyz` stores camera world position; `cameraClip.w` enables ring clipping
-- For rings, the shader discards fragments when `dot(worldPosition - origin, normalize(cameraPosition - origin)) < -0.02 × axisLength`. This removes the far half while keeping a small tolerance. Arrows do not use this discard
+- Each shape has an axis-part buffer and may have a centre-part buffer. The renderer draws the centre part after the axis parts.
+- Each `GIZMO_SHAPES` row has a `createAxisPositions` factory, an optional `createCenterPositions` factory, and a `clipBackHalf` flag. `arrow` uses `CreateArrowPositions`, no centre part, and clipping off; `ring` uses `CreateRingPositions`, no centre part, and clipping on; `scale` uses `CreateScaleHandlePositions`, `CreateCenterCubePositions`, and clipping off.
+- The 272-byte gizmo frame uniform stores view and projection matrices (128 bytes), `originLength` (16), four `axisColors` entries (64), `cameraClip` (16), and padded orientation columns (48). `originLength.xyz` stores the world origin; `.w` stores the gizmo size. `cameraClip.xyz` stores camera world position; `.w` enables back-half clipping.
+- `orientation` stores the three local-to-world basis columns as padded `vec4` values. The shader uses them to orient each axis part. The fourth `axisColors` entry is light gray and colors the centre cube.
+- The renderer sorts visible axes by descending `dot(origin − camera, orientation column)` and draws the centre part after the axes.
+- For rings, the shader discards fragments when `dot(worldPosition - origin, normalize(cameraPosition - origin)) < -0.02 × axisLength`. This removes the far half while keeping a small tolerance. Arrow and scale parts do not use this discard
 
 ## Current scope
 
@@ -197,6 +202,7 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 - `src/graphics/primitives/cone.js`
 - `src/graphics/primitives/arrow.js`
 - `src/graphics/primitives/ring.js`
+- `src/graphics/primitives/scale-handle.js`
 - `src/graphics/primitives/capsule.js`
 - `src/graphics/primitives/primitive-utils.js`
 - `src/systems/render-system.js`

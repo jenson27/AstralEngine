@@ -78,10 +78,11 @@
             <div class="editor-viewport-toolbar editor-scene-tool-controls" role="toolbar" aria-label="Transform tools">
               <button type="button" data-role="scene-tool-move" aria-pressed="true" title="Move tool (W)">Move</button>
               <button type="button" data-role="scene-tool-rotate" aria-pressed="false" title="Rotate tool (E)">Rotate</button>
+              <button type="button" data-role="scene-tool-scale" aria-pressed="false" title="Scale tool (R)">Scale</button>
             </div>
             <div class="editor-viewport-toolbar editor-scene-grid-controls" role="toolbar" aria-label="Scene grid and snap">
               <button type="button" data-role="scene-grid-toggle" aria-pressed="true" title="Show or hide the scene grid">Grid</button>
-              <button type="button" data-role="scene-snap-toggle" aria-pressed="false" title="Snap moves to the grid and rotations in degrees. Hold Ctrl to invert.">Snap</button>
+              <button type="button" data-role="scene-snap-toggle" aria-pressed="false" title="Snap moves to the grid, rotations to degree steps, and scale to scale steps. Hold Ctrl to invert.">Snap</button>
               <select data-role="scene-grid-size" aria-label="Grid size" title="Grid cell size in world units">
                 <option value="0.1">0.1</option>
                 <option value="0.25">0.25</option>
@@ -98,6 +99,14 @@
                 <option value="30">30°</option>
                 <option value="45">45°</option>
                 <option value="90">90°</option>
+              </select>
+              <select data-role="scene-scale-step" aria-label="Scale snap step" title="Scale snap step">
+                <option value="0.01">0.01</option>
+                <option value="0.05">0.05</option>
+                <option value="0.1" selected>0.1</option>
+                <option value="0.25">0.25</option>
+                <option value="0.5">0.5</option>
+                <option value="1">1</option>
               </select>
             </div>
             <div class="editor-empty-scene" data-role="empty-scene" hidden>

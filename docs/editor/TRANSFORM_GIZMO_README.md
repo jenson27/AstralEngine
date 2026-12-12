@@ -2,44 +2,45 @@
 
 ## Purpose
 
-The transform gizmo provides Move and Rotate tools for the selected entity in the active scene while the editor is in Edit mode. `EditorGizmoTarget` resolves the shared target, and `EditorTransformGizmoInput` connects pointer events to live transform edits. The tools do not provide scale or local-axis transforms. See [Editor Camera](EDITOR_CAMERA_README.md), [Graphics](../graphics/GRAPHICS_README.md), [Scene Grid](../graphics/SCENE_GRID_README.md), and [Inspector](INSPECTOR_README.md) for context.
+The transform gizmo provides Move, Rotate, and Scale tools for the selected entity in the active scene while the editor is in Edit mode. `EditorGizmoTarget` resolves the shared target, and `EditorTransformGizmoInput` connects pointer events to live transform edits. The Inspector remains the place to enter exact transform values. See [Editor Camera](EDITOR_CAMERA_README.md), [Graphics](../graphics/GRAPHICS_README.md), [Scene Grid](../graphics/SCENE_GRID_README.md), and [Inspector](INSPECTOR_README.md) for context.
 
 ## Main parts and responsibilities
 
 | Part | Responsibility |
 | --- | --- |
-| `EditorTransformToolState` | Stores the active Move or Rotate tool and notifies subscribers |
-| `EditorTransformToolControls` | Connects the tool buttons and W/E shortcuts to tool state |
-| `EditorGizmoTarget.Resolve()` | Resolves the selected entity, scene, camera, viewport dimensions, and `worldUnitsPerPixel` |
+| `EditorTransformToolState` | Stores the active Move, Rotate, or Scale tool and notifies subscribers |
+| `EditorTransformToolControls` | Connects the tool buttons and W/E/R shortcuts to tool state |
+| `EditorGizmoTarget.Resolve()` | Resolves the selected entity, scene, camera, viewport dimensions, `worldUnitsPerPixel`, and `worldRotation` |
 | `EditorMoveGizmo` | Computes world-axis arrow layout, hover, and move drag positions |
 | `EditorRotateGizmo` | Computes world-axis ring layout, hover, and rotation drag angles |
-| `gizmo-shared.js` | Shares gizmo sizing, world axes, hit distance, and axis validation |
+| `EditorScaleGizmo` | Computes local-axis handle and centre-cube layout, hover, and scale drag values |
+| `gizmo-shared.js` | Shares gizmo sizing, world axes, the identity orientation, the axis handle layout and hit test, the highlight rule, hit distance, and axis validation |
 | `EditorTransformGizmoInput` | Routes pointer and window events to the active gizmo and authoring session |
-| `EditorTransformDragSession` | Applies, commits, or cancels one live position or rotation edit |
-| `EditorTransformSnapSettings` | Stores the Snap toggle and rotation step in memory |
-| `EditorSnapControls` | Connects the Snap button and rotation-step selector to snap settings |
+| `EditorTransformDragSession` | Applies, commits, or cancels one live position, rotation, or scale edit |
+| `EditorTransformSnapSettings` | Stores the Snap toggle and rotation and scale steps in memory |
+| `EditorSnapControls` | Connects the Snap button and rotation and scale-step selectors to snap settings |
 | `EditorSceneAuthoringController.BeginTransformDrag()` | Starts a live transform edit for an entity |
-| `ReadEntityWorldPositionInto()` | Computes the selected entity's world position through its parent chain |
-| `WebGpuTransformGizmoRenderer` | Draws arrow or ring state on top of the scene |
+| `ReadEntityWorldPoseInto()` | Computes the selected entity's world position and rotation through its parent chain |
+| `WebGpuTransformGizmoRenderer` | Draws arrow, ring, and scale-handle state on top of the scene |
 | `GetCanvasWindow()` / `SetEventListeners()` | Validate the canvas window and manage viewport input listeners |
 
 ## Tools and shortcuts
 
-- The Move and Rotate buttons select their tool and expose the current choice through `aria-pressed`; the buttons are disabled outside Edit mode
-- `W` selects Move and `E` selects Rotate when Edit mode is active, the canvas has focus, the key is not repeated, no Ctrl, Meta, or Alt modifier is held, and no camera or gizmo drag is active
+- The Move, Rotate, and Scale buttons select their tool and expose the current choice through `aria-pressed`; the buttons are disabled outside Edit mode
+- `W` selects Move, `E` selects Rotate, and `R` selects Scale when Edit mode is active, the canvas has focus, the key is not repeated, no Ctrl, Meta, or Alt modifier is held, and no camera or gizmo drag is active
 - The shortcut handler prevents the key's default action only when those conditions pass
-- W also flies the camera during a right drag; the camera-drag check keeps that input separate from the Move shortcut
+- W and R also control fast camera movement during a right-button drag; the camera-drag check keeps those inputs separate from the tool shortcuts
 
 ## Adding a tool
 
-Add one value to `TransformTool`, one row to `TOOL_CONTROLS`, one button in `editor.html`, and one gizmo in the `gizmos` map in `src/editor/main.js`
+Add one value to `TransformTool`, one row to `TOOL_CONTROLS`, one button in `editor.html`, and one gizmo in the `gizmos` map in `src/editor/main.js`. Register any new geometry in `GIZMO_SHAPES` and set the gizmo to `null` in `DisposeEditor()`.
 
 ## Shared target and input
 
 - `EditorGizmoTarget.Resolve()` returns `null` unless the editor is in Edit mode, the selection belongs to the active scene and has a `Transform`, a scene camera exists, the canvas has positive dimensions, and the target is in front of the camera
-- On success, `Resolve()` returns a reused result with the scene, entity ID, world origin, camera, viewport dimensions, and `worldUnitsPerPixel`
-- `worldUnitsPerPixel` is the number of world units represented by one CSS pixel at the target depth; both gizmos use it to size their handles
-- Both gizmos use the same target object and world position
+- On success, `Resolve()` returns a reused result with the scene, entity ID, world origin and rotation, camera, viewport dimensions, and `worldUnitsPerPixel`
+- `worldUnitsPerPixel` is the number of world units represented by one CSS pixel at the target depth; all three gizmos use it to size their handles
+- All gizmos use the same target object and world position; Scale also uses its world rotation to orient its handles
 - `EditorTransformGizmoInput` sends pointer input to the gizmo selected by `EditorTransformToolState`
 - A drag starts on a left press without Alt over a visible handle; the input opens one authoring session and captures the pointer
 - Pointer release commits the edit. Escape, a right-button press, pointer cancellation, lost pointer capture, window blur, a tool or selection change, leaving Edit mode, or disposal cancels it
@@ -67,20 +68,32 @@ Add one value to `TransformTool`, one row to `TOOL_CONTROLS`, one button in `edi
 - Near ±90° on the Y Euler angle, X and Z can trade values because of gimbal lock. The represented rotation remains correct
 - Under a non-uniformly scaled parent, a child can turn around an axis slightly off the requested world axis because the parent rotation conversion does not include scale
 
+## Scale
+
+- The Scale gizmo has one handle along each of the entity's local X, Y, and Z axes, plus a centre cube. The handles turn with the entity's world rotation.
+- For an axis drag, the projected handle direction is normalized in screen space. The gizmo computes `factor = 1 + dot(pointer displacement, direction) / projected handle length`, then applies it to the selected scale component.
+- The centre cube uses the same factor formula with screen-up-right direction `(1/√2, -1/√2)` and a 100-pixel drag length: `factor = 1 + (dx/√2 - dy/√2) / 100`. It applies this factor to all three starting scale components.
+- Scale magnitude has a minimum of `0.01`. A drag preserves the starting sign for each axis, so mirrored axes stay mirrored. An axis that starts at exactly zero becomes positive and jumps to `0.01` when dragged.
+- Scale axes that a drag does not change keep their exact values; changed values are rounded to 12 significant digits.
+- With snapping enabled, axis drags snap the resulting scale magnitude to the Scale step. Centre-cube drags snap the common factor to the Scale step, then apply that factor to each starting component.
+- The gizmo is hidden for the active camera and every entity in its parent chain.
+- Under a non-uniformly scaled parent, handles use only the rotation part of the world pose. They can point slightly off the entity's true axes.
+- At the `0.01` minimum, a centre-cube drag can change the proportions because each component is clamped separately.
+
 ## Snapping
 
-- `EditorTransformSnapSettings` starts with snapping disabled and a rotation step of 15 degrees. The Grid size remains in `EditorSceneGridSettings`
-- The Snap button toggles snapping; the rotation-step selector offers 5°, 10°, 15°, 30°, 45°, and 90°. Both controls are disabled outside Edit mode and keep their in-memory values
+- `EditorTransformSnapSettings` starts with snapping disabled, a rotation step of 15 degrees, and a Scale step of `0.1`. The Grid size remains in `EditorSceneGridSettings`
+- The Snap button toggles snapping; the rotation-step selector offers 5°, 10°, 15°, 30°, 45°, and 90°, and the Scale step selector offers `0.01`, `0.05`, `0.1`, `0.25`, `0.5`, and `1`. These controls are disabled outside Edit mode and keep their in-memory values
 - Ctrl inverts the Snap toggle while dragging. When snapping is active, Move rounds the absolute world coordinate on the dragged axis to the nearest multiple of the scene grid cell size
 - Rotate converts the drag angle to degrees, rounds it to the selected step with `SnapToStep()`, then converts it back to radians
-- Move snapping uses the cell size even when the grid is hidden. Snapping does not apply to Inspector edits or scale
+- Scale axis drags snap the resulting component value; centre-cube drags snap the common factor
+- Move snapping uses the cell size even when the grid is hidden. Snapping does not apply to Inspector edits
 
 ## Current scope
 
 - Rotation uses world axes only. There is no view ring, free rotation, or local-axis rotation
 - Move has no plane handles or click-to-select behavior
-- Tool choice, the Snap toggle, and the rotation step are not saved
-- The Scale gizmo is not built
+- Tool choice, the Snap toggle, the rotation step, and the Scale step are not saved
 
 ## Source
 
@@ -88,6 +101,7 @@ Add one value to `TransformTool`, one row to `TOOL_CONTROLS`, one button in `edi
 - `src/editor/viewport/gizmo-shared.js`
 - `src/editor/viewport/editor-move-gizmo.js`
 - `src/editor/viewport/editor-rotate-gizmo.js`
+- `src/editor/viewport/editor-scale-gizmo.js`
 - `src/editor/viewport/editor-transform-gizmo-input.js`
 - `src/editor/viewport/viewport-input.js`
 - `src/editor/state/editor-transform-tool-state.js`
@@ -106,5 +120,7 @@ Add one value to `TransformTool`, one row to `TOOL_CONTROLS`, one button in `edi
 - `src/math/snap.js`
 - `src/graphics/primitives/arrow.js`
 - `src/graphics/primitives/ring.js`
+- `src/graphics/primitives/scale-handle.js`
+- `src/graphics/primitives/primitive-utils.js`
 - `src/graphics/webgpu/webgpu-transform-gizmo-renderer.js`
 - `src/graphics/shaders/transform-gizmo.wgsl`

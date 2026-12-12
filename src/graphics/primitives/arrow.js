@@ -3,28 +3,8 @@ import { CreateCylinderMesh } from "./cylinder.js";
 import {
     RequirePositiveNumber,
     RequireSegmentCount,
+    WriteStackedPart,
 } from "./primitive-utils.js";
-
-// Cylinder and cone vertices sit at ±height / 2. A vertex at 0 can result
-// from Float32 rounding of a tiny height, so keep the previous midpoint.
-function WritePart(target, offset, source, bottomY, topY, midpointOffset) {
-    for (let index = 0; index < source.length; index += 3) {
-        const sourceY = source[index + 1];
-        let y;
-
-        if (sourceY < 0) {
-            y = bottomY;
-        } else if (sourceY > 0) {
-            y = topY;
-        } else {
-            y = sourceY + midpointOffset;
-        }
-
-        target[offset + index] = source[index];
-        target[offset + index + 1] = y;
-        target[offset + index + 2] = source[index + 2];
-    }
-}
 
 export function CreateArrowPositions({
     shaftRadius = 0.02,
@@ -54,7 +34,7 @@ export function CreateArrowPositions({
     );
     const arrowTip = shaftLength + headLength;
 
-    WritePart(
+    WriteStackedPart(
         positions,
         0,
         shaftPositions,
@@ -62,7 +42,7 @@ export function CreateArrowPositions({
         shaftLength,
         shaftLength / 2,
     );
-    WritePart(
+    WriteStackedPart(
         positions,
         shaftPositions.length,
         headPositions,

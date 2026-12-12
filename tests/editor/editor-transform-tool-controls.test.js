@@ -87,7 +87,8 @@ function CreateHarness({ state = PlayModeState.Edit } = {}) {
     const rootElement = new FakeElement();
     const moveButton = new FakeElement("scene-tool-move");
     const rotateButton = new FakeElement("scene-tool-rotate");
-    rootElement.append(moveButton, rotateButton);
+    const scaleButton = new FakeElement("scene-tool-scale");
+    rootElement.append(moveButton, rotateButton, scaleButton);
     const toolState = new EditorTransformToolState();
     const playMode = CreatePlayMode(state);
     let inputBusy = false;
@@ -104,6 +105,7 @@ function CreateHarness({ state = PlayModeState.Edit } = {}) {
         moveButton,
         playMode,
         rotateButton,
+        scaleButton,
         rootElement,
         toolState,
         canvas,
@@ -141,15 +143,17 @@ test("constructor requires a button for every transform tool", () => {
     );
 });
 
-test("mount renders the active tool and enables both buttons in Edit", () => {
+test("mount renders the active tool and enables all buttons in Edit", () => {
     const harness = CreateHarness();
 
     harness.controls.Mount();
 
     assert.equal(harness.moveButton.getAttribute("aria-pressed"), "true");
     assert.equal(harness.rotateButton.getAttribute("aria-pressed"), "false");
+    assert.equal(harness.scaleButton.getAttribute("aria-pressed"), "false");
     assert.equal(harness.moveButton.disabled, false);
     assert.equal(harness.rotateButton.disabled, false);
+    assert.equal(harness.scaleButton.disabled, false);
 });
 
 test("button clicks change the active tool and pressed state", () => {
@@ -160,14 +164,22 @@ test("button clicks change the active tool and pressed state", () => {
     assert.equal(harness.toolState.ActiveTool, TransformTool.Rotate);
     assert.equal(harness.moveButton.getAttribute("aria-pressed"), "false");
     assert.equal(harness.rotateButton.getAttribute("aria-pressed"), "true");
+    assert.equal(harness.scaleButton.getAttribute("aria-pressed"), "false");
+
+    harness.scaleButton.Dispatch("click");
+    assert.equal(harness.toolState.ActiveTool, TransformTool.Scale);
+    assert.equal(harness.moveButton.getAttribute("aria-pressed"), "false");
+    assert.equal(harness.rotateButton.getAttribute("aria-pressed"), "false");
+    assert.equal(harness.scaleButton.getAttribute("aria-pressed"), "true");
 
     harness.moveButton.Dispatch("click");
     assert.equal(harness.toolState.ActiveTool, TransformTool.Move);
     assert.equal(harness.moveButton.getAttribute("aria-pressed"), "true");
     assert.equal(harness.rotateButton.getAttribute("aria-pressed"), "false");
+    assert.equal(harness.scaleButton.getAttribute("aria-pressed"), "false");
 });
 
-test("W and E select tools in focused Edit mode and prevent default", () => {
+test("W, E, and R select tools in focused Edit mode and prevent default", () => {
     const harness = CreateHarness();
     harness.controls.Mount();
     harness.toolState.SetActiveTool(TransformTool.Rotate);
@@ -179,6 +191,13 @@ test("W and E select tools in focused Edit mode and prevent default", () => {
     const rotateEvent = harness.window.Dispatch("keydown", { code: "KeyE" });
     assert.equal(harness.toolState.ActiveTool, TransformTool.Rotate);
     assert.equal(rotateEvent.defaultPrevented, true);
+
+    const scaleEvent = harness.window.Dispatch("keydown", { code: "KeyR" });
+    assert.equal(harness.toolState.ActiveTool, TransformTool.Scale);
+    assert.equal(scaleEvent.defaultPrevented, true);
+    assert.equal(harness.moveButton.getAttribute("aria-pressed"), "false");
+    assert.equal(harness.rotateButton.getAttribute("aria-pressed"), "false");
+    assert.equal(harness.scaleButton.getAttribute("aria-pressed"), "true");
     harness.controls.Dispose();
 });
 
@@ -189,9 +208,9 @@ for (const [description, options] of [
     ["Ctrl is held", { ctrlKey: true }],
     ["Meta is held", { metaKey: true }],
     ["Alt is held", { altKey: true }],
-    ["input is busy", { inputBusy: true }],
+    ["input is busy", { inputBusy: true, keyCode: "KeyR" }],
 ]) {
-    test(`W/E shortcuts are ignored when ${description}`, () => {
+    test(`W/E/R shortcuts are ignored when ${description}`, () => {
         const harness = CreateHarness({ state: options.state });
         harness.controls.Mount();
         if (options.focused === false) {
@@ -200,7 +219,7 @@ for (const [description, options] of [
         harness.setInputBusy(options.inputBusy ?? false);
 
         const event = harness.window.Dispatch("keydown", {
-            code: "KeyE",
+            code: options.keyCode ?? "KeyE",
             repeat: options.repeat ?? false,
             ctrlKey: options.ctrlKey ?? false,
             metaKey: options.metaKey ?? false,
@@ -223,17 +242,19 @@ test("Dispose removes the keydown listener", () => {
     assert.equal(harness.toolState.ActiveTool, TransformTool.Move);
 });
 
-test("both tool buttons disable outside Edit and enable again in Edit", () => {
+test("all tool buttons disable outside Edit and enable again in Edit", () => {
     const harness = CreateHarness();
     harness.controls.Mount();
 
     harness.playMode.SetState(PlayModeState.Playing);
     assert.equal(harness.moveButton.disabled, true);
     assert.equal(harness.rotateButton.disabled, true);
+    assert.equal(harness.scaleButton.disabled, true);
 
     harness.playMode.SetState(PlayModeState.Edit);
     assert.equal(harness.moveButton.disabled, false);
     assert.equal(harness.rotateButton.disabled, false);
+    assert.equal(harness.scaleButton.disabled, false);
 });
 
 test("Dispose removes click handlers and is safe twice", () => {

@@ -14,6 +14,11 @@ const TOOL_CONTROLS = Object.freeze([
         buttonRole: "scene-tool-rotate",
         keyCode: "KeyE",
     }),
+    Object.freeze({
+        tool: TransformTool.Scale,
+        buttonRole: "scene-tool-scale",
+        keyCode: "KeyR",
+    }),
 ]);
 
 function ValidateDependencies({

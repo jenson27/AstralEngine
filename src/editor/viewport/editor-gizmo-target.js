@@ -1,7 +1,8 @@
 import { Transform } from "../../components/transform.js";
+import { Quaternion } from "../../math/quaternion.js";
 import { Vector3 } from "../../math/vector3.js";
 import { PlayModeState } from "../scene/editor-play-mode-controller.js";
-import { ReadEntityWorldPositionInto } from "../scene/entity-world-position.js";
+import { ReadEntityWorldPoseInto } from "../scene/entity-world-position.js";
 
 const MIN_VIEW_DEPTH = 0.1;
 
@@ -72,6 +73,7 @@ export class EditorGizmoTarget {
             scene: null,
             entityId: null,
             origin: new Vector3(),
+            worldRotation: new Quaternion(),
             width: 0,
             height: 0,
             worldUnitsPerPixel: 0,
@@ -110,11 +112,12 @@ export class EditorGizmoTarget {
         }
 
         const result = this._result;
-        ReadEntityWorldPositionInto(
+        ReadEntityWorldPoseInto(
             scene.EntityManager,
             selection.entityId,
             transform,
             result.origin,
+            result.worldRotation,
         );
         const depth = camera.GetViewDepth(result.origin);
         if (depth < MIN_VIEW_DEPTH) {

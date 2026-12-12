@@ -12,12 +12,31 @@ function CleanEditorValue(value) {
     return Math.abs(value) < ZERO_EPSILON ? 0 : RemoveFloatNoise(value);
 }
 
+// Untouched axes keep their exact start value; changed axes are cleaned.
+function CleanChangedValue(value, startValue) {
+    return value === startValue ? startValue : CleanEditorValue(value);
+}
+
 // Cleans in degrees, using the Inspector's conversion, so snapped angles show whole degrees.
 function CleanRadians(radians) {
     return (CleanEditorValue((radians * 180) / Math.PI) * Math.PI) / 180;
 }
 
-// One session applies one kind of change: position or rotation.
+function AreTransformStatesEqual(left, right) {
+    return (
+        left.position.x === right.position.x &&
+        left.position.y === right.position.y &&
+        left.position.z === right.position.z &&
+        left.rotation.x === right.rotation.x &&
+        left.rotation.y === right.rotation.y &&
+        left.rotation.z === right.rotation.z &&
+        left.scale.x === right.scale.x &&
+        left.scale.y === right.scale.y &&
+        left.scale.z === right.scale.z
+    );
+}
+
+// One session applies one kind of change: position, rotation, or scale.
 export class EditorTransformDragSession {
     constructor({
         scene,
@@ -44,6 +63,7 @@ export class EditorTransformDragSession {
         this._onCommit = onCommit;
         this._worldPosition = new Vector3();
         this._position = new Vector3();
+        this._scale = new Vector3();
         this._axisRotation = new Quaternion();
         this._rotationScratch = new Quaternion();
         this._rotation = new Vector3();
@@ -83,6 +103,23 @@ export class EditorTransformDragSession {
             position: this._position,
             rotation: this._startState.rotation,
             scale: this._startState.scale,
+        });
+    }
+
+    UpdateScale(scale) {
+        if (this._finished) {
+            throw new Error("Transform drag has ended.");
+        }
+
+        this._scale.Set(
+            CleanChangedValue(scale.x, this._startState.scale.x),
+            CleanChangedValue(scale.y, this._startState.scale.y),
+            CleanChangedValue(scale.z, this._startState.scale.z),
+        );
+        this._scene.SetTransform(this._entityId, {
+            position: this._startState.position,
+            rotation: this._startState.rotation,
+            scale: this._scale,
         });
     }
 
@@ -146,14 +183,7 @@ export class EditorTransformDragSession {
         };
         // Release the busy count before recording, so history listeners see an idle editor.
         this._onEnd();
-        if (
-            endState.position.x !== this._startState.position.x ||
-            endState.position.y !== this._startState.position.y ||
-            endState.position.z !== this._startState.position.z ||
-            endState.rotation.x !== this._startState.rotation.x ||
-            endState.rotation.y !== this._startState.rotation.y ||
-            endState.rotation.z !== this._startState.rotation.z
-        ) {
+        if (!AreTransformStatesEqual(this._startState, endState)) {
             this._onCommit(this._startState, endState);
         }
     }

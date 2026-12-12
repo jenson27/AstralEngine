@@ -3,7 +3,6 @@ import test from "node:test";
 import { EditorCamera } from "../../src/editor/viewport/editor-camera.js";
 import { PlayModeState } from "../../src/editor/scene/editor-play-mode-controller.js";
 import { Transform } from "../../src/components/transform.js";
-import { Matrix4 } from "../../src/math/matrix4.js";
 import { Vector2 } from "../../src/math/vector2.js";
 import { Vector3 } from "../../src/math/vector3.js";
 import { EditorGizmoTarget } from "../../src/editor/viewport/editor-gizmo-target.js";
@@ -17,14 +16,8 @@ function CreateFixture({
         pitch: 0,
     }),
 } = {}) {
-    let transform = {
-        position: position.Clone(),
-        WorldMatrix: Matrix4.FromTRS(
-            position,
-            new Vector3(),
-            new Vector3(1, 1, 1),
-        ),
-    };
+    let transform = new Transform();
+    transform.position.CopyFrom(position);
     const scene = {
         EntityManager: {
             GetComponent(_entityId, componentType) {

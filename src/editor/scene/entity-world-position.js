@@ -75,18 +75,31 @@ export function ComputeParentWorldInto(entityManager, entityId, out) {
     return true;
 }
 
-export function ReadEntityWorldPositionInto(
+export function ReadEntityWorldPoseInto(
     entityManager,
     entityId,
     transform,
-    out,
+    outPosition,
+    outRotation,
 ) {
     if (!ComputeParentWorldInto(entityManager, entityId, READ_PARENT_WORLD)) {
-        return out.CopyFrom(transform.position);
+        outPosition.CopyFrom(transform.position);
+        Quaternion.FromEulerInto(transform.rotation, outRotation);
+        return outPosition;
     }
 
-    READ_PARENT_WORLD.linear.TransformVectorInto(transform.position, out);
-    return out.AddInto(READ_PARENT_WORLD.translation, out);
+    READ_PARENT_WORLD.linear.TransformVectorInto(
+        transform.position,
+        outPosition,
+    );
+    outPosition.AddInto(READ_PARENT_WORLD.translation, outPosition);
+
+    Quaternion.FromEulerInto(transform.rotation, READ_LOCAL_ROTATION);
+    READ_PARENT_WORLD.rotation.MultiplyInto(
+        READ_LOCAL_ROTATION,
+        outRotation,
+    );
+    return outPosition;
 }
 
 const PARENT_CHAIN_SCRATCH = [];
@@ -94,3 +107,4 @@ const ROTATION_SCRATCH = new Quaternion();
 const LOCAL_LINEAR_SCRATCH = new Matrix3();
 const TRANSLATION_SCRATCH = new Vector3();
 const READ_PARENT_WORLD = CreateParentWorld();
+const READ_LOCAL_ROTATION = new Quaternion();

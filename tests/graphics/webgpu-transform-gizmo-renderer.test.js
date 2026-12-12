@@ -1,12 +1,28 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { CreateArrowPositions } from "../../src/graphics/primitives/arrow.js";
 import { CreateRingPositions } from "../../src/graphics/primitives/ring.js";
 import {
+    CreateCenterCubePositions,
+    CreateScaleHandlePositions,
+} from "../../src/graphics/primitives/scale-handle.js";
+import {
     WebGpuTransformGizmoRenderer,
 } from "../../src/graphics/webgpu/webgpu-transform-gizmo-renderer.js";
 import { Matrix4 } from "../../src/math/matrix4.js";
+import { Matrix3 } from "../../src/math/matrix3.js";
 import { Vector3 } from "../../src/math/vector3.js";
+
+test("transform gizmo shader declares orientation and four colour slots", async () => {
+    const shader = await readFile(
+        new URL("../../src/graphics/shaders/transform-gizmo.wgsl", import.meta.url),
+        "utf8",
+    );
+
+    assert.match(shader, /orientation/);
+    assert.match(shader, /array<vec4<f32>, 4>/);
+});
 
 function InstallWebGpuEnvironment(context) {
     const previous = new Map(
@@ -142,7 +158,7 @@ function CreateRenderPass(calls) {
     };
 }
 
-test("initialization creates and tracks three buffers and uploads both shapes", async (context) => {
+test("initialization creates and tracks four shape parts", async (context) => {
     const environment = InstallWebGpuEnvironment(context);
     const { memoryTokens, renderer } = CreateRenderer(environment);
 
@@ -150,9 +166,11 @@ test("initialization creates and tracks three buffers and uploads both shapes", 
 
     const arrowPositions = CreateArrowPositions();
     const ringPositions = CreateRingPositions();
+    const scalePositions = CreateScaleHandlePositions();
+    const centerPositions = CreateCenterCubePositions();
     assert.deepEqual(environment.bufferDescriptors, [
         {
-            size: 208,
+            size: 272,
             usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
         },
         {
@@ -163,9 +181,17 @@ test("initialization creates and tracks three buffers and uploads both shapes", 
             size: ringPositions.byteLength,
             usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
         },
+        {
+            size: scalePositions.byteLength,
+            usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+        },
+        {
+            size: centerPositions.byteLength,
+            usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+        },
     ]);
     assert.deepEqual(environment.trackCalls, [
-        ["Transform gizmo frame uniform buffer", "GPUBuffer", 208],
+        ["Transform gizmo frame uniform buffer", "GPUBuffer", 272],
         [
             "Transform gizmo arrow vertex buffer",
             "GPUBuffer",
@@ -176,8 +202,18 @@ test("initialization creates and tracks three buffers and uploads both shapes", 
             "GPUBuffer",
             ringPositions.byteLength,
         ],
+        [
+            "Transform gizmo scale vertex buffer",
+            "GPUBuffer",
+            scalePositions.byteLength,
+        ],
+        [
+            "Transform gizmo scale center vertex buffer",
+            "GPUBuffer",
+            centerPositions.byteLength,
+        ],
     ]);
-    assert.equal(environment.writeCalls.length, 2);
+    assert.equal(environment.writeCalls.length, 4);
     assert.equal(environment.writeCalls[0].buffer, environment.buffers[1]);
     assert.equal(environment.writeCalls[0].offset, 0);
     assert.deepEqual(
@@ -189,6 +225,16 @@ test("initialization creates and tracks three buffers and uploads both shapes", 
         Array.from(environment.writeCalls[1].data),
         Array.from(ringPositions),
     );
+    assert.equal(environment.writeCalls[2].buffer, environment.buffers[3]);
+    assert.deepEqual(
+        Array.from(environment.writeCalls[2].data),
+        Array.from(scalePositions),
+    );
+    assert.equal(environment.writeCalls[3].buffer, environment.buffers[4]);
+    assert.deepEqual(
+        Array.from(environment.writeCalls[3].data),
+        Array.from(centerPositions),
+    );
     assert.deepEqual(environment.bindGroupDescriptors, [
         {
             layout: environment.frameBindGroupLayout,
@@ -197,7 +243,7 @@ test("initialization creates and tracks three buffers and uploads both shapes", 
                     binding: 0,
                     resource: {
                         buffer: environment.buffers[0],
-                        size: 208,
+                        size: 272,
                     },
                 },
             ],
@@ -205,7 +251,7 @@ test("initialization creates and tracks three buffers and uploads both shapes", 
     ]);
 
     renderer.Dispose();
-    assert.equal(memoryTokens.length, 3);
+    assert.equal(memoryTokens.length, 5);
 });
 
 test("initialization rejects an aborted signal before creating buffers", async (context) => {
@@ -224,7 +270,7 @@ test("initialization rejects an aborted signal before creating buffers", async (
     assert.deepEqual(environment.bufferDescriptors, []);
 });
 
-test("dispose destroys the uniform and both shape buffers", async (context) => {
+test("dispose destroys the uniform and all shape parts", async (context) => {
     const environment = InstallWebGpuEnvironment(context);
     const { memoryTokens, renderer } = CreateRenderer(environment);
     await renderer.Initialize();
@@ -235,6 +281,8 @@ test("dispose destroys the uniform and both shape buffers", async (context) => {
         [environment.buffers[0], memoryTokens[0]],
         [environment.buffers[1], memoryTokens[1]],
         [environment.buffers[2], memoryTokens[2]],
+        [environment.buffers[3], memoryTokens[3]],
+        [environment.buffers[4], memoryTokens[4]],
     ]);
 });
 
@@ -263,8 +311,6 @@ test("dispose cleans up after partial initialization", async (context) => {
     assert.doesNotThrow(() => renderer.Dispose());
     assert.deepEqual(environment.destroyCalls, [
         [environment.buffers[0], memoryTokens[0]],
-        [null, null],
-        [null, null],
     ]);
 });
 
@@ -309,7 +355,7 @@ test("a null draw state hides the gizmo", async (context) => {
     renderer.Draw(CreateRenderPass(calls));
 
     assert.equal(sourceCalls, 1);
-    assert.equal(environment.writeCalls.length, 2);
+    assert.equal(environment.writeCalls.length, 4);
     assert.deepEqual(calls, []);
 });
 
@@ -322,6 +368,7 @@ test("frame data is uploaded and axes draw farthest first", async (context) => {
     renderer.SetSource(() => ({
         shape: "arrow",
         origin: new Vector3(1, 2, 3),
+        orientation: Matrix3.Identity(),
         axisLength: 0.5,
         visibleAxes: [true, true, true],
         highlightedAxis: 1,
@@ -335,8 +382,8 @@ test("frame data is uploaded and axes draw farthest first", async (context) => {
     const calls = [];
     renderer.Draw(CreateRenderPass(calls));
 
-    assert.equal(environment.writeCalls.length, 3);
-    const frame = environment.writeCalls[2].data;
+    assert.equal(environment.writeCalls.length, 5);
+    const frame = environment.writeCalls[4].data;
     assert.deepEqual(Array.from(frame.slice(0, 16)), viewValues);
     assert.deepEqual(Array.from(frame.slice(16, 32)), projectionValues);
     assert.deepEqual(Array.from(frame.slice(32, 36)), [1, 2, 3, 0.5]);
@@ -349,7 +396,7 @@ test("frame data is uploaded and axes draw farthest first", async (context) => {
     assert.deepEqual(Array.from(frame.slice(44, 48)), [
         Math.fround(0.3), 0.5, Math.fround(0.95), 1,
     ]);
-    assert.deepEqual(Array.from(frame.slice(48, 52)), [10, 0, 0, 0]);
+    assert.deepEqual(Array.from(frame.slice(52, 56)), [10, 0, 0, 0]);
 
     assert.deepEqual(calls.slice(0, 3), [
         ["setPipeline", environment.pipeline],
@@ -364,6 +411,37 @@ test("frame data is uploaded and axes draw farthest first", async (context) => {
     ]);
 });
 
+test("frame uniforms include identity orientation and centre highlight", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const { renderer } = CreateRenderer(environment);
+    await renderer.Initialize();
+    renderer.SetSource(() => ({
+        shape: "arrow",
+        origin: new Vector3(),
+        orientation: Matrix3.Identity(),
+        axisLength: 1,
+        visibleAxes: [false, false, false],
+        highlightedAxis: 3,
+    }));
+
+    renderer.SetFrame(
+        Matrix4.Identity(),
+        Matrix4.Identity(),
+        new Vector3(),
+    );
+
+    const frame = environment.writeCalls.at(-1).data;
+    assert.equal(frame.length, 68);
+    assert.deepEqual(Array.from(frame.slice(56, 68)), [
+        1, 0, 0, 0,
+        0, 1, 0, 0,
+        0, 0, 1, 0,
+    ]);
+    assert.deepEqual(Array.from(frame.slice(48, 52)), [
+        1, Math.fround(0.85), Math.fround(0.2), 1,
+    ]);
+});
+
 test("equal X and Y sort keys keep X first and Z draws last", async (context) => {
     const environment = InstallWebGpuEnvironment(context);
     const { renderer } = CreateRenderer(environment);
@@ -371,6 +449,7 @@ test("equal X and Y sort keys keep X first and Z draws last", async (context) =>
     renderer.SetSource(() => ({
         shape: "arrow",
         origin: new Vector3(0, 0, 0),
+        orientation: Matrix3.Identity(),
         axisLength: 1,
         visibleAxes: [true, true, true],
         highlightedAxis: null,
@@ -388,6 +467,35 @@ test("equal X and Y sort keys keep X first and Z draws last", async (context) =>
     assert.deepEqual(draws.map((call) => call[4]), [0, 1, 2]);
 });
 
+test("axis draw order follows the rotated orientation columns", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const { renderer } = CreateRenderer(environment);
+    await renderer.Initialize();
+    renderer.SetSource(() => ({
+        shape: "arrow",
+        origin: new Vector3(),
+        orientation: Matrix3.FromArray([
+            0, 0, -1,
+            0, 1, 0,
+            1, 0, 0,
+        ]),
+        axisLength: 1,
+        visibleAxes: [true, true, true],
+        highlightedAxis: null,
+    }));
+    const calls = [];
+
+    renderer.SetFrame(
+        Matrix4.Identity(),
+        Matrix4.Identity(),
+        new Vector3(10, 0, 1),
+    );
+    renderer.Draw(CreateRenderPass(calls));
+
+    const draws = calls.filter(([name]) => name === "draw");
+    assert.deepEqual(draws.map((call) => call[4]), [0, 1, 2]);
+});
+
 test("hidden axes are omitted and an all hidden frame does not draw", async (context) => {
     const environment = InstallWebGpuEnvironment(context);
     const { renderer } = CreateRenderer(environment);
@@ -395,6 +503,7 @@ test("hidden axes are omitted and an all hidden frame does not draw", async (con
     const state = {
         shape: "arrow",
         origin: new Vector3(),
+        orientation: Matrix3.Identity(),
         axisLength: 1,
         visibleAxes: [true, false, true],
         highlightedAxis: null,
@@ -447,6 +556,7 @@ test("clearing the frame prevents later draws", async (context) => {
     renderer.SetSource(() => ({
         shape: "arrow",
         origin: new Vector3(),
+        orientation: Matrix3.Identity(),
         axisLength: 1,
         visibleAxes: [true, false, false],
         highlightedAxis: null,
@@ -473,6 +583,7 @@ test("ring states upload the camera clip flag and draw from the ring buffer", as
     renderer.SetSource(() => ({
         shape: "ring",
         origin: new Vector3(1, 2, 3),
+        orientation: Matrix3.Identity(),
         axisLength: 0.5,
         visibleAxes: [true, false, false],
         highlightedAxis: null,
@@ -488,7 +599,7 @@ test("ring states upload the camera clip flag and draw from the ring buffer", as
     renderer.Draw(CreateRenderPass(calls));
 
     assert.deepEqual(
-        Array.from(environment.writeCalls[2].data.slice(48, 52)),
+        Array.from(environment.writeCalls[4].data.slice(52, 56)),
         [4, 5, 6, 1],
     );
     assert.deepEqual(calls.slice(0, 3), [
@@ -500,6 +611,75 @@ test("ring states upload the camera clip flag and draw from the ring buffer", as
         calls.filter(([name]) => name === "draw"),
         [["draw", CreateRingPositions().length / 3, 1, 0, 0]],
     );
+});
+
+test("scale states draw three axes and then the centre part", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const { renderer } = CreateRenderer(environment);
+    await renderer.Initialize();
+    const scalePositions = CreateScaleHandlePositions();
+    const centerPositions = CreateCenterCubePositions();
+    renderer.SetSource(() => ({
+        shape: "scale",
+        origin: new Vector3(),
+        orientation: Matrix3.Identity(),
+        axisLength: 1,
+        visibleAxes: [true, true, true, true],
+        highlightedAxis: null,
+    }));
+    const calls = [];
+
+    renderer.SetFrame(
+        Matrix4.Identity(),
+        Matrix4.Identity(),
+        new Vector3(),
+    );
+    renderer.Draw(CreateRenderPass(calls));
+
+    assert.deepEqual(calls, [
+        ["setPipeline", environment.pipeline],
+        ["setBindGroup", 0, environment.frameBindGroup],
+        ["setVertexBuffer", 0, environment.buffers[3]],
+        ["draw", scalePositions.length / 3, 1, 0, 0],
+        ["draw", scalePositions.length / 3, 1, 0, 1],
+        ["draw", scalePositions.length / 3, 1, 0, 2],
+        ["setVertexBuffer", 0, environment.buffers[4]],
+        ["draw", centerPositions.length / 3, 1, 0, 3],
+    ]);
+});
+
+test("a draw state without orientation is logged once and draws nothing", async (context) => {
+    const environment = InstallWebGpuEnvironment(context);
+    const errors = [];
+    const { renderer } = CreateRenderer(environment, {
+        Error(...args) {
+            errors.push(args);
+        },
+    });
+    await renderer.Initialize();
+    let sourceCalls = 0;
+    renderer.SetSource(() => {
+        sourceCalls += 1;
+        return {
+            shape: "arrow",
+            origin: new Vector3(),
+            axisLength: 1,
+            visibleAxes: [true, true, true],
+            highlightedAxis: null,
+        };
+    });
+    const identity = Matrix4.Identity();
+    const calls = [];
+
+    renderer.SetFrame(identity, identity, new Vector3());
+    renderer.Draw(CreateRenderPass(calls));
+    renderer.SetFrame(identity, identity, new Vector3());
+
+    assert.equal(sourceCalls, 1);
+    assert.deepEqual(errors, [[
+        "Transform gizmo draw state has no orientation.",
+    ]]);
+    assert.deepEqual(calls, []);
 });
 
 test("an unknown shape is logged once, clears the source, and draws nothing", async (context) => {

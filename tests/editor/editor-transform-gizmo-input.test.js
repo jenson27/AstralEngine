@@ -198,9 +198,39 @@ function CreateHarness({
             rotateEndDragCount += 1;
         },
     };
+    const scaleHoveredAxes = [];
+    const scaleBeginDragCalls = [];
+    const scaleUpdateDragCalls = [];
+    let scaleEndDragCount = 0;
+    const scaleGizmo = {
+        hitAxis,
+        hitTests: [],
+        GetDrawState() {
+            return null;
+        },
+        HitTest(screenX, screenY) {
+            this.hitTests.push([screenX, screenY]);
+            return this.hitAxis;
+        },
+        SetHoveredAxis(axis) {
+            scaleHoveredAxes.push(axis);
+        },
+        BeginDrag(...args) {
+            scaleBeginDragCalls.push(args);
+            return beginDragResult;
+        },
+        EditLabel: "Fake Scale Gizmo",
+        UpdateDrag(...args) {
+            scaleUpdateDragCalls.push(args);
+        },
+        EndDrag() {
+            scaleEndDragCount += 1;
+        },
+    };
     const gizmos = {
         [TransformTool.Move]: gizmo,
         [TransformTool.Rotate]: rotateGizmo,
+        [TransformTool.Scale]: scaleGizmo,
     };
     const toolState = new EditorTransformToolState();
     const sessions = [];
@@ -269,14 +299,21 @@ function CreateHarness({
         gizmo,
         gizmos,
         rotateGizmo,
+        scaleGizmo,
         toolState,
         beginDragCalls,
         updateDragCalls,
         rotateBeginDragCalls,
         rotateUpdateDragCalls,
         rotateHoveredAxes,
+        scaleBeginDragCalls,
+        scaleUpdateDragCalls,
+        scaleHoveredAxes,
         get rotateEndDragCount() {
             return rotateEndDragCount;
+        },
+        get scaleEndDragCount() {
+            return scaleEndDragCount;
         },
         get endDragCount() {
             return endDragCount;
@@ -342,7 +379,39 @@ test("pointer events route to the active Rotate gizmo", () => {
     harness.input.Dispose();
 });
 
-test("a tool change cancels the drag and clears hover on both gizmos", () => {
+test("pointer events route to the active Scale gizmo", () => {
+    const harness = CreateHarness();
+    harness.toolState.SetActiveTool(TransformTool.Scale);
+    harness.input.Mount();
+
+    harness.canvas.Dispatch("pointermove", {
+        buttons: 0,
+        offsetX: 14,
+        offsetY: 25,
+    });
+    harness.canvas.Dispatch("pointerdown", {
+        pointerId: 4,
+        button: 0,
+        altKey: false,
+        offsetX: 14,
+        offsetY: 25,
+    });
+    harness.canvas.Dispatch("pointermove", {
+        pointerId: 4,
+        buttons: 1,
+        offsetX: 18,
+        offsetY: 27,
+    });
+
+    assert.deepEqual(harness.scaleGizmo.hitTests, [[14, 25], [14, 25]]);
+    assert.deepEqual(harness.scaleBeginDragCalls, [[1, 14, 25]]);
+    assert.equal(harness.authoring.beginCalls[0][2], "Fake Scale Gizmo");
+    assert.equal(harness.scaleUpdateDragCalls.length, 1);
+    assert.equal(harness.updateDragCalls.length, 0);
+    harness.input.Dispose();
+});
+
+test("a tool change cancels the drag and clears hover on all gizmos", () => {
     const harness = CreateHarness();
     harness.input.Mount();
     harness.canvas.Dispatch("pointermove", {
@@ -365,14 +434,15 @@ test("a tool change cancels the drag and clears hover on both gizmos", () => {
     assert.equal(harness.endDragCount, 1);
     assert.deepEqual(harness.hoveredAxes, [1, null]);
     assert.deepEqual(harness.rotateHoveredAxes, [null]);
+    assert.deepEqual(harness.scaleHoveredAxes, [null]);
     harness.input.Dispose();
 });
 
-test("W and E shortcuts are not handled by gizmo input", () => {
+test("W, E, and R shortcuts are not handled by gizmo input", () => {
     const harness = CreateHarness();
     harness.input.Mount();
 
-    for (const code of ["KeyW", "KeyE"]) {
+    for (const code of ["KeyW", "KeyE", "KeyR"]) {
         const event = harness.window.Dispatch("keydown", {
             code,
             target: harness.canvas,
