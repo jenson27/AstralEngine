@@ -68,6 +68,7 @@ function CreateHarness({
     const sceneManager = { ActiveScene: scene };
     const picks = [];
     const selections = [];
+    const clears = [];
     const errors = [];
     let pendingPickError = pickError;
     let pendingSelectError = selectError;
@@ -97,6 +98,10 @@ function CreateHarness({
             selections.push(args);
             currentSelection = { scene: args[0], entityId: args[1] };
         },
+        Clear() {
+            clears.push(currentSelection);
+            currentSelection = null;
+        },
     };
     const playMode = { State: state };
     const input = new EditorViewportSelectInput({
@@ -117,6 +122,7 @@ function CreateHarness({
 
     return {
         canvas,
+        clears,
         errors,
         input,
         picks,
@@ -174,6 +180,7 @@ test("a release more than four pixels away does not select", (t) => {
 
     assert.deepEqual(harness.picks, []);
     assert.deepEqual(harness.selections, []);
+    assert.deepEqual(harness.clears, []);
 });
 
 test("movement beyond four pixels cancels even if the pointer returns", (t) => {
@@ -200,6 +207,33 @@ test("movement beyond four pixels cancels even if the pointer returns", (t) => {
 
     assert.deepEqual(harness.picks, []);
     assert.deepEqual(harness.selections, []);
+});
+
+test("a drag over empty space keeps the current selection", (t) => {
+    const harness = CreateHarness({ pickResult: null });
+    t.after(() => harness.input.Dispose());
+    harness.canvas.Dispatch("pointerdown", {
+        pointerId: 1,
+        button: 0,
+        altKey: false,
+        offsetX: 100,
+        offsetY: 100,
+    });
+    harness.canvas.Dispatch("pointermove", {
+        pointerId: 1,
+        offsetX: 105,
+        offsetY: 100,
+    });
+
+    harness.canvas.Dispatch("pointerup", {
+        pointerId: 1,
+        offsetX: 105,
+        offsetY: 100,
+    });
+
+    assert.deepEqual(harness.picks, []);
+    assert.strictEqual(harness.selection.Current, harness.existingSelection);
+    assert.deepEqual(harness.clears, []);
 });
 
 test("movement of exactly four pixels cancels the click", (t) => {
@@ -241,30 +275,38 @@ for (const [caseName, harnessOptions, clickOptions] of ignoredClickCases) {
 
         assert.deepEqual(harness.picks, []);
         assert.deepEqual(harness.selections, []);
+        assert.deepEqual(harness.clears, []);
+        assert.strictEqual(harness.selection.Current, harness.existingSelection);
     });
 }
 
-test("a miss leaves the current selection unchanged", (t) => {
+test("a miss clears the current selection", (t) => {
     const harness = CreateHarness({ pickResult: null });
     t.after(() => harness.input.Dispose());
 
     DispatchClick(harness.canvas);
 
-    assert.strictEqual(harness.selection.Current, harness.existingSelection);
+    assert.equal(harness.selection.Current, null);
+    assert.deepEqual(harness.clears, [harness.existingSelection]);
     assert.deepEqual(harness.selections, []);
 });
 
-test("a throwing picker is logged and the input handles the next click", (t) => {
+test("a throwing picker is logged, keeps selection, and handles the next click", (t) => {
     const error = new Error("pick failed");
     const harness = CreateHarness({ pickError: error });
     t.after(() => harness.input.Dispose());
 
     DispatchClick(harness.canvas, { pointerId: 1 });
-    DispatchClick(harness.canvas, { pointerId: 2 });
 
     assert.equal(harness.errors.length, 1);
     assert.equal(harness.errors[0][0], "Viewport selection failed.");
     assert.strictEqual(harness.errors[0][1], error);
+    assert.strictEqual(harness.selection.Current, harness.existingSelection);
+    assert.deepEqual(harness.clears, []);
+    assert.deepEqual(harness.selections, []);
+
+    DispatchClick(harness.canvas, { pointerId: 2 });
+
     assert.deepEqual(harness.selections, [[harness.scene, "entity-1"]]);
 });
 
@@ -486,7 +528,7 @@ test("constructor checks its dependencies by shape", (t) => {
     const dependencies = {
         canvas: harness.canvas,
         picker: { Pick() {} },
-        selection: { Select() {} },
+        selection: { Select() {}, Clear() {} },
         sceneManager: { ActiveScene: harness.scene },
         playMode: { State: PlayModeState.Edit },
         hitsGizmo() {
@@ -498,6 +540,7 @@ test("constructor checks its dependencies by shape", (t) => {
         { ...dependencies, canvas: {} },
         { ...dependencies, picker: {} },
         { ...dependencies, selection: {} },
+        { ...dependencies, selection: { Select() {} } },
         { ...dependencies, sceneManager: {} },
         { ...dependencies, playMode: {} },
         { ...dependencies, hitsGizmo: null },

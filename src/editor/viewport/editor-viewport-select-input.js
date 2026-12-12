@@ -32,7 +32,11 @@ function ValidateDependencies({
     if (!picker || typeof picker.Pick !== "function") {
         throw new TypeError("EditorViewportSelectInput requires a picker.");
     }
-    if (!selection || typeof selection.Select !== "function") {
+    if (
+        !selection ||
+        typeof selection.Select !== "function" ||
+        typeof selection.Clear !== "function"
+    ) {
         throw new TypeError("EditorViewportSelectInput requires a selection.");
     }
     if (
@@ -193,24 +197,27 @@ export class EditorViewportSelectInput {
                 !this._isMultiPointerGesture &&
                 IsWithinClickTolerance(press, event.offsetX, event.offsetY)
             ) {
-                try {
-                    const entityId = this._picker.Pick(
-                        event.offsetX,
-                        event.offsetY,
-                    );
-                    if (entityId !== null) {
-                        this._selection.Select(
-                            this._sceneManager.ActiveScene,
-                            entityId,
-                        );
-                    }
-                } catch (error) {
-                    this._logger.Error("Viewport selection failed.", error);
-                }
+                this._SelectAt(event.offsetX, event.offsetY);
             }
         }
 
         this._ResetMultiPointerGestureIfIdle();
+    }
+
+    _SelectAt(x, y) {
+        try {
+            const entityId = this._picker.Pick(x, y);
+            if (entityId !== null) {
+                this._selection.Select(
+                    this._sceneManager.ActiveScene,
+                    entityId,
+                );
+            } else {
+                this._selection.Clear();
+            }
+        } catch (error) {
+            this._logger.Error("Viewport selection failed.", error);
+        }
     }
 
     // Also runs on pointerleave: the canvas does not capture the pointer, so a release outside it never arrives.

@@ -48,7 +48,6 @@ export class SceneHierarchyPanel {
         this._lastStructureRevision = null;
         this._lastEntityNameRevision = null;
         this._lastEntityStateRevision = null;
-        this._lastActiveCameraEntityId = undefined;
         this._lastSceneName = undefined;
         this._lastSelection = undefined;
         this._root.innerHTML = `
@@ -139,9 +138,8 @@ export class SceneHierarchyPanel {
             return;
         }
 
-        const entityButton = event.target.closest("[data-entity-id]");
-
-        if (!entityButton || !this._root.contains(entityButton)) {
+        const toolbar = event.target.closest(".hierarchy-toolbar");
+        if (toolbar && this._root.contains(toolbar)) {
             return;
         }
 
@@ -150,7 +148,14 @@ export class SceneHierarchyPanel {
             return;
         }
 
-        this._selection.Select(scene, entityButton.dataset.entityId);
+        const entityButton = event.target.closest("[data-entity-id]");
+        if (entityButton && this._root.contains(entityButton)) {
+            this._selection.Select(scene, entityButton.dataset.entityId);
+        } else {
+            // A click on empty panel space clears the selection.
+            this._selection.Clear();
+        }
+
         this._Refresh();
     }
 
@@ -197,23 +202,21 @@ export class SceneHierarchyPanel {
         return { entityIdSet, childrenByParentId, rootEntityIds };
     }
 
-    _KeepSelectionValid(entityIdSet, activeCameraEntityId, scene) {
+    _ClearStaleSelection(entityIdSet, scene) {
+        // Never selects anything on its own; an empty selection stays empty.
         const selection = this._selection.Current;
+        if (selection === null) {
+            return;
+        }
+
         if (
-            selection?.scene === scene &&
+            selection.scene === scene &&
             entityIdSet.has(selection.entityId)
         ) {
             return;
         }
 
-        const fallbackEntityId = entityIdSet.has(activeCameraEntityId)
-            ? activeCameraEntityId
-            : null;
-        if (fallbackEntityId) {
-            this._selection.Select(scene, fallbackEntityId);
-        } else {
-            this._selection.Clear();
-        }
+        this._selection.Clear();
     }
 
     _CreateEntityItem(entityManager, entityId, depth) {
@@ -289,7 +292,6 @@ export class SceneHierarchyPanel {
         this._lastStructureRevision = null;
         this._lastEntityNameRevision = null;
         this._lastEntityStateRevision = null;
-        this._lastActiveCameraEntityId = undefined;
         this._lastSceneName = undefined;
         this._lastSelection = null;
     }
@@ -300,9 +302,8 @@ export class SceneHierarchyPanel {
             this._lastStructureRevision === entityManager.StructuralRevision &&
             this._lastEntityNameRevision === entityManager.EntityNameRevision &&
             this._lastEntityStateRevision === entityManager.EntityStateRevision &&
-            this._lastActiveCameraEntityId === scene.ActiveCameraEntityId &&
             this._lastSceneName === scene.Name &&
-            this._lastSelection === this._GetSelectedEntityId(scene)
+            this._lastSelection === this._selection.Current
         );
     }
 
@@ -324,9 +325,8 @@ export class SceneHierarchyPanel {
         this._lastStructureRevision = entityManager.StructuralRevision;
         this._lastEntityNameRevision = entityManager.EntityNameRevision;
         this._lastEntityStateRevision = entityManager.EntityStateRevision;
-        this._lastActiveCameraEntityId = scene.ActiveCameraEntityId;
         this._lastSceneName = scene.Name;
-        this._lastSelection = this._GetSelectedEntityId(scene);
+        this._lastSelection = this._selection.Current;
     }
 
     _Refresh() {
@@ -367,11 +367,7 @@ export class SceneHierarchyPanel {
         const hierarchy = this._BuildHierarchy(entityManager, entityIds);
 
         sceneName.textContent = scene.Name;
-        this._KeepSelectionValid(
-            hierarchy.entityIdSet,
-            scene.ActiveCameraEntityId,
-            scene,
-        );
+        this._ClearStaleSelection(hierarchy.entityIdSet, scene);
         entityList.replaceChildren(
             this._RenderEntityTree(
                 entityManager,

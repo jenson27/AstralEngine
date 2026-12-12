@@ -11,7 +11,7 @@ Viewport selection turns a short left click into a selection in Edit mode. `Edit
 | `EditorViewportSelectInput` / `Mount()` / `Dispose()` | Add and remove click, movement, cancellation, and blur listeners |
 | `EditorViewportPicker.Pick()` | Cast a camera ray and return the nearest hit entity, or `null` |
 | `GetBillboardCameraAxes()` / `ComputeSpriteBillboard()` | Return the shared camera axes and billboard rectangle data used by rendering |
-| `SceneHierarchyPanel` | Refresh the hierarchy after selection and scroll the selected row into view |
+| `SceneHierarchyPanel` | Refresh the hierarchy, scroll the selected row into view, and clear selection on an empty-area click |
 
 ## Click handling
 
@@ -21,8 +21,8 @@ Viewport selection turns a short left click into a selection in Edit mode. `Edit
 - A second eligible pointer cancels the pending click; selection resumes after all active pointers are released and a new click starts
 - Pointer cancel and window blur clear the pending click
 - The input does not prevent the browser default action or capture the pointer
-- On release, a hit selects that entity in the active scene
-- A `null` hit leaves the current selection unchanged; errors from picking or selecting are logged
+- On release, a hit selects that entity in the active scene; a `null` hit clears the current selection
+- Errors from picking or selecting are logged; a picking error leaves the current selection unchanged
 
 ## Pickable objects and hit order
 
@@ -44,7 +44,9 @@ The picker uses `ComputeSpriteBillboard()` and `GetBillboardCameraAxes()` from `
 
 ## Empty space and hierarchy behavior
 
-A click that hits no pickable object does not clear or change selection. When the Hierarchy has no valid selection for the active scene, it selects the active camera if that entity exists. Therefore, an empty-space click can leave the camera selected; the miss itself does not select the camera.
+A viewport click that misses a pickable object clears the current selection. `SceneHierarchyPanel` does not select the active camera. It keeps a selection only when the selected entity belongs to the active scene and exists there. A null selection stays null, and a stale selection is cleared.
+
+A click in Hierarchy space outside the toolbar and every entity row clears the selection. Clicks in the toolbar, including the scene-name label and Create button, do not clear the selection. Clicking an entity row selects that entity.
 
 When selection changes, the Hierarchy refreshes and scrolls the selected row into view using nearest scrolling. Its periodic refresh does not scroll the row.
 
@@ -54,7 +56,7 @@ Clicking a child selects that child directly. Picking does not select its parent
 
 - Cameras, lights, and entities without a supported renderer cannot be picked
 - Transparent sprite pixels count as hits
-- Empty-space clicks keep the current selection
+- Viewport misses clear the current selection; empty Hierarchy clicks clear it
 - Child hits select the child
 - Picking checks every mesh triangle after the bounds check, so dense meshes can take longer
 

@@ -8,6 +8,8 @@ import { ProfilerPanel } from "../../src/editor/panels/diagnostics/profiler/pane
 import { SceneHierarchyPanel } from "../../src/editor/panels/scene-hierarchy-panel.js";
 import { EditorSelection } from "../../src/editor/state/editor-selection.js";
 import { SetOptions } from "../../src/editor/panels/diagnostics/diagnostic-panel-utils.js";
+import { Camera } from "../../src/components/graphics/camera.js";
+import { Transform } from "../../src/components/transform.js";
 import { Scene } from "../../src/core/scene/scene.js";
 import { SceneManager } from "../../src/core/scene/scene-manager.js";
 
@@ -561,7 +563,11 @@ function CreateHierarchyFixture(context, { hidden = false } = {}) {
     InstallFakeDom(context);
     const intervals = StubIntervals();
     const scene = new Scene("Test Scene");
-    scene.EntityManager.CreateEntity("00000000-0000-4000-8000-000000000001", "Main Camera");
+    const cameraEntityId = "00000000-0000-4000-8000-000000000001";
+    scene.EntityManager.CreateEntity(cameraEntityId, "Main Camera");
+    scene.EntityManager.AddComponent(cameraEntityId, Transform, new Transform());
+    scene.EntityManager.AddComponent(cameraEntityId, Camera, new Camera());
+    scene.SetActiveCameraEntity(cameraEntityId);
     scene.Initialize();
     const sceneManager = {
         ActiveScene: scene,
@@ -570,10 +576,18 @@ function CreateHierarchyFixture(context, { hidden = false } = {}) {
     };
     const root = CreateRoot([
         ['[data-role="scene-name"]'],
+        ['[data-role="authoring-status"]'],
         ['[data-role="entities"]'],
         ['[data-role="empty"]'],
         ['[data-action="create-entity"]'],
     ]);
+    const toolbar = new FakeElement("div");
+    toolbar.className = "hierarchy-toolbar";
+    toolbar.append(
+        root.querySelector('[data-role="scene-name"]'),
+        root.querySelector('[data-action="create-entity"]'),
+    );
+    root._selectors.set(".hierarchy-toolbar", toolbar);
     const host = new FakeElement("section");
     host.hidden = hidden;
     host.append(root);
@@ -593,7 +607,7 @@ function CreateHierarchyFixture(context, { hidden = false } = {}) {
         panel.Dispose();
         intervals.restore();
     });
-    return { host, intervals, panel, root, scene, selection };
+    return { host, intervals, panel, root, scene, selection, cameraEntityId };
 }
 
 test("hierarchy refresh starts when a hidden panel is shown", (context) => {
@@ -627,6 +641,79 @@ test("hierarchy panel clears its interval on dispose", (context) => {
     panel.Dispose();
 
     assert.deepEqual(intervals.cleared, [intervalId]);
+});
+
+test("hierarchy keeps an empty selection empty with an active camera", (context) => {
+    const { intervals, selection } = CreateHierarchyFixture(context);
+
+    assert.equal(selection.Current, null);
+    intervals.started[0].callback();
+    assert.equal(selection.Current, null);
+});
+
+test("hierarchy clears a destroyed selection without selecting the active camera", (context) => {
+    const { intervals, scene, selection } = CreateHierarchyFixture(context);
+    const entityId = "00000000-0000-4000-8000-000000000002";
+
+    scene.EntityManager.CreateEntity(entityId, "Selected Entity");
+    selection.Select(scene, entityId);
+    scene.DestroyEntity(entityId);
+    scene.FixedUpdate(1 / 60, 1 / 60);
+    intervals.started[0].callback();
+
+    assert.equal(selection.Current, null);
+});
+
+test("hierarchy clears a selection from another scene", (context) => {
+    const { intervals, selection } = CreateHierarchyFixture(context);
+    const otherScene = new Scene("Other Scene");
+    const otherEntityId = "00000000-0000-4000-8000-000000000003";
+    otherScene.EntityManager.CreateEntity(otherEntityId, "Other Entity");
+    otherScene.Initialize();
+    context.after(() => otherScene.Dispose());
+
+    selection.Select(otherScene, otherEntityId);
+    intervals.started[0].callback();
+
+    assert.equal(selection.Current, null);
+});
+
+test("clicking the hierarchy entity list clears selection", (context) => {
+    const { root, scene, selection, cameraEntityId } =
+        CreateHierarchyFixture(context);
+    selection.Select(scene, cameraEntityId);
+
+    root.Dispatch("click", {
+        target: root.querySelector('[data-role="entities"]'),
+    });
+
+    assert.equal(selection.Current, null);
+});
+
+test("clicking the hierarchy root clears selection", (context) => {
+    const { root, scene, selection, cameraEntityId } =
+        CreateHierarchyFixture(context);
+    selection.Select(scene, cameraEntityId);
+
+    root.Dispatch("click", { target: root });
+
+    assert.equal(selection.Current, null);
+});
+
+test("clicking the hierarchy scene label or Create button keeps selection", (context) => {
+    const { root, scene, selection, cameraEntityId } =
+        CreateHierarchyFixture(context);
+    selection.Select(scene, cameraEntityId);
+
+    root.Dispatch("click", {
+        target: root.querySelector('[data-role="scene-name"]'),
+    });
+    assert.equal(selection.Current.entityId, cameraEntityId);
+
+    root.Dispatch("click", {
+        target: root.querySelector('[data-action="create-entity"]'),
+    });
+    assert.equal(selection.Current.entityId, cameraEntityId);
 });
 
 test("hierarchy panel selects a real scene entity without a false disclosure control", async (context) => {
