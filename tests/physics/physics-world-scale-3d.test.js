@@ -204,6 +204,137 @@ test("sleeping bodies wake on impulse and preserve their inertia", () => {
     );
 });
 
+test("keeps runtime body vectors stable across steps, commands, sync, and sleep", () => {
+    const world = new PhysicsWorld3D({ gravity: [0, -9.81, 0] });
+    const dynamic = CreateBody({
+        entityId: "vector-identity-dynamic",
+        position: [0, 0.5, 0],
+        colliders: [{ shape: "sphere", radius: 0.5 }],
+    });
+    const kinematic = CreateBody({
+        entityId: "vector-identity-kinematic",
+        bodyType: "kinematic",
+        position: [10, 0, 0],
+        colliders: [{ shape: "box", halfExtents: [0.5, 0.5, 0.5] }],
+    });
+    const staticBody = CreateBody({
+        entityId: "vector-identity-static",
+        bodyType: "static",
+        position: [0, -0.5, 0],
+        colliders: [{ shape: "box", halfExtents: [5, 0.5, 5] }],
+    });
+
+    world.SynchronizeBodies([dynamic, staticBody, kinematic]);
+
+    const dynamicRuntimeBody = world._bodies.get(dynamic.entityId);
+    const kinematicRuntimeBody = world._bodies.get(kinematic.entityId);
+    const staticRuntimeBody = world._bodies.get(staticBody.entityId);
+    const runtimeBodies = [
+        dynamicRuntimeBody,
+        kinematicRuntimeBody,
+        staticRuntimeBody,
+    ];
+    const vectorFields = [
+        "position",
+        "rotation",
+        "linearVelocity",
+        "angularVelocity",
+        "force",
+    ];
+    const resultVectorFields = [
+        "position",
+        "rotation",
+        "linearVelocity",
+        "angularVelocity",
+    ];
+    const vectorReferences = runtimeBodies.map((body) =>
+        vectorFields.map((field) => body[field]),
+    );
+
+    const assertVectorsStable = () => {
+        for (let bodyIndex = 0; bodyIndex < runtimeBodies.length; bodyIndex += 1) {
+            for (
+                let vectorIndex = 0;
+                vectorIndex < vectorFields.length;
+                vectorIndex += 1
+            ) {
+                const field = vectorFields[vectorIndex];
+                assert.strictEqual(
+                    runtimeBodies[bodyIndex][field],
+                    vectorReferences[bodyIndex][vectorIndex],
+                    runtimeBodies[bodyIndex].entityId + "." + field,
+                );
+            }
+        }
+    };
+
+    const assertResultsDetached = (results) => {
+        for (const result of results) {
+            const runtimeBody = world._bodies.get(result.entityId);
+            for (const field of resultVectorFields) {
+                assert.notStrictEqual(
+                    result[field],
+                    runtimeBody[field],
+                    result.entityId + "." + field + " result",
+                );
+            }
+        }
+    };
+
+    const StepAndAssert = () => {
+        const results = world.Step(1 / 60);
+        assertVectorsStable();
+        assertResultsDetached(results);
+    };
+
+    StepAndAssert();
+
+    assert.equal(world.ApplyImpulse(dynamic.entityId, [1, 0, 0]), true);
+    assertVectorsStable();
+
+    assert.equal(world.ApplyForce(dynamic.entityId, [0, 1, 0]), true);
+    assertVectorsStable();
+
+    StepAndAssert();
+
+    assert.equal(
+        world.SetLinearVelocity(dynamic.entityId, [0, 0, 0]),
+        true,
+    );
+    assertVectorsStable();
+
+    assert.equal(
+        world.SetAngularVelocity(dynamic.entityId, [0, 0, 0]),
+        true,
+    );
+    assertVectorsStable();
+
+    for (
+        let step = 0;
+        step < 90 && !dynamicRuntimeBody.sleeping;
+        step += 1
+    ) {
+        StepAndAssert();
+    }
+    assert.equal(dynamicRuntimeBody.sleeping, true);
+
+    const movedKinematic = { ...kinematic, position: [11, 0, 0] };
+    world.SynchronizeBodies([dynamic, staticBody, movedKinematic], 0.5);
+    assertVectorsStable();
+    assert.deepEqual(kinematicRuntimeBody.linearVelocity.ToArray(), [2, 0, 0]);
+
+    const movedStatic = {
+        ...staticBody,
+        position: [20, -0.5, 0],
+        linearVelocity: [1, 2, 3],
+        angularVelocity: [4, 5, 6],
+    };
+    world.SynchronizeBodies([dynamic, movedStatic, movedKinematic]);
+    assertVectorsStable();
+    assert.deepEqual(staticRuntimeBody.linearVelocity.ToArray(), [0, 0, 0]);
+    assert.deepEqual(staticRuntimeBody.angularVelocity.ToArray(), [0, 0, 0]);
+});
+
 test("moving kinematic bodies wake and push sleeping dynamic bodies", () => {
     const world = new PhysicsWorld3D({ gravity: [0, -9.81, 0] });
     const sphere = CreateBody({

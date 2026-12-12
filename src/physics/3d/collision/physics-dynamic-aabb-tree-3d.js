@@ -435,11 +435,17 @@ export function CreateDynamicAabbTreeBroadphase() {
             dirtyProxyKeys.clear();
             const pairs = pairBuffer?.items ?? [];
             for (const { firstKey, secondKey } of pairsByKey.values()) {
+                const first = leavesByKey.get(firstKey).leaf.proxy;
+                const second = leavesByKey.get(secondKey).leaf.proxy;
+                // Stored pairs use fat bounds; report only pairs whose current bounds touch, like sweep-and-prune.
+                if (!Bounds3.Overlaps(first, second)) {
+                    continue;
+                }
                 AppendPair(
                     pairs,
                     pairBuffer?.slots,
-                    leavesByKey.get(firstKey).leaf.proxy,
-                    leavesByKey.get(secondKey).leaf.proxy,
+                    first,
+                    second,
                 );
             }
             pairs.sort(([leftA, rightA], [leftB, rightB]) =>

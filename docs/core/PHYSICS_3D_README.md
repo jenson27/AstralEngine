@@ -141,6 +141,7 @@ Character controller component data uses version `1`:
 - `physics.SetGravity(gravity)` queues a gravity change. `physics.GetGravity()` returns a new `Vector3` with the current or queued value.
 - Vector inputs to commands and queries accept an `[x, y, z]` array or a `Vector3`. They are validated and copied with `ReadVector3()`.
 - Query hits, contact events, and body results hold new `Vector3` objects. Body rotation inside the world is a `Quaternion`; component rotation stays Euler angles in a `Vector3`.
+- Inside the world, each runtime body owns its position, rotation, and velocity objects, and the world updates them in place. Step results are copies.
 - `PhysicsSystem3D` writes body results into the existing component vectors with `CopyFrom()`.
 - `physics.Raycast(options)`, `physics.Overlap(options)`, and `physics.ShapeCast(options)` read the synchronized query snapshot.
 - Queries see the initialized scene, refresh after game systems before the character controller, and refresh again after the physics step.
