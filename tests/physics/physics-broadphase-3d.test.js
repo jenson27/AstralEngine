@@ -37,7 +37,7 @@ function PairIds(pairs) {
     ]);
 }
 
-test("dynamic tree retains fat-bound pairs until a proxy leaves its fat bounds", () => {
+test("dynamic tree omits pairs when current bounds separate inside fat bounds", () => {
     const broadphase = CreateDynamicAabbTreeBroadphase();
     const first = CreateProxy("a");
     const nearby = CreateProxy("b", {
@@ -46,9 +46,7 @@ test("dynamic tree retains fat-bound pairs until a proxy leaves its fat bounds",
         maximum: [2.15, 1, 1],
     });
 
-    assert.deepEqual(PairIds(broadphase.FindPairs([first, nearby])), [
-        ["a", "b"],
-    ]);
+    assert.deepEqual(PairIds(broadphase.FindPairs([first, nearby])), []);
 
     const movedWithinFatBounds = CreateProxy("b", {
         bodyType: "static",
@@ -57,7 +55,7 @@ test("dynamic tree retains fat-bound pairs until a proxy leaves its fat bounds",
     });
     assert.deepEqual(
         PairIds(broadphase.FindPairs([first, movedWithinFatBounds])),
-        [["a", "b"]],
+        [],
     );
 
     const movedOutsideFatBounds = CreateProxy("b", {
@@ -69,6 +67,33 @@ test("dynamic tree retains fat-bound pairs until a proxy leaves its fat bounds",
         PairIds(broadphase.FindPairs([first, movedOutsideFatBounds])),
         [],
     );
+});
+
+test("broadphases report pairs only when current bounds touch", () => {
+    const tree = CreateDynamicAabbTreeBroadphase();
+    const sweep = CreateSweepAndPruneBroadphase();
+    const first = CreateProxy("a");
+    const separated = CreateProxy("b", {
+        bodyType: "static",
+        minimum: [1.05, 0, 0],
+        maximum: [2.05, 1, 1],
+    });
+
+    assert.deepEqual(PairIds(tree.FindPairs([first, separated])), []);
+    assert.deepEqual(PairIds(sweep.FindPairs([first, separated])), []);
+
+    const touching = CreateProxy("b", {
+        bodyType: "static",
+        minimum: [1, 0, 0],
+        maximum: [2, 1, 1],
+    });
+    assert.deepEqual(PairIds(tree.FindPairs([first, touching])), [["a", "b"]]);
+    assert.deepEqual(PairIds(sweep.FindPairs([first, touching])), [["a", "b"]]);
+
+    assert.deepEqual(PairIds(tree.FindPairs([first, separated])), []);
+    assert.deepEqual(PairIds(sweep.FindPairs([first, separated])), []);
+    assert.deepEqual(PairIds(tree.FindPairs([first, touching])), [["a", "b"]]);
+    assert.deepEqual(PairIds(sweep.FindPairs([first, touching])), [["a", "b"]]);
 });
 
 test("dynamic tree refreshes cached pairs when filters change", () => {

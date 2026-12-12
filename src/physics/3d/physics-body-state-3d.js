@@ -264,13 +264,14 @@ export function CreateRuntimeBody(descriptor) {
         colliderDefinitions: descriptor.colliderDefinitions,
         ...massProperties,
     };
-    body.position = body.position.Add(
+    body.position.AddInto(
         body.rotation.Rotate(body.localCenterOfMass),
+        body.position,
     );
     if (body.bodyType === PhysicsBodyType.Static) {
-        // Runtime body vectors are replaced, never changed in place.
-        body.linearVelocity = new Vector3();
-        body.angularVelocity = new Vector3();
+        // Each runtime body owns its vectors and rotation; the world updates them in place.
+        body.linearVelocity.Set(0, 0, 0);
+        body.angularVelocity.Set(0, 0, 0);
     }
     UpdateInverseMassAndInertia(body);
     return body;
@@ -327,33 +328,35 @@ export function SynchronizeRuntimeBody(body, descriptor, deltaTime) {
         body.bodyType === PhysicsBodyType.Static ||
         body.bodyType === PhysicsBodyType.Kinematic
     ) {
-        body.position = descriptor.position.Clone();
-        body.rotation = descriptor.rotation.Clone();
-        body.position = body.position.Add(
+        body.position.CopyFrom(descriptor.position);
+        body.rotation.CopyFrom(descriptor.rotation);
+        body.position.AddInto(
             body.rotation.Rotate(body.localCenterOfMass),
+            body.position,
         );
         if (body.bodyType === PhysicsBodyType.Kinematic) {
             if (Number.isFinite(deltaTime) && deltaTime > 0) {
-                const newOrigin = descriptor.position.Clone();
-                body.linearVelocity = newOrigin.Subtract(oldOrigin).Scale(
-                    1 / deltaTime,
-                );
-                body.angularVelocity = Quaternion.AngularVelocity(
+                descriptor.position
+                    .SubtractInto(oldOrigin, body.linearVelocity)
+                    .ScaleInto(1 / deltaTime, body.linearVelocity);
+                Quaternion.AngularVelocityInto(
                     oldRotation,
                     body.rotation,
                     deltaTime,
+                    body.angularVelocity,
                 );
             } else {
-                body.linearVelocity = descriptor.linearVelocity.Clone();
-                body.angularVelocity = descriptor.angularVelocity.Clone();
+                body.linearVelocity.CopyFrom(descriptor.linearVelocity);
+                body.angularVelocity.CopyFrom(descriptor.angularVelocity);
             }
         } else {
-            body.linearVelocity = new Vector3();
-            body.angularVelocity = new Vector3();
+            body.linearVelocity.Set(0, 0, 0);
+            body.angularVelocity.Set(0, 0, 0);
         }
     } else {
-        body.position = oldOrigin.Add(
+        oldOrigin.AddInto(
             body.rotation.Rotate(body.localCenterOfMass),
+            body.position,
         );
     }
     if (massChanged || descriptor.colliderDataChanged || !body.allowSleep) {

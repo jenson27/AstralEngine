@@ -252,7 +252,7 @@ export class PhysicsWorld3D {
             return false;
         }
         this._solverSet.Wake(body);
-        body.force = body.force.Add(vector);
+        body.force.AddInto(vector, body.force);
         return true;
     }
 
@@ -263,8 +263,9 @@ export class PhysicsWorld3D {
             return false;
         }
         this._solverSet.Wake(body);
-        body.linearVelocity = body.linearVelocity.Add(
+        body.linearVelocity.AddInto(
             vector.Scale(body.inverseMass),
+            body.linearVelocity,
         );
         return true;
     }
@@ -276,7 +277,7 @@ export class PhysicsWorld3D {
             return false;
         }
         this._solverSet.Wake(body);
-        body.linearVelocity = vector;
+        body.linearVelocity.CopyFrom(vector);
         return true;
     }
 
@@ -287,7 +288,7 @@ export class PhysicsWorld3D {
             return false;
         }
         this._solverSet.Wake(body);
-        body.angularVelocity = vector;
+        body.angularVelocity.CopyFrom(vector);
         return true;
     }
 
