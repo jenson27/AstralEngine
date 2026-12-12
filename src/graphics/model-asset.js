@@ -1,4 +1,5 @@
 import { Material } from "./material.js";
+import { Bounds3 } from "../math/bounds3.js";
 import { Matrix4 } from "../math/matrix4.js";
 import { Mesh } from "./mesh.js";
 
@@ -54,8 +55,27 @@ export class ModelAsset {
             }
         }
 
+        let localBounds = Bounds3.Transform(
+            normalizedPrimitives[0].mesh.LocalBounds,
+            normalizedPrimitives[0].transform,
+        );
+        for (let index = 1; index < normalizedPrimitives.length; index += 1) {
+            const primitive = normalizedPrimitives[index];
+            localBounds = Bounds3.Union(
+                localBounds,
+                Bounds3.Transform(primitive.mesh.LocalBounds, primitive.transform),
+            );
+        }
+        Object.freeze(localBounds.minimum);
+        Object.freeze(localBounds.maximum);
+
         this._primitives = Object.freeze(normalizedPrimitives);
         this._images = Object.freeze([...new Set(images)]);
+        this._localBounds = Object.freeze(localBounds);
+    }
+
+    get LocalBounds() {
+        return this._localBounds;
     }
 
     get Primitives() {

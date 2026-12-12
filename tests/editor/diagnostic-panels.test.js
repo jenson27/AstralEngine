@@ -40,6 +40,7 @@ class FakeElement {
         this.scrollHeight = 0;
         this.scrollTop = 0;
         this.clientHeight = 0;
+        this.scrollIntoViewCalls = [];
         this.isFragment = false;
     }
 
@@ -191,6 +192,10 @@ class FakeElement {
     focus() {
         globalThis.document.activeElement = this;
     }
+
+    scrollIntoView(options) {
+        this.scrollIntoViewCalls.push(options);
+    }
 }
 
 function MatchesSelector(element, selector) {
@@ -204,6 +209,13 @@ function MatchesSelector(element, selector) {
 
     if (selector === "[data-entity-id]") {
         return element.dataset.entityId !== undefined;
+    }
+
+    if (selector === '[data-entity-id][aria-pressed="true"]') {
+        return (
+            element.dataset.entityId !== undefined &&
+            element.getAttribute("aria-pressed") === "true"
+        );
     }
 
     if (selector === "[role='tab']") {
@@ -581,7 +593,7 @@ function CreateHierarchyFixture(context, { hidden = false } = {}) {
         panel.Dispose();
         intervals.restore();
     });
-    return { host, intervals, panel, root };
+    return { host, intervals, panel, root, scene, selection };
 }
 
 test("hierarchy refresh starts when a hidden panel is shown", (context) => {
@@ -656,4 +668,21 @@ test("hierarchy panel selects a real scene entity without a false disclosure con
 
     const selectedButton = entityList.children[0].children[0];
     assert.equal(selectedButton.getAttribute("aria-pressed"), "true");
+});
+
+test("hierarchy scrolls to selection, but its refresh timer does not scroll", (context) => {
+    const { intervals, root, scene, selection } = CreateHierarchyFixture(context);
+    const entityId = "00000000-0000-4000-8000-000000000001";
+
+    selection.Select(scene, entityId);
+
+    const selectedRow = root.querySelector(
+        '[data-entity-id][aria-pressed="true"]',
+    );
+    assert.ok(selectedRow);
+    assert.deepEqual(selectedRow.scrollIntoViewCalls, [{ block: "nearest" }]);
+
+    intervals.started[0].callback();
+
+    assert.deepEqual(selectedRow.scrollIntoViewCalls, [{ block: "nearest" }]);
 });

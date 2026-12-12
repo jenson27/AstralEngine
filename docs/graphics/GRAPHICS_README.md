@@ -9,8 +9,9 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 | Part | Responsibility |
 | --- | --- |
 | `Mesh` | Stores positions, normals, two UV sets, vertex colors, indices, and material-slot ranges |
+| `Mesh.LocalBounds` / `Mesh.IntersectRay()` | Expose the local axis-aligned bounds and return the nearest ray hit on the mesh triangles |
 | `Material` | Holds base-color and metallic-roughness textures, PBR factors, sampler settings, and alpha state |
-| `ModelAsset` | Holds static mesh primitives, materials, and decoded images from one GLB |
+| `ModelAsset` / `ModelAsset.LocalBounds` | Hold static mesh primitives, materials, decoded images, and their combined local bounds |
 | `DirectionalLight` | Stores normalized world-space direction, linear RGB color, and intensity |
 | `RenderSystem.PrepareRender()` | Builds camera matrices and render items, then selects scene lighting |
 | `WebGPURenderer` | Uploads mesh, material, and lighting data and submits render commands through WebGPU |
@@ -23,6 +24,7 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 | `SpriteAnimationAsset` | Validates sprite sheet data and stores clips, events, and frame actions |
 | `SpriteAnimationLoader` | Loads sprite animation JSON and resolves its texture dependency |
 | `WebGpuSpriteRenderer` | Builds and draws camera-facing sprite quads |
+| `sprite-billboard.js` | Computes camera axes and billboard position, dimensions, and pivot shared by rendering and viewport picking |
 | `CreateWebGpuSpritePipeline()` | Creates the sprite render pipeline and its bind group layouts |
 | `WebGpuResourceCache` | Creates, reuses, prunes, and releases GPU resources, including texture mip chains |
 | `GpuTimingTracker` | Owns timestamp queries, readback buffers, and GPU frame timing |
@@ -55,8 +57,11 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 - `Submeshes` is a frozen list of vertex ranges for non-indexed meshes or index ranges for indexed meshes
 - Slot names must be unique and non-empty; submesh ranges must cover all draw data exactly once with no gaps or overlap
 - If submeshes are omitted, the mesh has one `default` slot
+- `Mesh.LocalBounds` is a frozen local axis-aligned bound computed from the copied vertex positions
+- `Mesh.IntersectRay(ray)` first rejects rays that miss `LocalBounds`, then tests every triangle from either side; it returns the smallest non-negative hit parameter or `null`
 - `Material` accepts optional base-color and metallic-roughness textures, base-color/metallic/roughness factors, sampler settings, UV set selection, `OPAQUE` or `MASK` alpha, and an unlit flag
 - `ModelAsset.Primitives` contains `{ mesh, material, transform }` records; GLB node instances share mesh data and store their hierarchy transform on the primitive
+- `ModelAsset.LocalBounds` unions each primitive mesh's local bounds after applying that primitive's transform
 - `ModelAsset.MemoryUsageBytes` estimates CPU mesh and decoded bitmap storage; `MemoryUsageEstimated` marks totals that include estimated image bytes
 
 ## Built-in meshes
@@ -95,6 +100,7 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 - `RenderSystem` passes sprite render items to `WebGPURenderer.SetRenderItems()` after it prepares mesh and model items
 - `WebGpuSpriteRenderer` calculates UVs from the current frame and creates a quad using the entity's world position and scale
 - Spherical billboards use the camera's right and up axes; cylindrical billboards rotate around world up
+- `GetBillboardCameraAxes()` and `ComputeSpriteBillboard()` in `sprite-billboard.js` provide the shared axes and rectangle dimensions, position, and pivot used by rendering and viewport picking
 - Sprites sort back-to-front, then by ascending `renderOrder`, then by entity ID
 - The sprite pipeline alpha-blends, depth-tests without writing depth, and uses nearest texture sampling
 - Sprites do not use the scene lighting data
@@ -162,6 +168,9 @@ The graphics layer defines CPU-side meshes and materials, builds render items fr
 - `src/graphics/mesh.js`
 - `src/graphics/material.js`
 - `src/graphics/model-asset.js`
+- `src/graphics/sprite-billboard.js`
+- `src/math/bounds3.js`
+- `src/math/ray3.js`
 - `src/graphics/webgpu/webgpu-renderer.js`
 - `src/browser/browser-application.js`
 - `src/browser/browser-runtime.js`

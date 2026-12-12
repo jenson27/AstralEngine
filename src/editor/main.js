@@ -25,6 +25,8 @@ import {
 import { EditorSceneCameras } from "./viewport/editor-scene-cameras.js";
 import { EditorCameraInput } from "./viewport/editor-camera-input.js";
 import { EditorGizmoTarget } from "./viewport/editor-gizmo-target.js";
+import { EditorViewportPicker } from "./viewport/editor-viewport-picker.js";
+import { EditorViewportSelectInput } from "./viewport/editor-viewport-select-input.js";
 import { EditorMoveGizmo } from "./viewport/editor-move-gizmo.js";
 import { EditorRotateGizmo } from "./viewport/editor-rotate-gizmo.js";
 import { EditorScaleGizmo } from "./viewport/editor-scale-gizmo.js";
@@ -79,6 +81,7 @@ let editorMoveGizmo = null;
 let editorRotateGizmo = null;
 let editorScaleGizmo = null;
 let editorTransformGizmoInput = null;
+let editorViewportSelectInput = null;
 let editorCameraInput = null;
 let editorPlayModeToolbar = null;
 let editorSceneGridSync = null;
@@ -109,6 +112,8 @@ function DisposeEditor() {
         return;
     }
     isDisposed = true;
+    editorViewportSelectInput?.Dispose();
+    editorViewportSelectInput = null;
     editorTransformGizmoInput?.Dispose();
     editorTransformGizmoInput = null;
     try {
@@ -246,6 +251,12 @@ async function MountRunningApplication(runningApplication) {
         [TransformTool.Rotate]: editorRotateGizmo,
         [TransformTool.Scale]: editorScaleGizmo,
     };
+    const editorViewportPicker = new EditorViewportPicker({
+        canvas,
+        cameras: editorSceneCameras,
+        sceneManager: runningApplication.SceneManager,
+        playMode: editorPlayModeController,
+    });
     runningApplication.SetTransformGizmoSource(
         () => gizmos[editorTransformToolState.ActiveTool].GetDrawState(),
     );
@@ -260,6 +271,16 @@ async function MountRunningApplication(runningApplication) {
         snapSettings: editorTransformSnapSettings,
     });
     editorTransformGizmoInput.Mount();
+    editorViewportSelectInput = new EditorViewportSelectInput({
+        canvas,
+        picker: editorViewportPicker,
+        selection: editorSelection,
+        sceneManager: runningApplication.SceneManager,
+        playMode: editorPlayModeController,
+        hitsGizmo: (x, y) =>
+            gizmos[editorTransformToolState.ActiveTool].HitTest(x, y) !== null,
+    });
+    editorViewportSelectInput.Mount();
     editorEntityNameResolver = new EditorEntityNameResolver(
         editorSceneWorkspace,
     );

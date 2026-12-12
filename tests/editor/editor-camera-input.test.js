@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PlayModeState } from "../../src/editor/scene/editor-play-mode-controller.js";
 import { Transform } from "../../src/components/transform.js";
+import { MeshRenderer } from "../../src/components/graphics/mesh-renderer.js";
 import { Matrix4 } from "../../src/math/matrix4.js";
 import { Vector3 } from "../../src/math/vector3.js";
+import { CreateCubeMesh } from "../../src/graphics/primitives/cube.js";
 import { EditorCamera } from "../../src/editor/viewport/editor-camera.js";
 import { EditorCameraInput } from "../../src/editor/viewport/editor-camera-input.js";
 
@@ -109,7 +111,14 @@ function CreateHarness({
 } = {}) {
     const window = new EventTargetStub();
     const canvas = Object.assign(new CanvasStub(window), canvasOverrides);
-    const scene = { EntityManager: { GetComponent: () => null } };
+    const scene = {
+        IsEntityActiveInHierarchy: () => true,
+        EntityManager: {
+            GetComponent: () => null,
+            HasComponent: () => false,
+            IsComponentEnabled: () => true,
+        },
+    };
     const frameScheduler = CreateAnimationFrameScheduler();
     const camera = new EditorCamera({
         position: new Vector3(1, 2, 3),
@@ -200,12 +209,34 @@ function GetDisplacement(camera, startPosition) {
     return camera.Position.Subtract(startPosition);
 }
 
-function ConfigureFrameSelection(harness, { scene = harness.scene, transform }) {
+function ConfigureFrameSelection(
+    harness,
+    { scene = harness.scene, transform, components = new Map() },
+) {
     harness.selection.Current = { scene, entityId: "selected-entity" };
+    if (scene !== harness.scene) {
+        return;
+    }
+
+    const componentsByType = new Map(components);
+    if (transform) {
+        componentsByType.set(Transform, transform);
+    }
+    harness.scene.IsEntityActiveInHierarchy = (entityId) => {
+        assert.equal(entityId, "selected-entity");
+        return true;
+    };
+    harness.scene.EntityManager.HasComponent = (entityId, componentType) => {
+        assert.equal(entityId, "selected-entity");
+        return componentsByType.has(componentType);
+    };
+    harness.scene.EntityManager.IsComponentEnabled = (entityId) => {
+        assert.equal(entityId, "selected-entity");
+        return true;
+    };
     harness.scene.EntityManager.GetComponent = (entityId, componentType) => {
         assert.equal(entityId, "selected-entity");
-        assert.equal(componentType, Transform);
-        return transform;
+        return componentsByType.get(componentType) ?? null;
     };
 }
 
@@ -708,6 +739,30 @@ test("F frames the selected entity in the active scene", () => {
 
     assert.deepEqual(harness.camera.Pivot, new Vector3(8, -3, 12));
     assert.equal(harness.camera.FocusDistance, 5);
+    harness.input.Dispose();
+});
+
+test("F frames a 4-unit cube using the corrected radius distance", () => {
+    const harness = CreateHarness();
+    harness.input.Mount();
+    harness.canvas.ownerDocument.activeElement = harness.canvas;
+    const worldMatrix = Matrix4.FromTRS(
+        new Vector3(0, 0, 0),
+        new Vector3(0, 0, 0),
+        new Vector3(1, 1, 1),
+    );
+    ConfigureFrameSelection(harness, {
+        transform: { WorldMatrix: worldMatrix },
+        components: new Map([
+            [MeshRenderer, { mesh: CreateCubeMesh(4) }],
+        ]),
+    });
+
+    harness.window.Dispatch("keydown", CreateEvent({ code: "KeyF" }));
+
+    assert.ok(
+        Math.abs(harness.camera.FocusDistance - 4 * Math.sqrt(3)) < 1e-9,
+    );
     harness.input.Dispose();
 });
 

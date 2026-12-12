@@ -1,5 +1,9 @@
 import { Vector3 } from "../math/vector3.js";
 
+const INTERSECT_RAY_VERTEX_A = new Vector3();
+const INTERSECT_RAY_VERTEX_B = new Vector3();
+const INTERSECT_RAY_VERTEX_C = new Vector3();
+
 function CreateDefaultNormals(positions, indices) {
     const normals = new Float32Array(positions.length);
     const vertexCount = positions.length / 3;
@@ -212,6 +216,27 @@ export class Mesh {
         this._colors = colors.slice();
         this._indices = indices?.slice() ?? null;
         this._submeshes = Object.freeze(normalizedSubmeshes);
+
+        const minimum = new Vector3(Infinity, Infinity, Infinity);
+        const maximum = new Vector3(-Infinity, -Infinity, -Infinity);
+        for (let index = 0; index < this._positions.length; index += 3) {
+            const x = this._positions[index];
+            const y = this._positions[index + 1];
+            const z = this._positions[index + 2];
+            minimum.Set(
+                Math.min(minimum.x, x),
+                Math.min(minimum.y, y),
+                Math.min(minimum.z, z),
+            );
+            maximum.Set(
+                Math.max(maximum.x, x),
+                Math.max(maximum.y, y),
+                Math.max(maximum.z, z),
+            );
+        }
+        Object.freeze(minimum);
+        Object.freeze(maximum);
+        this._localBounds = Object.freeze({ minimum, maximum });
     }
 
     _CreateNormalizedSubmeshes(sourceSubmeshes, elementCount, indexed) {
@@ -252,6 +277,55 @@ export class Mesh {
 
     get VertexCount() {
         return this._positions.length / 3;
+    }
+
+    get LocalBounds() {
+        return this._localBounds;
+    }
+
+    // Tests the box first, then each triangle from both sides. Allocates nothing.
+    IntersectRay(ray) {
+        if (ray.IntersectBounds(this._localBounds) === null) {
+            return null;
+        }
+
+        const elementCount = this._indices?.length ?? this._positions.length / 3;
+        let nearestParameter = null;
+        for (let index = 0; index < elementCount; index += 3) {
+            const first = (this._indices?.[index] ?? index) * 3;
+            const second = (this._indices?.[index + 1] ?? index + 1) * 3;
+            const third = (this._indices?.[index + 2] ?? index + 2) * 3;
+
+            INTERSECT_RAY_VERTEX_A.Set(
+                this._positions[first],
+                this._positions[first + 1],
+                this._positions[first + 2],
+            );
+            INTERSECT_RAY_VERTEX_B.Set(
+                this._positions[second],
+                this._positions[second + 1],
+                this._positions[second + 2],
+            );
+            INTERSECT_RAY_VERTEX_C.Set(
+                this._positions[third],
+                this._positions[third + 1],
+                this._positions[third + 2],
+            );
+
+            const parameter = ray.IntersectTriangle(
+                INTERSECT_RAY_VERTEX_A,
+                INTERSECT_RAY_VERTEX_B,
+                INTERSECT_RAY_VERTEX_C,
+            );
+            if (
+                parameter !== null &&
+                (nearestParameter === null || parameter < nearestParameter)
+            ) {
+                nearestParameter = parameter;
+            }
+        }
+
+        return nearestParameter;
     }
 
     get MemoryUsageBytes() {

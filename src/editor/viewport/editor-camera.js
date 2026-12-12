@@ -216,13 +216,25 @@ export class EditorCamera {
         );
     }
 
-    Frame(point) {
+    Frame(point, radius = null) {
         if (!(point instanceof Vector3)) {
             throw new TypeError("Editor camera frame point must be a Vector3.");
         }
+        if (radius !== null && !Number.isFinite(radius)) {
+            throw new TypeError(
+                "Editor camera frame radius must be a finite number or null.",
+            );
+        }
 
         this._pivot.CopyFrom(point);
-        this._focusDistance = FRAME_DISTANCE;
+        this._focusDistance =
+            radius === null || radius <= 0
+                ? FRAME_DISTANCE
+                : Clamp(
+                    radius / Math.sin(this._camera.fieldOfView / 2),
+                    MIN_DISTANCE,
+                    MAX_DISTANCE,
+                );
         this._UpdatePositionFromPivot();
     }
 

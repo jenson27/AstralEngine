@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { Bounds3 } from "../../src/math/bounds3.js";
+import { Matrix4 } from "../../src/math/matrix4.js";
 import { Vector3 } from "../../src/math/vector3.js";
 
 function CreateBounds(minimum, maximum) {
@@ -49,4 +50,20 @@ test("gets the eight corners in stable axis order", () => {
         [0, 1, 2], [0, 1, 5], [0, 4, 2], [0, 4, 5],
         [3, 1, 2], [3, 1, 5], [3, 4, 2], [3, 4, 5],
     ]);
+});
+
+test("transforms a unit box into bounds around its rotated corners", () => {
+    const bounds = CreateBounds([-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]);
+    const matrix = Matrix4.FromTRS(
+        new Vector3(),
+        new Vector3(0, Math.PI / 4, 0),
+        new Vector3(1, 1, 1),
+    );
+
+    const transformed = Bounds3.Transform(bounds, matrix);
+
+    assert.ok(Math.abs(transformed.minimum.x + Math.SQRT1_2) < 1e-6);
+    assert.ok(Math.abs(transformed.maximum.x - Math.SQRT1_2) < 1e-6);
+    assert.ok(Math.abs(transformed.minimum.z + Math.SQRT1_2) < 1e-6);
+    assert.ok(Math.abs(transformed.maximum.z - Math.SQRT1_2) < 1e-6);
 });

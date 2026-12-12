@@ -7,6 +7,10 @@ import { MeshRenderer } from "../components/graphics/mesh-renderer.js";
 import { ModelRenderer } from "../components/graphics/model-renderer.js";
 import { SpriteRenderer } from "../components/graphics/sprite-renderer.js";
 import { SpriteAnimator } from "../components/graphics/sprite-animator.js";
+import {
+    ComputeSpriteBillboard,
+    GetBillboardCameraAxes,
+} from "../graphics/sprite-billboard.js";
 import { Matrix4 } from "../math/matrix4.js";
 import { Vector3 } from "../math/vector3.js";
 
@@ -15,18 +19,6 @@ const DEFAULT_LIGHTING = Object.freeze({
     color: Object.freeze([1, 1, 1]),
     intensity: 3,
 });
-
-function NormalizeVector3(vector, fallback) {
-    const length = Math.hypot(vector.x, vector.y, vector.z);
-    if (!Number.isFinite(length) || length < 1e-8) {
-        return fallback.Clone();
-    }
-    return new Vector3(
-        vector.x / length,
-        vector.y / length,
-        vector.z / length,
-    );
-}
 
 function AppendMeshRenderItems(scene, entityManager, renderItems) {
     for (const entityId of scene.QueryActive(Transform, MeshRenderer)) {
@@ -79,25 +71,9 @@ function AppendModelRenderItems(scene, entityManager, renderItems, profiler) {
 function BuildSpriteRenderItems(
     scene,
     entityManager,
-    cameraWorld,
+    cameraAxes,
     cameraPosition,
 ) {
-    const cameraRight = NormalizeVector3(
-        Vector3.FromArray(cameraWorld.elements, 0),
-        Vector3.UnitX,
-    );
-    const cameraUp = NormalizeVector3(
-        Vector3.FromArray(cameraWorld.elements, 4),
-        Vector3.UnitY,
-    );
-    const cameraForward = NormalizeVector3(
-        new Vector3(
-            -cameraWorld.elements[8],
-            -cameraWorld.elements[9],
-            -cameraWorld.elements[10],
-        ),
-        new Vector3(0, 0, -1),
-    );
     const spriteRenderItems = [];
 
     for (const entityId of scene.QueryActive(
@@ -113,52 +89,28 @@ function BuildSpriteRenderItems(
         const animator = entityManager.GetComponent(entityId, SpriteAnimator);
         const animation = animator.AnimationHandle.Current;
         const frameIndex = animator.CurrentFrameIndex;
-        const modelMatrix = transform.WorldMatrix;
-        let right = cameraRight;
-        let up = cameraUp;
-        if (spriteRenderer.billboardMode === "cylindrical") {
-            right = NormalizeVector3(
-                new Vector3(cameraRight.x, 0, cameraRight.z),
-                Vector3.UnitX,
-            );
-            up = new Vector3(0, 1, 0);
-        }
-        const position = Vector3.FromArray(modelMatrix.elements, 12);
-        const scaleX = Math.hypot(
-            modelMatrix.elements[0],
-            modelMatrix.elements[1],
-            modelMatrix.elements[2],
-        );
-        const scaleY = Math.hypot(
-            modelMatrix.elements[4],
-            modelMatrix.elements[5],
-            modelMatrix.elements[6],
+        const billboard = ComputeSpriteBillboard(
+            cameraAxes,
+            spriteRenderer,
+            animation,
+            transform.WorldMatrix,
         );
         const offset = new Vector3(
-            position.x - cameraPosition.x,
-            position.y - cameraPosition.y,
-            position.z - cameraPosition.z,
+            billboard.position.x - cameraPosition.x,
+            billboard.position.y - cameraPosition.y,
+            billboard.position.z - cameraPosition.z,
         );
         spriteRenderItems.push({
             entityId,
             texture: animation.Texture,
             uvRect: animation.GetFrameUv(frameIndex),
-            position,
-            right,
-            up,
-            width:
-                (animation.Grid.frameWidth / animation.PixelsPerUnit) *
-                scaleX,
-            height:
-                (animation.Grid.frameHeight / animation.PixelsPerUnit) *
-                scaleY,
-            pivot: animation.Pivot,
+            ...billboard,
             tint: spriteRenderer.tint,
             renderOrder: spriteRenderer.renderOrder,
             depth:
-                offset.x * cameraForward.x +
-                offset.y * cameraForward.y +
-                offset.z * cameraForward.z,
+                offset.x * cameraAxes.forward.x +
+                offset.y * cameraAxes.forward.y +
+                offset.z * cameraAxes.forward.z,
         });
     }
     spriteRenderItems.sort(
@@ -251,10 +203,11 @@ export class RenderSystem {
 
         const cameraWorld = view.worldMatrix;
         const cameraPosition = Vector3.FromArray(cameraWorld.elements, 12);
+        const cameraAxes = GetBillboardCameraAxes(cameraWorld);
         const spriteRenderItems = BuildSpriteRenderItems(
             scene,
             entityManager,
-            cameraWorld,
+            cameraAxes,
             cameraPosition,
         );
 

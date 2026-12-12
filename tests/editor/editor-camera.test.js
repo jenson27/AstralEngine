@@ -276,6 +276,31 @@ test("Frame copies the point, sets the frame distance, and keeps the angles", ()
     assert.equal(camera.Pitch, pitch);
 });
 
+test("Frame uses the supplied radius and the camera field of view", () => {
+    const camera = CreateCamera();
+
+    camera.Frame(new Vector3(1, 2, 3), 1);
+
+    assert.ok(Math.abs(camera.FocusDistance - 2) < 1e-12);
+});
+
+test("Frame uses the default distance for a zero radius", () => {
+    const camera = CreateCamera();
+
+    camera.Frame(new Vector3(1, 2, 3), 0);
+
+    assert.equal(camera.FocusDistance, 5);
+});
+
+test("Frame rejects a non-finite radius", () => {
+    const camera = CreateCamera();
+
+    assert.throws(
+        () => camera.Frame(new Vector3(1, 2, 3), Infinity),
+        TypeError,
+    );
+});
+
 test("Frame rejects a plain-array point with TypeError", () => {
     const camera = CreateCamera();
 

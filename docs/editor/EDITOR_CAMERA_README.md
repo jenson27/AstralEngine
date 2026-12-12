@@ -11,6 +11,7 @@ The editor camera supplies the Edit-mode viewport view. It keeps a separate pose
 | `EditorCamera` / `GetView()` | Stores the pose, focus point, distance, and fly speed; returns the camera view. |
 | `EditorCamera.CopyPositionInto(out)` | Copies the camera position into a caller-provided `Vector3` and returns it. |
 | `EditorCamera.Look()`, `Orbit()`, `Pan()`, `Dolly()`, `Fly()`, `ChangeFlySpeed()`, and `Frame()` | Apply the camera pose changes used by the controls. |
+| `ComputeEntityRenderBounds()` | Combines the selected entity's enabled mesh, model, and sprite bounds for framing. |
 | `ScreenPointToRayInto()` / `GetViewDepth()` / `GetWorldUnitsPerPixel()` / `WorldToScreenInto()` | Convert between viewport pixels, world rays, view depth, and world units per pixel. |
 | `EditorSceneCameras.GetView()` / `Find()` | Provides the Edit-mode view and retrieves a cached camera without creating one. |
 | `EditorCameraInput.Mount()` / `Dispose()` | Adds and removes the pointer, keyboard, and play-mode listeners. |
@@ -50,7 +51,9 @@ The camera looks at a focus point, also called its pivot. Its position is `pivot
 - Pan moves the pivot and camera together in the camera plane
 - Dolly changes focus distance while keeping the pivot fixed
 - Fly moves the camera position and pivot together
-- Frame moves the pivot to the selected entity's world position and sets focus distance to 5 units
+- Frame moves the pivot to the selected entity's render-bounds center when it has render bounds; otherwise, it uses the entity's world position
+- For render bounds, framing uses half the bounds' diagonal as the radius and sets focus distance to `radius / sin(fieldOfView / 2)`; the distance is clamped from 0.1 to 1000 units
+- Frame uses the 5-unit fallback when no radius is supplied or the radius is zero or negative
 
 ## Projection helpers
 
@@ -77,7 +80,7 @@ Camera controls work only in Edit mode.
 - The wheel dollies toward or away from the pivot unless the right mouse button is held
 - During a right drag, the wheel changes fly speed. Scrolling down reduces speed; scrolling up increases it
 - When vertical wheel delta is zero, the editor uses horizontal wheel delta
-- A non-repeated F keydown frames the selected entity in the active scene when the canvas is focused and no Ctrl, Meta, or Alt modifier is held; it does nothing when the entity has no `Transform`
+- A non-repeated F keydown frames the selected entity in the active scene when the canvas is focused and no Ctrl, Meta, or Alt modifier is held; entities with mesh, model, or sprite bounds frame by size
 - Plain left-drag remains available to the gizmo
 - The canvas context menu is prevented
 - Pointer capture and release failures are logged as warnings through `AstralLogger`
@@ -88,7 +91,6 @@ The editor reads these keyboard events directly. It does not use `InputManager` 
 
 - The editor camera pose is not saved. It resets when the editor reloads or a scene session is recreated
 - The editor camera is always perspective
-- F uses a fixed 5-unit distance because meshes do not have bounds yet
 - Dolly stops at 0.1 units from the pivot
 - The scene camera has no icon or frustum in the viewport
 
@@ -97,6 +99,7 @@ The editor reads these keyboard events directly. It does not use `InputManager` 
 - `src/editor/viewport/editor-camera.js`
 - `src/editor/viewport/editor-scene-cameras.js`
 - `src/editor/viewport/editor-camera-input.js`
+- `src/editor/viewport/entity-render-bounds.js`
 - `src/editor/viewport/viewport-input.js`
 - `src/editor/viewport/editor-camera-fly-loop.js`
 - `src/editor/scene/editor-play-mode-controller.js`
@@ -107,5 +110,6 @@ The editor reads these keyboard events directly. It does not use `InputManager` 
 - `src/platform/browser-input-source.js`
 - `src/components/graphics/camera.js`
 - `src/math/matrix4.js`
+- `src/math/bounds3.js`
 - `src/math/vector3.js`
 - `src/math/ray3.js`

@@ -64,9 +64,12 @@ export class SceneHierarchyPanel {
 
         this._onClick = this._HandleClick.bind(this);
         this._root.addEventListener("click", this._onClick);
-        this._unsubscribeSelection = this._selection.Subscribe(() =>
-            this._Refresh(),
-        );
+        this._unsubscribeSelection = this._selection.Subscribe(() => {
+            this._Refresh();
+            this._root
+                .querySelector('[data-entity-id][aria-pressed="true"]')
+                ?.scrollIntoView({ block: "nearest" });
+        });
         this._Refresh();
         this._UpdateRefreshTimer();
     }

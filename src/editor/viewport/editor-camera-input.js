@@ -1,4 +1,5 @@
 import { AstralLogger } from "../../diagnostics/logger.js";
+import { ComputeEntityRenderBounds } from "./entity-render-bounds.js";
 import { Transform } from "../../components/transform.js";
 import { Vector3 } from "../../math/vector3.js";
 import { EditorCameraFlyLoop } from "./editor-camera-fly-loop.js";
@@ -327,6 +328,18 @@ export class EditorCameraInput {
             Transform,
         );
         if (!transform) {
+            return;
+        }
+
+        const bounds = ComputeEntityRenderBounds(
+            scene,
+            selection.entityId,
+            camera.GetView().worldMatrix,
+        );
+        if (bounds) {
+            const center = bounds.minimum.Add(bounds.maximum).Scale(0.5);
+            const radius = bounds.maximum.Subtract(bounds.minimum).Length() / 2;
+            camera.Frame(center, radius);
             return;
         }
 

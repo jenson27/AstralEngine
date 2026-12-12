@@ -237,13 +237,13 @@ export class Matrix4 {
         return Matrix4.ViewFromWorldInto(worldMatrix, new Matrix4());
     }
 
-    // Throws when the world matrix is singular or non-finite.
-    static ViewFromWorldInto(worldMatrix, out) {
-        if (out === worldMatrix) {
-            throw new TypeError("View matrix must not alias the camera world matrix.");
+    // Inverts a rotation, scale, and translation matrix. Returns null when it cannot be inverted.
+    static InvertAffineInto(matrix, out) {
+        if (out === matrix) {
+            throw new TypeError("Affine inverse must not alias the input matrix.");
         }
 
-        const world = worldMatrix.elements;
+        const world = matrix.elements;
         const elements = out.elements;
         const m00 = world[0];
         const m01 = world[4];
@@ -260,7 +260,7 @@ export class Matrix4 {
             m02 * (m10 * m21 - m11 * m20);
 
         if (!Number.isFinite(determinant) || determinant === 0) {
-            throw new RangeError("Camera world matrix must be invertible.");
+            return null;
         }
 
         const inverseDeterminant = 1 / determinant;
@@ -296,6 +296,18 @@ export class Matrix4 {
         return out;
     }
 
+    // Throws when the world matrix is singular or non-finite.
+    static ViewFromWorldInto(worldMatrix, out) {
+        if (out === worldMatrix) {
+            throw new TypeError("View matrix must not alias the camera world matrix.");
+        }
+
+        if (Matrix4.InvertAffineInto(worldMatrix, out) === null) {
+            throw new RangeError("Camera world matrix must be invertible.");
+        }
+        return out;
+    }
+
     CopyFrom(matrix) {
         this.elements.set(matrix.elements);
         return this;
@@ -312,6 +324,24 @@ export class Matrix4 {
     WriteTo(target, offset = 0) {
         target.set(this.elements, offset);
         return target;
+    }
+
+    // Transforms a point with an affine matrix; does not divide by w.
+    TransformPoint(point) {
+        return this.TransformPointInto(point, new Vector3());
+    }
+
+    // Writes an affine point transform; does not divide by w.
+    TransformPointInto(point, out) {
+        const x = point.x;
+        const y = point.y;
+        const z = point.z;
+        const elements = this.elements;
+        return out.Set(
+            elements[0] * x + elements[4] * y + elements[8] * z + elements[12],
+            elements[1] * x + elements[5] * y + elements[9] * z + elements[13],
+            elements[2] * x + elements[6] * y + elements[10] * z + elements[14],
+        );
     }
 
     // Multiplies the upper 3 by 3 part; translation is ignored.

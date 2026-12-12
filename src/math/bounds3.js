@@ -60,4 +60,12 @@ export class Bounds3 {
         }
         return corners;
     }
+
+    static Transform(bounds, matrix) {
+        const corners = Bounds3.GetCorners(bounds);
+        for (let index = 0; index < corners.length; index += 1) {
+            corners[index] = matrix.TransformPoint(corners[index]);
+        }
+        return Bounds3.FromPoints(corners);
+    }
 }

@@ -41,6 +41,27 @@ test("transforms directions by rotation and scale without translation", () => {
     assert.ok(Math.abs(result.z - 12) < 1e-6);
 });
 
+test("transforms points with translation and keeps directions translation-free", () => {
+    const matrix = Matrix4.FromTRS(
+        new Vector3(5, 6, 7),
+        new Vector3(),
+        new Vector3(2, 3, 4),
+    );
+    const point = new Vector3(1, 2, 3);
+    const out = new Vector3();
+
+    assert.equal(matrix.TransformPointInto(point, out), out);
+    assert.deepEqual(out.ToArray(), [7, 12, 19]);
+    assert.deepEqual(matrix.TransformPoint(point).ToArray(), [7, 12, 19]);
+
+    assert.equal(matrix.TransformPointInto(point, point), point);
+    assert.deepEqual(point.ToArray(), [7, 12, 19]);
+
+    const direction = new Vector3(1, 2, 3);
+    matrix.TransformDirectionInto(direction, direction);
+    assert.deepEqual(direction.ToArray(), [2, 6, 12]);
+});
+
 test("transforms a direction when the output aliases the input", () => {
     const matrix = Matrix4.FromTRS(
         new Vector3(100, 200, 300),
@@ -105,6 +126,23 @@ test("inverts a camera world matrix into its view matrix", () => {
     }
 });
 
+test("inverts an affine matrix with rotation, scale, and translation", () => {
+    const matrix = Matrix4.FromTRS(
+        new Vector3(5, -3, 2),
+        new Vector3(0.4, -0.8, 1.1),
+        new Vector3(2, 3, 0.5),
+    );
+    const inverse = new Matrix4();
+
+    assert.equal(Matrix4.InvertAffineInto(matrix, inverse), inverse);
+
+    const identity = inverse.Multiply(matrix).elements;
+    for (let index = 0; index < 16; index += 1) {
+        const expected = index % 5 === 0 ? 1 : 0;
+        assert.ok(Math.abs(identity[index] - expected) < 1e-6);
+    }
+});
+
 test("rejects a singular camera world matrix", () => {
     const worldMatrix = Matrix4.FromTRS(
         new Vector3(),
@@ -114,8 +152,28 @@ test("rejects a singular camera world matrix", () => {
 
     assert.throws(
         () => Matrix4.ViewFromWorld(worldMatrix),
-        /must be invertible/,
+        {
+            name: "RangeError",
+            message: "Camera world matrix must be invertible.",
+        },
     );
+});
+
+test("returns null for a singular affine matrix without changing output", () => {
+    const matrix = Matrix4.FromTRS(
+        new Vector3(),
+        new Vector3(),
+        new Vector3(1, 0, 1),
+    );
+    const out = Matrix4.FromTRS(
+        new Vector3(3, 4, 5),
+        new Vector3(),
+        new Vector3(2, 2, 2),
+    );
+    const before = out.ToArray();
+
+    assert.equal(Matrix4.InvertAffineInto(matrix, out), null);
+    assert.deepEqual(out.ToArray(), before);
 });
 
 test("rejects an output that aliases the world matrix", () => {
@@ -127,6 +185,10 @@ test("rejects an output that aliases the world matrix", () => {
 
     assert.throws(
         () => Matrix4.ViewFromWorldInto(worldMatrix, worldMatrix),
+        /must not alias/,
+    );
+    assert.throws(
+        () => Matrix4.InvertAffineInto(worldMatrix, worldMatrix),
         /must not alias/,
     );
     assert.throws(

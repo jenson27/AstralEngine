@@ -35,12 +35,16 @@ The math module provides vector, matrix, quaternion, ray, and bounds classes, pl
 | `Matrix4.FromTRS()` / `FromQuaternionTRS()` | Build a transform matrix from position, rotation, and scale |
 | `Matrix4.ViewFromTransform()` / `ViewFromWorld()` | Build a camera view matrix from a transform or a world matrix |
 | `Matrix4.Perspective()` / `Orthographic()` | Build perspective or orthographic projection matrices |
+| `Matrix4.TransformPoint()` / `TransformPointInto()` | Apply an affine transform to a point, including translation, without a perspective divide |
+| `Matrix4.InvertAffineInto()` | Write the inverse of an affine matrix or return `null` when its determinant is zero or non-finite |
 | `Matrix4.NormalFromWorld()` | Builds a normal matrix from a world matrix |
 | `Matrix4.TransformDirection()` / `TransformDirectionInto()` | Multiply a direction by the upper 3 × 3, ignore translation, and return or write a `Vector3` |
 | `Multiply()` on each matrix class | Returns `this × right` |
 | `Identity()` / `FromArray()` on each matrix class | Create an identity matrix or copy values from an array |
 | `Bounds3.FromPoints()` / `Union()` | Create bounds from points or combine two bounds |
 | `Bounds3.Overlaps()` / `GetCorners()` | Test bounds overlap or return the eight corners |
+| `Bounds3.Transform()` | Transform all eight corners and return the enclosing axis-aligned bounds |
+| `Ray3.IntersectBounds()` / `IntersectTriangle()` | Return a forward ray hit parameter or `null` for a miss |
 | `ReadVector3()` | Validates an array or `Vector3` and returns a new `Vector3` |
 | `ReadColor3()` / `ReadVector4()` | Validate a three-value or four-value array and return an array copy |
 | `ToEulerNearInto()` | Write equivalent Euler angles nearest to a reference into a reusable output vector |
@@ -67,7 +71,7 @@ The math module provides vector, matrix, quaternion, ray, and bounds classes, pl
 - Every `Into` method takes `out` before optional arguments, for example `NormalizeInto(out, fallback)`
 - Static factories follow the same rule, for example `Matrix4.FromTRS()` and `Matrix4.FromTRSInto(..., out)`
 - Static factories without `Into` take no output argument; an extra argument is ignored without an error
-- `out` may be one of the inputs for every `Into` method except `Matrix4.NormalFromWorldInto()` and `Matrix4.ViewFromWorldInto()`, which throw `TypeError` when `out` is the world matrix
+- `out` may be one of the inputs for every `Into` method except `Matrix4.InvertAffineInto()`, `Matrix4.NormalFromWorldInto()`, and `Matrix4.ViewFromWorldInto()`, which throw `TypeError` when `out` is the matrix input
 - Methods reuse private module-level work objects; no method returns one of them
 
 ## Array seams
@@ -96,6 +100,8 @@ The math module provides vector, matrix, quaternion, ray, and bounds classes, pl
 - It returns `null` when the direction vectors are nearly parallel, including a zero-length direction
 - Scaling either direction leaves the closest point unchanged; scaling `lineDirection` changes the returned parameter because `t` uses that vector's length
 - The closest-point calculation uses the infinite line along the ray direction; it does not clamp the closest pair to the ray's forward half
+- `IntersectBounds(bounds)` returns the nearest non-negative parameter where the ray enters the bounds; it returns `0` when the ray starts inside and `null` when the bounds are missed or lie behind the ray
+- `IntersectTriangle(a, b, c)` returns the non-negative hit parameter for a triangle from either side; it returns `null` for a parallel ray, a point outside the triangle, or a hit behind the ray origin
 
 ## Bounds operations
 
@@ -104,6 +110,7 @@ The math module provides vector, matrix, quaternion, ray, and bounds classes, pl
 - `Bounds3.Union(left, right)` returns new bounds that contain both inputs
 - `Bounds3.Overlaps(left, right)` treats touching bounds as overlapping
 - `Bounds3.GetCorners(bounds)` returns eight new `Vector3` corners
+- `Bounds3.Transform(bounds, matrix)` transforms all eight corners with `Matrix4.TransformPoint()` and returns an axis-aligned bound around the result
 - Bounds methods expect correctly structured values and do not validate their input
 
 ## Matrix operations
@@ -111,6 +118,8 @@ The math module provides vector, matrix, quaternion, ray, and bounds classes, pl
 - `Matrix2.Invert()` and `Matrix3.Invert()` write zeros when the determinant is non-finite or too close to zero
 - `Matrix3.FromQuaternion()` returns an identity matrix when the quaternion is zero or has a non-finite length
 - `Matrix4.FromTRS()` takes an Euler rotation; `Matrix4.FromQuaternionTRS()` takes a quaternion
+- `Matrix4.TransformPoint(point)` returns the affine-transformed point; `TransformPointInto(point, out)` writes it into `out`. Both include translation and do not divide by `w`
+- `Matrix4.InvertAffineInto(matrix, out)` writes an affine inverse and returns `out`; it returns `null` for a zero or non-finite determinant and throws `TypeError` when `out` aliases `matrix`
 - `Matrix4.ViewFromTransform()` takes a position and an Euler rotation; `Matrix4.ViewFromWorld()` takes a camera world matrix
 - `Matrix4.ViewFromWorld()` throws `RangeError` when the world matrix is singular or non-finite
 - `Matrix4.NormalFromWorld()` returns an identity normal matrix for a singular, near-singular, or non-finite world matrix
