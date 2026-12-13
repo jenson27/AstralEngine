@@ -1,9 +1,11 @@
 import { AngularVelocity } from "../../components/angular-velocity.js";
+import { ColliderSet2D } from "../../components/collider-set-2d.js";
 import { ColliderSet3D } from "../../components/collider-set-3d.js";
 import { CharacterController3D } from "../../components/character-controller-3d.js";
 import { CameraController } from "../../components/graphics/camera-controller.js";
 import { Camera } from "../../components/graphics/camera.js";
 import { DirectionalLight } from "../../components/graphics/directional-light.js";
+import { PhysicsBody2D } from "../../components/physics-body-2d.js";
 import { PhysicsBody3D } from "../../components/physics-body-3d.js";
 import { SpriteRenderer } from "../../components/graphics/sprite-renderer.js";
 import {
@@ -14,6 +16,7 @@ import { SceneComponentMetadata } from "../../components/scene-component-metadat
 import { GetSceneAssetReferences } from "../../core/scene-assets/scene-asset-references.js";
 import { InspectorComponentRegistry } from "../panels/inspector/component-registry.js";
 import { AngularVelocityInspector } from "../panels/inspector/components/angular-velocity-inspector.js";
+import { ColliderSet2DInspector } from "../panels/inspector/components/collider-set-2d-inspector.js";
 import { ColliderSet3DInspector } from "../panels/inspector/components/collider-set-3d-inspector.js";
 import { CharacterController3DInspector } from "../panels/inspector/components/character-controller-3d-inspector.js";
 import { CameraControllerInspector } from "../panels/inspector/components/camera-controller-inspector.js";
@@ -24,6 +27,7 @@ import { ModelRendererInspector } from "../panels/inspector/components/model-ren
 import { SpriteAnimatorInspector } from "../panels/inspector/components/sprite-animator-inspector.js";
 import { SpriteRendererInspector } from "../panels/inspector/components/sprite-renderer-inspector.js";
 import { ParentInspector } from "../panels/inspector/components/parent-inspector.js";
+import { PhysicsBody2DInspector } from "../panels/inspector/components/physics-body-2d-inspector.js";
 import { PhysicsBody3DInspector } from "../panels/inspector/components/physics-body-3d-inspector.js";
 import { TransformInspector } from "../panels/inspector/components/transform-inspector.js";
 import {
@@ -38,6 +42,35 @@ import {
     CreateSpriteAnimator,
     RenderSpriteAnimatorAddFields,
 } from "./sprite-animator-authoring.js";
+
+const PHYSICS_2D_EXCLUSIONS = [PhysicsBody2D, ColliderSet2D];
+const PHYSICS_3D_EXCLUSIONS = [
+    PhysicsBody3D,
+    ColliderSet3D,
+    CharacterController3D,
+];
+
+function HasAnyComponent(entityManager, entityId, componentTypes) {
+    return componentTypes.some((componentType) =>
+        entityManager.HasComponent(entityId, componentType),
+    );
+}
+
+function CanAddPhysics2D({ entityManager, entityId }) {
+    return !HasAnyComponent(
+        entityManager,
+        entityId,
+        PHYSICS_3D_EXCLUSIONS,
+    );
+}
+
+function CanAddPhysics3D({ entityManager, entityId }) {
+    return !HasAnyComponent(
+        entityManager,
+        entityId,
+        PHYSICS_2D_EXCLUSIONS,
+    );
+}
 
 function ValidateAssetIds(assetIds) {
     if (
@@ -305,19 +338,34 @@ export function CreateEditorComponentAuthoringCatalog() {
         create: () => new PhysicsBody3D(),
         inspector: PhysicsBody3DInspector,
         canAdd: ({ entityManager, entityId }) =>
-            !entityManager.HasComponent(entityId, CharacterController3D),
+            !entityManager.HasComponent(entityId, CharacterController3D) &&
+            CanAddPhysics3D({ entityManager, entityId }),
     });
     catalog.Register(SceneComponentMetadata.ColliderSet3D, {
         title: "Collider Set 3D",
         create: () => new ColliderSet3D(),
         inspector: ColliderSet3DInspector,
+        canAdd: CanAddPhysics3D,
     });
     catalog.Register(SceneComponentMetadata.CharacterController3D, {
         title: "Character Controller 3D",
         create: () => new CharacterController3D(),
         inspector: CharacterController3DInspector,
         canAdd: ({ entityManager, entityId }) =>
-            !entityManager.HasComponent(entityId, PhysicsBody3D),
+            !entityManager.HasComponent(entityId, PhysicsBody3D) &&
+            CanAddPhysics3D({ entityManager, entityId }),
+    });
+    catalog.Register(SceneComponentMetadata.PhysicsBody2D, {
+        title: "Physics Body 2D",
+        create: () => new PhysicsBody2D(),
+        inspector: PhysicsBody2DInspector,
+        canAdd: CanAddPhysics2D,
+    });
+    catalog.Register(SceneComponentMetadata.ColliderSet2D, {
+        title: "Collider Set 2D",
+        create: () => new ColliderSet2D(),
+        inspector: ColliderSet2DInspector,
+        canAdd: CanAddPhysics2D,
     });
     catalog.Register(SceneComponentMetadata.Camera, {
         title: "Camera",

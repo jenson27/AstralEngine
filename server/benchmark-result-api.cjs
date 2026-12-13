@@ -3,9 +3,11 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const MAX_REQUEST_BYTES = 10 * 1024 * 1024;
-const BENCHMARK_IDS = new Set([
-    "collision-broadphase",
-    "query-broadphase",
+const BENCHMARK_DIMENSION_BY_ID = new Map([
+    ["collision-broadphase", "3d"],
+    ["query-broadphase", "3d"],
+    ["collision-broadphase-2d", "2d"],
+    ["query-broadphase-2d", "2d"],
 ]);
 
 function CreateApiError(statusCode, message) {
@@ -198,7 +200,8 @@ async function HandleBenchmarkResultRequest(
             );
         }
 
-        if (!BENCHMARK_IDS.has(payload?.benchmarkId)) {
+        const dimension = BENCHMARK_DIMENSION_BY_ID.get(payload?.benchmarkId);
+        if (!dimension) {
             throw CreateApiError(400, "Unknown benchmark ID.");
         }
         if (
@@ -225,7 +228,8 @@ async function HandleBenchmarkResultRequest(
             projectRoot,
             "benchmark-results",
             "physics",
-            "runs",
+            "run",
+            dimension,
         );
         await fs.mkdir(directory, { recursive: true });
         const content = JSON.stringify(result, null, 2) + "\n";
@@ -238,7 +242,8 @@ async function HandleBenchmarkResultRequest(
         const relativePath = [
             "benchmark-results",
             "physics",
-            "runs",
+            "run",
+            dimension,
             fileName,
         ].join("/");
 

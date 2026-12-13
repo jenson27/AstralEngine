@@ -50,7 +50,7 @@ async function SubmitResult(projectRoot, payload) {
     return { statusCode: response.statusCode, body: JSON.parse(response.body) };
 }
 
-test("saves a benchmark report with metadata under physics runs", async (context) => {
+test("saves a 3D benchmark report with metadata under physics runs", async (context) => {
     const projectRoot = await fs.mkdtemp(
         path.join(os.tmpdir(), "astral-benchmark-result-"),
     );
@@ -76,7 +76,7 @@ test("saves a benchmark report with metadata under physics runs", async (context
     assert.equal(result.statusCode, 201);
     assert.match(result.body.fileName, /^collision-broadphase_.*\.json$/);
     assert.equal(
-        result.body.path.startsWith("benchmark-results/physics/runs/"),
+        result.body.path.startsWith("benchmark-results/physics/run/3d/"),
         true,
     );
 
@@ -94,6 +94,36 @@ test("saves a benchmark report with metadata under physics runs", async (context
     assert.equal(saved.report.scenarios[0].bodyCount, 16);
 });
 
+test("saves 2D benchmark reports under physics 2D runs", async (context) => {
+    const projectRoot = await fs.mkdtemp(
+        path.join(os.tmpdir(), "astral-benchmark-2d-result-"),
+    );
+    context.after(() => fs.rm(projectRoot, { recursive: true, force: true }));
+
+    for (const benchmarkId of [
+        "collision-broadphase-2d",
+        "query-broadphase-2d",
+    ]) {
+        const result = await SubmitResult(projectRoot, {
+            benchmarkId,
+            report: { dimension: "2d", scenarios: [{ bodyCount: 16 }] },
+        });
+
+        assert.equal(result.statusCode, 201);
+        assert.match(result.body.fileName, new RegExp(`^${benchmarkId}_.*\\.json$`));
+        assert.equal(
+            result.body.path.startsWith("benchmark-results/physics/run/2d/"),
+            true,
+        );
+
+        const saved = JSON.parse(
+            await fs.readFile(path.join(projectRoot, result.body.path), "utf8"),
+        );
+        assert.equal(saved.benchmarkId, benchmarkId);
+        assert.equal(saved.report.dimension, "2d");
+    }
+});
+
 test("keeps separate files for repeated benchmark runs", async (context) => {
     const projectRoot = await fs.mkdtemp(
         path.join(os.tmpdir(), "astral-benchmark-repeat-"),
@@ -109,6 +139,7 @@ test("keeps separate files for repeated benchmark runs", async (context) => {
 
     assert.equal(first.statusCode, 201);
     assert.equal(second.statusCode, 201);
+    assert.equal(first.body.path.startsWith("benchmark-results/physics/run/3d/"), true);
     assert.notEqual(first.body.path, second.body.path);
     assert.equal(
         (await fs.readdir(path.dirname(path.join(projectRoot, first.body.path))))

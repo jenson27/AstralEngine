@@ -6,11 +6,13 @@ import { CameraController } from "../src/components/graphics/camera-controller.j
 import { Transform } from "../src/components/transform.js";
 import { CreateBrowserSceneManager } from "../src/browser/browser-scene-runtime.js";
 import { SystemPhase } from "../src/core/scene/system-scheduler.js";
+import { Profiler } from "../src/diagnostics/profiling/profiler.js";
 import { Matrix4 } from "../src/math/matrix4.js";
 import { SpriteActionRegistry } from "../src/systems/sprite-action-registry.js";
 
 const CAMERA_ID = "00000000-0000-4000-8000-000000000001";
 const ROTATING_ENTITY_ID = "00000000-0000-4000-8000-000000000002";
+const PHYSICS_2D_ENTITY_ID = "00000000-0000-4000-8000-000000000003";
 
 function CreateSceneData() {
     return {
@@ -70,6 +72,7 @@ function CreateSceneManager({
     isSimulationEnabled = undefined,
     getViewCamera = undefined,
     gameSystems = [],
+    game = null,
     inputManager = null,
 } = {}) {
     return CreateBrowserSceneManager({
@@ -96,7 +99,7 @@ function CreateSceneManager({
             },
         },
         spriteActionRegistry: new SpriteActionRegistry(),
-        game: {
+        game: game ?? {
             RegisterSceneTypes() {},
             CreateSystems() {
                 return gameSystems;
@@ -150,6 +153,91 @@ test("browser scene manager simulates angular velocity without a gate", async ()
         sceneManager.FixedUpdate(0.5, 0.5);
 
         assert.equal(transform.rotation.z, 0.5);
+    } finally {
+        await sceneManager.Dispose();
+    }
+});
+
+test("browser scene manager passes physics2D and schedules it between 3D physics and sprites", async () => {
+    let receivedPhysics2D = null;
+    let simulationEnabled = false;
+    const game = {
+        RegisterSceneTypes() {},
+        CreateSystems({ physics2D }) {
+            receivedPhysics2D = physics2D;
+            return [];
+        },
+    };
+    const sceneManager = CreateSceneManager({
+        game,
+        isSimulationEnabled: () => simulationEnabled,
+    });
+    const sceneData = CreateSceneData();
+    sceneData.entities.push({
+        id: PHYSICS_2D_ENTITY_ID,
+        components: [
+            {
+                typeId: "transform",
+                version: 1,
+                data: {
+                    position: [0, 2, 0],
+                    rotation: [0, 0, 0],
+                    scale: [1, 1, 1],
+                },
+            },
+            {
+                typeId: "physicsBody2D",
+                version: 1,
+                data: {},
+            },
+            {
+                typeId: "colliderSet2D",
+                version: 1,
+                data: {
+                    shapes: [{ shape: "circle", radius: 0.5 }],
+                },
+            },
+        ],
+    });
+
+    try {
+        const scene = await sceneManager.LoadSceneData(sceneData);
+        const transform = scene.EntityManager.GetComponent(
+            PHYSICS_2D_ENTITY_ID,
+            Transform,
+        );
+        assert.ok(Object.isFrozen(receivedPhysics2D));
+        assert.equal(typeof receivedPhysics2D.ApplyForce, "function");
+
+        sceneManager.FixedUpdate(0.5, 0.5);
+        assert.equal(transform.position.y, 2);
+
+        simulationEnabled = true;
+        const profiler = new Profiler();
+        profiler.BeginFrame(1);
+        sceneManager.FixedUpdate(0.5, 1, { profiler });
+        const frame = profiler.EndFrame();
+        assert.ok(transform.position.y < 2);
+
+        const fixedSystemNames = frame.scopes
+            .filter(
+                (scope) =>
+                    scope.category === "system" &&
+                    scope.name.startsWith("fixed-update:"),
+            )
+            .map((scope) => scope.name);
+        const physics3DIndex = fixedSystemNames.indexOf(
+            "fixed-update:PhysicsSystem3D",
+        );
+        const physics2DIndex = fixedSystemNames.indexOf(
+            "fixed-update:PhysicsSystem2D",
+        );
+        const spriteAnimationIndex = fixedSystemNames.indexOf(
+            "fixed-update:SpriteAnimationSystem",
+        );
+        assert.ok(physics3DIndex >= 0);
+        assert.ok(physics2DIndex > physics3DIndex);
+        assert.ok(spriteAnimationIndex > physics2DIndex);
     } finally {
         await sceneManager.Dispose();
     }

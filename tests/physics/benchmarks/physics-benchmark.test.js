@@ -18,7 +18,7 @@ import {
     PhysicsQueryBenchmarkTypes,
     SummarizePhysicsBaseline,
     SummarizePhysicsQueryCaptures,
-} from "../../../src/physics/benchmarks/physics-benchmark.js";
+} from "../../../src/physics/benchmarks/3d/physics-benchmark.js";
 import { RunAlternatingPhysicsBenchmarkCaptures } from "../../../src/physics/benchmarks/physics-benchmark-capture-runner.js";
 import { PhysicsBroadphaseStrategy } from "../../../src/physics/3d/collision/physics-broadphase-3d.js";
 

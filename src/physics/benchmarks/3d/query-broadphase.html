@@ -35,14 +35,17 @@
             and index-sync p95, proxy creation and reuse, and result parity.
             No renderer is used.
         </p>
-        <p><a href="./collision-broadphase.html">Open the collision broadphase benchmark</a></p>
+        <p>
+            <a href="./collision-broadphase.html">Open the 3D collision benchmark</a>
+            · <a href="../2d/query-broadphase-2d.html">Open the 2D query benchmark</a>
+        </p>
         <pre id="results">Preparing query benchmark…</pre>
         <p id="save-status" role="status">
             Result will save automatically when the run completes.
         </p>
         <button id="retry-save" type="button" hidden>Retry Save</button>
         <script type="module">
-            import { SavePhysicsBenchmarkResult } from "./benchmark-result-client.js";
+            import { SavePhysicsBenchmarkResult } from "../benchmark-result-client.js";
 
             const resultsElement = document.querySelector("#results");
             const saveStatusElement = document.querySelector("#save-status");
@@ -56,9 +59,9 @@
                     baseline,
                     { RunAlternatingPhysicsBenchmarkCaptures },
                 ] = await Promise.all([
-                    import("../../diagnostics/profiling/profiler.js"),
+                    import("../../../diagnostics/profiling/profiler.js"),
                     import("./physics-benchmark.js"),
-                    import("./physics-benchmark-capture-runner.js"),
+                    import("../physics-benchmark-capture-runner.js"),
                 ]);
                 const {
                     CreatePhysicsQueryBenchmarkHarness,
@@ -110,7 +113,7 @@
                     ["physics-stress-test", "physics-stress-test.scene.json"],
                 ]) {
                     const response = await fetch(
-                        new URL(`../../../assets/scenes/${fileName}`, import.meta.url),
+                        new URL(`../../../../assets/scenes/${fileName}`, import.meta.url),
                     );
                     if (!response.ok) {
                         throw new Error(

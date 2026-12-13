@@ -19,7 +19,7 @@ test("sends a completed report and returns its saved path", async (context) => {
         return new Response(
             JSON.stringify({
                 fileName: "collision-broadphase_run.json",
-                path: "benchmark-results/physics/runs/collision-broadphase_run.json",
+                path: "benchmark-results/physics/run/3d/collision-broadphase_run.json",
             }),
             { status: 201, headers: { "Content-Type": "application/json" } },
         );
@@ -32,7 +32,7 @@ test("sends a completed report and returns its saved path", async (context) => {
 
     assert.equal(
         result.path,
-        "benchmark-results/physics/runs/collision-broadphase_run.json",
+        "benchmark-results/physics/run/3d/collision-broadphase_run.json",
     );
 });
 
