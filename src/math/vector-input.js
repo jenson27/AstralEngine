@@ -1,4 +1,5 @@
 import { Vector3 } from "./vector3.js";
+import { Vector2 } from "./vector2.js";
 
 function ReadValues(value, dimensions, name, { nonNegative = false } = {}) {
     if (
@@ -29,6 +30,24 @@ export function ReadVector3Array(value, name, options) {
 // Accepts a JSON array or a Vector3 and returns a new Vector3.
 export function ReadVector3(value, name, options) {
     return Vector3.FromArray(ReadVector3Array(value, name, options));
+}
+
+// Validates a JSON array or a Vector2 and returns a plain-array copy for JSON output.
+export function ReadVector2Array(value, name) {
+    const values = value instanceof Vector2 ? value.ToArray() : value;
+    if (
+        !Array.isArray(values) ||
+        values.length !== 2 ||
+        !values.every(Number.isFinite)
+    ) {
+        throw new TypeError(`${name} must contain two finite numbers.`);
+    }
+    return [...values];
+}
+
+// Accepts a JSON array or a Vector2 and returns a new Vector2.
+export function ReadVector2(value, name) {
+    return Vector2.FromArray(ReadVector2Array(value, name));
 }
 
 // Colors stay plain arrays: [red, green, blue].

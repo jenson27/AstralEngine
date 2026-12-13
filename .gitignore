@@ -1,3 +1,4 @@
+# Agents Stuff
 AGENTS.md
 AGENTS_DOCS.md
 CONTEXT.md
@@ -6,5 +7,9 @@ CLAUDE.MD
 .agents/*
 .kiro/*
 tmp/*
+
+# Physics
 /benchmark-results/physics/runs/
 
+# Logs
+logs/*

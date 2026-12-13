@@ -4,6 +4,7 @@ import { SystemPhase } from "../core/scene/system-scheduler.js";
 import { CreateSceneComponentRegistry } from "../components/register-scene-components.js";
 import { AssetScope } from "../core/assets/asset-scope.js";
 import { AngularVelocitySystem } from "../systems/angular-velocity-system.js";
+import { PhysicsSystem2D } from "../systems/physics-system-2d.js";
 import { PhysicsSystem3D } from "../systems/physics-system-3d.js";
 import { CharacterControllerSystem3D } from "../systems/character-controller-system-3d.js";
 import { TransformSnapshotSystem } from "../systems/transform-snapshot-system.js";
@@ -40,6 +41,7 @@ function CreateSystemRegistrations({
     renderer,
     inputManager,
     physicsSystem,
+    physicsSystem2D,
     characterControllerSystem,
     gameSystems,
     spriteAnimationEvents,
@@ -99,6 +101,10 @@ function CreateSystemRegistrations({
         },
         {
             phase: SystemPhase.FixedUpdate,
+            system: GateSimulation(physicsSystem2D),
+        },
+        {
+            phase: SystemPhase.FixedUpdate,
             system: GateSimulation(spriteAnimationSystem),
         },
         {
@@ -117,11 +123,13 @@ function CreateSystemRegistrations({
 /**
  * Creates the browser SceneManager and wires the per-scene fixed-update schedule.
  *
- * `game.CreateSystems({ physics })` receives `PhysicsSystem3D.API`. Queries on
- * `physics` (`Raycast`, `Overlap`, `ShapeCast`) reflect the initialized scene before
- * step 1, refresh after `gameSystems` via `PhysicsQuerySyncSystem3D` so
- * `CharacterControllerSystem3D` sees same-step static and kinematic transform changes,
- * and refresh again after `PhysicsSystem3D` solves the step.
+ * `game.CreateSystems({ physics, physics2D })` receives the frozen interfaces from
+ * `PhysicsSystem3D` and `PhysicsSystem2D`. Queries on `physics` (`Raycast`,
+ * `Overlap`, `ShapeCast`) reflect the initialized scene before step 1, refresh after
+ * `gameSystems` via `PhysicsQuerySyncSystem3D` so `CharacterControllerSystem3D` sees
+ * same-step static and kinematic transform changes, and refresh again after
+ * `PhysicsSystem3D` solves the step. Queries on `physics2D` read the initialized
+ * scene or the state from the last `PhysicsSystem2D` step.
  */
 export function CreateBrowserSceneManager({
     renderer,
@@ -153,9 +161,11 @@ export function CreateBrowserSceneManager({
         (_url, assetScope) => {
             const spriteAnimationEvents = new SpriteAnimationEventQueue();
             const physicsSystem = new PhysicsSystem3D();
+            const physicsSystem2D = new PhysicsSystem2D();
             const gameSystems = game.CreateSystems({
                 input: inputManager,
                 physics: physicsSystem.API,
+                physics2D: physicsSystem2D.API,
                 QueueSpriteAnimationEvent: (entityId, eventName, payload) =>
                     spriteAnimationEvents.Enqueue(
                         entityId,
@@ -177,6 +187,7 @@ export function CreateBrowserSceneManager({
                     renderer,
                     inputManager,
                     physicsSystem,
+                    physicsSystem2D,
                     characterControllerSystem,
                     gameSystems,
                     spriteAnimationEvents,

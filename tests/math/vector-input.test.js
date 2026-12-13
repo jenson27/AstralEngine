@@ -4,11 +4,45 @@ import test from "node:test";
 import {
     GetVector3Values,
     ReadColor3,
+    ReadVector2,
+    ReadVector2Array,
     ReadVector3,
     ReadVector3Array,
     ReadVector4,
 } from "../../src/math/vector-input.js";
+import { Vector2 } from "../../src/math/vector2.js";
 import { Vector3 } from "../../src/math/vector3.js";
+
+test("ReadVector2 and ReadVector2Array copy arrays and Vector2 values", () => {
+    const source = [4, 7];
+    const arrayResult = ReadVector2Array(source, "Position");
+    assert.deepEqual(arrayResult, [4, 7]);
+    assert.notStrictEqual(arrayResult, source);
+    assert.deepEqual(ReadVector2(source, "Position"), new Vector2(4, 7));
+
+    const vector = new Vector2(-2, 5);
+    const vectorResult = ReadVector2(vector, "Velocity");
+    assert.deepEqual(vectorResult, vector);
+    assert.notStrictEqual(vectorResult, vector);
+    assert.deepEqual(ReadVector2Array(vector, "Velocity"), [-2, 5]);
+});
+
+test("ReadVector2 and ReadVector2Array reject non-finite or wrong-size values", () => {
+    for (const value of [[1], [1, 2, 3], [1, Number.NaN], [1, Number.POSITIVE_INFINITY]]) {
+        assert.throws(
+            () => ReadVector2(value, "Position"),
+            { name: "TypeError", message: "Position must contain two finite numbers." },
+        );
+        assert.throws(
+            () => ReadVector2Array(value, "Position"),
+            { name: "TypeError", message: "Position must contain two finite numbers." },
+        );
+    }
+    assert.throws(
+        () => ReadVector2(new Float32Array([1, 2]), "Position"),
+        { name: "TypeError", message: "Position must contain two finite numbers." },
+    );
+});
 
 test("ReadVector3Array returns a plain array copy", () => {
     const value = [1, 2, 3];

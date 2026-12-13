@@ -1,4 +1,5 @@
 import { AngularVelocity } from "./angular-velocity.js";
+import { ColliderSet2D } from "./collider-set-2d.js";
 import { ColliderSet3D } from "./collider-set-3d.js";
 import { CharacterController3D } from "./character-controller-3d.js";
 import { Camera } from "./graphics/camera.js";
@@ -9,6 +10,7 @@ import { ModelRenderer } from "./graphics/model-renderer.js";
 import { SpriteAnimator } from "./graphics/sprite-animator.js";
 import { SpriteRenderer } from "./graphics/sprite-renderer.js";
 import { Parent } from "./parent.js";
+import { PhysicsBody2D } from "./physics-body-2d.js";
 import { PhysicsBody3D } from "./physics-body-3d.js";
 import { Transform } from "./transform.js";
 import { CreateComponentTypeMetadata } from "../core/ecs/component-type-metadata.js";
@@ -29,6 +31,16 @@ export const SceneComponentMetadata = Object.freeze({
     ColliderSet3D: CreateComponentTypeMetadata(
         "colliderSet3D",
         ColliderSet3D,
+        [Transform],
+    ),
+    PhysicsBody2D: CreateComponentTypeMetadata(
+        "physicsBody2D",
+        PhysicsBody2D,
+        [Transform],
+    ),
+    ColliderSet2D: CreateComponentTypeMetadata(
+        "colliderSet2D",
+        ColliderSet2D,
         [Transform],
     ),
     CharacterController3D: CreateComponentTypeMetadata(
