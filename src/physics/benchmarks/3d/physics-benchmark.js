@@ -1,19 +1,19 @@
-import { ColliderSet3D } from "../../components/collider-set-3d.js";
-import { CreateSceneComponentRegistry } from "../../components/register-scene-components.js";
+import { ColliderSet3D } from "../../../components/collider-set-3d.js";
+import { CreateSceneComponentRegistry } from "../../../components/register-scene-components.js";
 import {
     PhysicsBody3D,
     PhysicsBodyType,
-} from "../../components/physics-body-3d.js";
-import { Transform } from "../../components/transform.js";
-import { Scene } from "../../core/scene/scene.js";
-import { SceneLoader } from "../../core/scene/scene-loader.js";
-import { SystemPhase } from "../../core/scene/system-scheduler.js";
+} from "../../../components/physics-body-3d.js";
+import { Transform } from "../../../components/transform.js";
+import { Scene } from "../../../core/scene/scene.js";
+import { SceneLoader } from "../../../core/scene/scene-loader.js";
+import { SystemPhase } from "../../../core/scene/system-scheduler.js";
 import {
     CreatePhysicsWorldForBenchmark,
-} from "../../physics/3d/physics-world-3d.js";
-import { PhysicsBroadphaseStrategy } from "../../physics/3d/collision/physics-broadphase-3d.js";
-import { Vector3 } from "../../math/vector3.js";
-import { PhysicsSystem3D } from "../../systems/physics-system-3d.js";
+} from "../../../physics/3d/physics-world-3d.js";
+import { PhysicsBroadphaseStrategy } from "../../../physics/3d/collision/physics-broadphase-3d.js";
+import { Vector3 } from "../../../math/vector3.js";
+import { PhysicsSystem3D } from "../../../systems/physics-system-3d.js";
 
 export const PhysicsBaselineBodyCounts = Object.freeze([16, 64, 256]);
 export const PhysicsBaselineWarmupFrames = 60;

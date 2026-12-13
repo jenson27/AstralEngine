@@ -172,8 +172,8 @@ Character controller component data uses version `1`:
 
 ## Benchmark tools
 
-- `src/physics/benchmarks/collision-broadphase.html` compares collision broadphase strategies
-- `src/physics/benchmarks/query-broadphase.html` compares query-index strategies
+- `src/physics/benchmarks/3d/collision-broadphase.html` compares collision broadphase strategies
+- `src/physics/benchmarks/3d/query-broadphase.html` compares query-index strategies
 - The reports provide measurements and a broadphase recommendation; they do not change the engine's default strategy
 - See [Physics Benchmarks](PHYSICS_BENCHMARKS_README.md) for workloads, metrics, save behavior, and limits
 

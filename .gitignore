@@ -10,6 +10,7 @@ tmp/*
 
 # Physics
 /benchmark-results/physics/runs/
+/benchmark-results/physics/run/
 
 # Logs
 logs/*

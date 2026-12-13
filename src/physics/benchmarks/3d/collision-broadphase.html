@@ -28,7 +28,8 @@
             and a mixed sparse, clustered, stacked, and moving physics scene.
         </p>
         <p>
-            <a href="./query-broadphase.html">Open the query benchmark</a>
+            <a href="./query-broadphase.html">Open the 3D query benchmark</a>
+            · <a href="../2d/collision-broadphase-2d.html">Open the 2D collision benchmark</a>
         </p>
         <pre id="results">Preparing benchmark…</pre>
         <p id="save-status" role="status">
@@ -36,7 +37,7 @@
         </p>
         <button id="retry-save" type="button" hidden>Retry Save</button>
         <script type="module">
-            import { SavePhysicsBenchmarkResult } from "./benchmark-result-client.js";
+            import { SavePhysicsBenchmarkResult } from "../benchmark-result-client.js";
 
             const resultsElement = document.querySelector("#results");
             const saveStatusElement = document.querySelector("#save-status");
@@ -51,10 +52,10 @@
                     baseline,
                     { RunAlternatingPhysicsBenchmarkCaptures },
                 ] = await Promise.all([
-                    import("../../core/engine.js"),
-                    import("../../diagnostics/profiling/profiler.js"),
+                    import("../../../core/engine.js"),
+                    import("../../../diagnostics/profiling/profiler.js"),
                     import("./physics-benchmark.js"),
-                    import("./physics-benchmark-capture-runner.js"),
+                    import("../physics-benchmark-capture-runner.js"),
                 ]);
                 const {
                     CreatePhysicsBenchmarkSceneFromDocument,
@@ -106,7 +107,7 @@
                     ["physics-stress-test", "physics-stress-test.scene.json"],
                 ]) {
                     const response = await fetch(
-                        new URL(`../../../assets/scenes/${fileName}`, document.baseURI),
+                        new URL(`../../../../assets/scenes/${fileName}`, document.baseURI),
                     );
                     if (!response.ok) {
                         throw new Error(`Could not load ${fileName}.`);
