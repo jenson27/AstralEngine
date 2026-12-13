@@ -1,10 +1,12 @@
 import { ColliderSet2D } from "../../../../components/collider-set-2d.js";
+import { PhysicsBody2D } from "../../../../components/physics-body-2d.js";
 import {
     DefaultFriction2D,
     MaxPolygonVertices2D,
     PhysicsLayerCount2D,
     PolygonRadius2D,
 } from "../../../../physics/2d/physics-constants-2d.js";
+import { ValidatePhysicsBodyColliderSet2D } from "../../../../physics/2d/physics-entity-rules-2d.js";
 import { AreDataValuesEqual } from "../component-value-utils.js";
 import {
     CreateCheckbox,
@@ -463,7 +465,21 @@ function ApplyShapeEdit(shapes, property, input, readNumber) {
     throw new Error("Unknown Collider Set 2D field.");
 }
 
-async function PrepareApply({ component, input, fieldId, readNumber }) {
+function ValidatePhysicsBody(entityManager, entityId, shapes) {
+    const physicsBody = entityManager?.GetComponent?.(entityId, PhysicsBody2D);
+    if (physicsBody) {
+        ValidatePhysicsBodyColliderSet2D(physicsBody.bodyType, shapes);
+    }
+}
+
+async function PrepareApply({
+    component,
+    entityManager,
+    entityId,
+    input,
+    fieldId,
+    readNumber,
+}) {
     const shapes = CopyShapes(component);
     const property = fieldId.slice(FIELD_PREFIX.length);
     if (property === "count") {
@@ -471,7 +487,13 @@ async function PrepareApply({ component, input, fieldId, readNumber }) {
     } else {
         ApplyShapeEdit(shapes, property, input, readNumber);
     }
+    ValidatePhysicsBody(entityManager, entityId, shapes);
     return { Commit: () => component.SetShapes(shapes) };
+}
+
+function Restore({ component, entityManager, entityId, value }) {
+    ValidatePhysicsBody(entityManager, entityId, value);
+    component.SetShapes(value);
 }
 
 function Sync({ component }) {
@@ -535,7 +557,7 @@ export const ColliderSet2DInspector = {
     render: Render,
     prepareApply: PrepareApply,
     capture: ({ component }) => CopyShapes(component),
-    restore: ({ component, value }) => component.SetShapes(value),
+    restore: Restore,
     sync: Sync,
     equals: AreDataValuesEqual,
     getEditLabel: (fieldId) => `Edit ${fieldId}`,

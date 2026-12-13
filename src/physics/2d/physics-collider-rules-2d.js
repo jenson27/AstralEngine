@@ -3,6 +3,7 @@ import {
     DefaultFriction2D,
     MaxPolygonVertices2D,
 } from "./physics-constants-2d.js";
+import { ComputeHull2D } from "./shapes/physics-hull-2d.js";
 
 const colliderSetSnapshots = new WeakSet();
 const commonFields = new Set([
@@ -136,10 +137,20 @@ function ValidateShapeFields(shape, index) {
         ) {
             throw new TypeError(`Collider shape ${index} polygon needs 3 to 8 vertices.`);
         }
-        for (let vertexIndex = 0; vertexIndex < shape.vertices.length; vertexIndex += 1) {
-            ReadColliderVector(shape.vertices[vertexIndex], index, `vertex ${vertexIndex}`);
-        }
+        const vertices = shape.vertices.map((vertex, vertexIndex) => {
+            const [x, y] = ReadColliderVector(
+                vertex,
+                index,
+                `vertex ${vertexIndex}`,
+            );
+            return { x, y };
+        });
         ValidateRadius(shape, index, false);
+        if (ComputeHull2D(vertices).count === 0) {
+            throw new RangeError(
+                "Polygon collider vertices must form a valid convex hull.",
+            );
+        }
         return;
     }
 
@@ -210,8 +221,8 @@ function NormalizeColliderShape(shape) {
     return FreezeDeep(normalized);
 }
 
-export function NormalizeColliderShape2D(shape) {
-    ValidateColliderShape2D(shape, 0);
+export function NormalizeColliderShape2D(shape, index = 0) {
+    ValidateColliderShape2D(shape, index);
     return NormalizeColliderShape(shape);
 }
 

@@ -100,6 +100,7 @@ test("ColliderSet2D replaces each frozen snapshot and rejects invalid shapes", (
         [{ shape: "capsule", center1: [0, 0], center2: [0, 0], radius: 1 }, /capsule centers must be different points/],
         [{ shape: "box", halfExtents: [1, 0], radius: 0 }, /half extents must contain two positive finite numbers/],
         [{ shape: "polygon", vertices: [[0, 0], [1, 0]], radius: 0 }, /polygon needs 3 to 8 vertices/],
+        [{ shape: "polygon", vertices: [[0, 0], [1, 0], [2, 0]], radius: 0 }, /Polygon collider vertices must form a valid convex hull/],
         [{ shape: "segment", point1: [0, 0], point2: [0, 0] }, /segment points must be different/],
     ]) {
         assert.throws(() => new ColliderSet2D([shape]), message);

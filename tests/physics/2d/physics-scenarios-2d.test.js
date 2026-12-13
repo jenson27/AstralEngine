@@ -222,17 +222,22 @@ function RunRamp(friction, stepCount) {
 }
 
 function MeasureFirstBounceHeight(restitution) {
+    const groundPositionY = -0.5;
+    const groundHalfHeight = 0.5;
+    const ballRadius = 0.5;
+    const ballRestHeight =
+        groundPositionY + groundHalfHeight + ballRadius;
     const world = new PhysicsWorld2D();
     world.SynchronizeBodies([
         {
             entityId: "ground",
             bodyType: "static",
             mass: 1,
-            position: [0, -0.5],
+            position: [0, groundPositionY],
             colliders: [
                 {
                     shape: "box",
-                    halfExtents: [10, 0.5],
+                    halfExtents: [10, groundHalfHeight],
                     radius: 0,
                     restitution: 0,
                 },
@@ -247,7 +252,7 @@ function MeasureFirstBounceHeight(restitution) {
             colliders: [
                 {
                     shape: "circle",
-                    radius: 0.5,
+                    radius: ballRadius,
                     restitution,
                 },
             ],
@@ -255,7 +260,7 @@ function MeasureFirstBounceHeight(restitution) {
     ]);
 
     let ballY = 2.5;
-    let firstImpactY = null;
+    let observedFirstImpact = false;
     let maximumY = -Infinity;
     let impactCount = 0;
 
@@ -278,13 +283,13 @@ function MeasureFirstBounceHeight(restitution) {
 
             impactCount += 1;
             if (impactCount === 1) {
-                firstImpactY = ballY;
+                observedFirstImpact = true;
             } else {
                 hitSecondImpact = true;
             }
         }
 
-        if (firstImpactY !== null) {
+        if (observedFirstImpact) {
             maximumY = Math.max(maximumY, ballY);
         }
         if (hitSecondImpact) {
@@ -292,8 +297,8 @@ function MeasureFirstBounceHeight(restitution) {
         }
     }
 
-    assert.notEqual(firstImpactY, null, "The circle must hit the ground.");
-    return Math.max(0, maximumY - firstImpactY);
+    assert.equal(observedFirstImpact, true, "The circle must hit the ground.");
+    return Math.max(0, maximumY - ballRestHeight);
 }
 
 test("a 10-row pyramid stays stable after 600 steps", () => {
@@ -301,10 +306,14 @@ test("a 10-row pyramid stays stable after 600 steps", () => {
     assert.equal(pyramid.states.length, 55);
     assert.ok(
         pyramid.observedEntities.has("pyramid-9-0"),
-        "The top box must move while settling.",
+        "The top box must produce a physics result while settling.",
     );
 
     for (const box of pyramid.states) {
+        assert.ok(
+            pyramid.observedEntities.has(box.entityId),
+            box.entityId + " must produce a physics result.",
+        );
         assert.ok(GetSpeed(box) < 0.01, box.entityId + " speed must stay below 0.01 m/s.");
         assert.ok(Math.abs(box.rotation) < 0.02, box.entityId + " angle must stay below 0.02 rad.");
     }
@@ -369,36 +378,35 @@ test("circle restitution matches the first-bounce height bounds", () => {
     assert.ok(fullRestitutionHeight <= 2 + 0.05);
 });
 
-test("a resting box sleeps and an impulse wakes it", () => {
+test("a resting box sleeps under sideways gravity and an impulse wakes it", () => {
     const world = new PhysicsWorld2D();
-    world.SynchronizeBodies([
-        {
-            entityId: "ground",
-            bodyType: "static",
-            mass: 1,
-            position: [0, -1],
-            colliders: [
-                {
-                    shape: "box",
-                    halfExtents: [5, 0.5],
-                    radius: 0,
-                },
-            ],
-        },
-        {
-            entityId: "box",
-            bodyType: "dynamic",
-            mass: 1,
-            position: [0, 2],
-            colliders: [
-                {
-                    shape: "box",
-                    halfExtents: [0.5, 0.5],
-                    radius: 0,
-                },
-            ],
-        },
-    ]);
+    const ground = {
+        entityId: "ground",
+        bodyType: "static",
+        mass: 1,
+        position: [0, -1],
+        colliders: [
+            {
+                shape: "box",
+                halfExtents: [5, 0.5],
+                radius: 0,
+            },
+        ],
+    };
+    const box = {
+        entityId: "box",
+        bodyType: "dynamic",
+        mass: 1,
+        position: [0, 2],
+        colliders: [
+            {
+                shape: "box",
+                halfExtents: [0.5, 0.5],
+                radius: 0,
+            },
+        ],
+    };
+    world.SynchronizeBodies([ground, box]);
 
     let observedFall = false;
     let observedGroundContact = false;
@@ -440,6 +448,59 @@ test("a resting box sleeps and an impulse wakes it", () => {
         assert.deepEqual(world.Step(deltaTime), []);
     }
 
+    const controlGround = {
+        entityId: "control-ground",
+        bodyType: "static",
+        mass: 1,
+        position: [100, -1],
+        colliders: [
+            {
+                shape: "box",
+                halfExtents: [50, 0.5],
+                radius: 0,
+                friction: 0,
+            },
+        ],
+    };
+    const controlBody = {
+        entityId: "control",
+        bodyType: "dynamic",
+        mass: 1,
+        position: [100, 0],
+        allowSleep: false,
+        colliders: [
+            {
+                shape: "box",
+                halfExtents: [0.5, 0.5],
+                radius: 0,
+                friction: 0,
+            },
+        ],
+    };
+    world.SynchronizeBodies([ground, box, controlGround, controlBody]);
+    world.SetGravity([9.81, 0]);
+
+    let controlResult = null;
+    for (let step = 0; step < 60; step += 1) {
+        const results = world.Step(deltaTime);
+        assert.equal(
+            results.some((result) => result.entityId === "box"),
+            false,
+            "The sleeping box must not produce a movement result.",
+        );
+        controlResult = results.find((result) => result.entityId === "control");
+    }
+    assert.ok(controlResult);
+    assert.ok(controlResult.position.x > 100);
+    assert.ok(
+        world.Overlap({
+            shape: { shape: "circle", radius: 0.01 },
+            position: [0, 0],
+        }).some((hit) => hit.entityId === "box"),
+        "The sleeping box must stay at its original pose under sideways gravity.",
+    );
+
+    world.SetGravity([0, -gravity]);
     assert.equal(world.ApplyImpulse("box", [1, 0]), true);
     const wakeResult = world
         .Step(deltaTime)

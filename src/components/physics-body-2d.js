@@ -19,18 +19,21 @@ export class PhysicsBody2D {
         }
 
         const nextSettings = {
-            bodyType: settings.bodyType ?? PhysicsBodyType.Dynamic,
-            mass: settings.mass ?? 1,
+            bodyType:
+                settings.bodyType ??
+                this.bodyType ??
+                PhysicsBodyType.Dynamic,
+            mass: settings.mass ?? this.mass ?? 1,
             linearVelocity: ReadVector2(
-                settings.linearVelocity ?? [0, 0],
+                settings.linearVelocity ?? this.linearVelocity ?? [0, 0],
                 "Physics body linear velocity",
             ),
-            angularVelocity: settings.angularVelocity ?? 0,
-            gravityScale: settings.gravityScale ?? 1,
-            linearDamping: settings.linearDamping ?? 0,
-            angularDamping: settings.angularDamping ?? 0,
-            fixedRotation: settings.fixedRotation ?? false,
-            allowSleep: settings.allowSleep ?? true,
+            angularVelocity: settings.angularVelocity ?? this.angularVelocity ?? 0,
+            gravityScale: settings.gravityScale ?? this.gravityScale ?? 1,
+            linearDamping: settings.linearDamping ?? this.linearDamping ?? 0,
+            angularDamping: settings.angularDamping ?? this.angularDamping ?? 0,
+            fixedRotation: settings.fixedRotation ?? this.fixedRotation ?? false,
+            allowSleep: settings.allowSleep ?? this.allowSleep ?? true,
         };
         ValidatePhysicsBody2DSettings(nextSettings);
 

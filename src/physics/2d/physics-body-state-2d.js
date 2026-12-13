@@ -18,6 +18,7 @@ import {
     ComputeMassData2D,
     ComputeShapeExtent2D,
 } from "./shapes/physics-geometry-2d.js";
+import { ValidatePhysicsBodyColliderSet2D } from "./physics-entity-rules-2d.js";
 import {
     GetRotAngle2D,
     MakeRot2D,
@@ -66,23 +67,6 @@ function HasColliderDataChanged(colliderDefinitions, currentBody) {
         !currentBody ||
         currentBody.colliderDefinitions !== colliderDefinitions
     );
-}
-
-function ValidateDynamicColliderArea(colliderShapes) {
-    let totalArea = 0;
-    for (const shape of colliderShapes) {
-        if (!shape.isTrigger) {
-            totalArea += ComputeMassData2D(
-                BuildColliderGeometry2D(shape),
-                1,
-            ).mass;
-        }
-    }
-    if (totalArea <= 0) {
-        throw new RangeError(
-            "Dynamic physics bodies need at least one non-trigger collider with positive area.",
-        );
-    }
 }
 
 export function CreateBodyDescriptor(body, currentBody = null) {
@@ -148,7 +132,7 @@ export function CreateBodyDescriptor(body, currentBody = null) {
             colliderDataChanged
         )
     ) {
-        ValidateDynamicColliderArea(colliderShapes);
+        ValidatePhysicsBodyColliderSet2D(body.bodyType, colliderShapes);
     }
     const rotationValue = { c: 0, s: 0 };
     MakeRot2D(rotation, rotationValue);

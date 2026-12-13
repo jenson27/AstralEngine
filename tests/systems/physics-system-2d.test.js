@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { CharacterController3D } from "../../src/components/character-controller-3d.js";
 import { ColliderSet2D } from "../../src/components/collider-set-2d.js";
+import { ColliderSet3D } from "../../src/components/collider-set-3d.js";
 import { Parent } from "../../src/components/parent.js";
 import { PhysicsBody2D } from "../../src/components/physics-body-2d.js";
 import { PhysicsBody3D } from "../../src/components/physics-body-3d.js";
 import { Transform } from "../../src/components/transform.js";
 import { Scene } from "../../src/core/scene/scene.js";
+import { SceneManager } from "../../src/core/scene/scene-manager.js";
 import { SystemPhase } from "../../src/core/scene/system-scheduler.js";
 import { PhysicsWorld2D } from "../../src/physics/2d/physics-world-2d.js";
 import { PhysicsSystem2D } from "../../src/systems/physics-system-2d.js";
@@ -152,29 +155,22 @@ test("moving a static Transform affects a dynamic body", () => {
                 dynamicBody.entityId,
             ),
         );
+        assert.ok(
+            dynamicBody.transform.position.x < 0,
+            "The dynamic body must move away from the moved static body.",
+        );
     } finally {
         scene.Dispose();
     }
 });
 
-test("rejects an entity with both 2D and 3D physics components", () => {
+function AssertRejectsMixedPhysicsComponent(ComponentType) {
     const scene = new Scene("physics-system-2d-mixed-test");
     const body = AddPhysicsBody(scene);
-    const parentEntityId = scene.EntityManager.CreateEntity();
-    scene.EntityManager.AddComponent(
-        parentEntityId,
-        Transform,
-        new Transform(),
-    );
     scene.EntityManager.AddComponent(
         body.entityId,
-        Parent,
-        new Parent(parentEntityId),
-    );
-    scene.EntityManager.AddComponent(
-        body.entityId,
-        PhysicsBody3D,
-        new PhysicsBody3D(),
+        ComponentType,
+        new ComponentType(),
     );
     scene.AddSystem(
         SystemPhase.FixedUpdate,
@@ -190,6 +186,96 @@ test("rejects an entity with both 2D and 3D physics components", () => {
         );
     } finally {
         scene.Dispose();
+    }
+}
+
+for (const [componentName, ComponentType] of [
+    ["PhysicsBody3D", PhysicsBody3D],
+    ["ColliderSet3D", ColliderSet3D],
+    ["CharacterController3D", CharacterController3D],
+]) {
+    test(`rejects an entity with 2D and ${componentName}`, () => {
+        AssertRejectsMixedPhysicsComponent(ComponentType);
+    });
+}
+
+test("scene disposal shuts down 2D physics", () => {
+    const { scene, physicsSystem } = CreatePhysicsScene({
+        bodies: [
+            {
+                bodyType: "static",
+                colliders: [
+                    { shape: "circle", radius: 1, isTrigger: true },
+                ],
+            },
+            {},
+        ],
+        world: new PhysicsWorld2D({ gravity: [0, 0] }),
+    });
+
+    try {
+        scene.FixedUpdate(0.1, 0.1);
+        physicsSystem.API.SetGravity([4, 0]);
+        assert.deepEqual(physicsSystem.API.GetGravity().ToArray(), [4, 0]);
+
+        scene.Dispose();
+
+        assert.deepEqual(physicsSystem.API.DrainEvents(), []);
+        assert.deepEqual(physicsSystem.API.GetGravity().ToArray(), [0, 0]);
+        assert.deepEqual(
+            physicsSystem.API.Overlap({
+                shape: { shape: "circle", radius: 0.01 },
+                position: [0, 0],
+            }),
+            [],
+        );
+    } finally {
+        scene.Dispose();
+    }
+});
+
+test("reloading a scene disposes its previous 2D physics world", async () => {
+    const loadedScenes = [];
+    const sceneManager = new SceneManager({
+        async Load() {
+            const loadedScene = CreatePhysicsScene({
+                bodies: [
+                    {
+                        linearVelocity:
+                            loadedScenes.length === 0 ? [0, 0] : [1, 0],
+                    },
+                ],
+                world: new PhysicsWorld2D({ gravity: [0, 0] }),
+            });
+            loadedScenes.push(loadedScene);
+            return loadedScene.scene;
+        },
+    });
+
+    try {
+        await sceneManager.LoadScene("physics-scene");
+        const previousScene = loadedScenes[0];
+        previousScene.physicsSystem.API.SetGravity([4, 0]);
+
+        const replacementScene = await sceneManager.LoadScene("physics-scene");
+
+        assert.strictEqual(sceneManager.ActiveScene, replacementScene);
+        assert.deepEqual(
+            previousScene.physicsSystem.API.GetGravity().ToArray(),
+            [0, 0],
+        );
+        assert.deepEqual(
+            previousScene.physicsSystem.API.Overlap({
+                shape: { shape: "circle", radius: 0.01 },
+                position: [0, 0],
+            }),
+            [],
+        );
+
+        sceneManager.FixedUpdate(0.1, 0.1);
+        assert.ok(loadedScenes[1].bodies[0].transform.position.x > 0);
+    } finally {
+        await sceneManager.Dispose();
     }
 });
 

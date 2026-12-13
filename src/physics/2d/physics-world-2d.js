@@ -258,6 +258,22 @@ export class PhysicsWorld2D {
         return events;
     }
 
+    Clear() {
+        this.SynchronizeBodies([]);
+        this._pipeline.Clear();
+        this._contactEventSnapshots.clear();
+        this._events.length = 0;
+        this._movedStaticBodies.clear();
+        this._movedKinematicBodies.clear();
+
+        const scratch = this._scratch;
+        scratch.bodies.length = 0;
+        scratch.solverBodies.length = 0;
+        scratch.solverContacts.length = 0;
+        scratch.movedBodies.length = 0;
+        scratch.results.length = 0;
+    }
+
     Raycast(options) {
         return RaycastPhysics2D(this._broadphase.GetTrees(), options);
     }
@@ -445,7 +461,10 @@ export class PhysicsWorld2D {
 
         const results = scratch.results;
         results.length = 0;
-        for (const body of movedBodies) {
+        for (const body of solverBodies) {
+            if (body.bodyType !== PhysicsBodyType.Dynamic) {
+                continue;
+            }
             results.push({
                 entityId: body.entityId,
                 position: new Vector2(

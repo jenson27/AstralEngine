@@ -213,14 +213,26 @@ export function PushContactConstraints2D(pool, constraintCount, inverseH, contac
     }
 }
 
-export function SolveContactConstraints2D(pool, constraintCount, inverseH) {
+export function SolveContactConstraints2D(
+    pool,
+    constraintCount,
+    inverseH,
+    contactSpeed,
+) {
     for (let constraintIndex = 0; constraintIndex < constraintCount; constraintIndex += 1) {
         const constraint = pool[constraintIndex];
 
         for (let pointIndex = 0; pointIndex < constraint.pointCount; pointIndex += 1) {
             const point = constraint.points[pointIndex];
             const separation = GetCurrentSeparation(constraint, point);
-            const velocityBias = separation > 0 ? separation * inverseH : 0;
+            const velocityBias = separation > 0
+                ? separation * inverseH
+                : Math.max(
+                    constraint.softness.massScale *
+                        constraint.softness.biasRate *
+                        separation,
+                    -contactSpeed,
+                );
             const relativeVelocity = GetRelativeNormalVelocity(constraint, point);
             const impulse = Math.max(
                 -point.normalMass * (relativeVelocity + velocityBias),

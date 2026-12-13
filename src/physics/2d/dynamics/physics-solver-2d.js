@@ -82,14 +82,24 @@ export function CreateSolver2D() {
                     inverseH,
                     contactSpeed,
                 );
-                SolveContactConstraints2D(constraints, constraintCount, inverseH);
+                SolveContactConstraints2D(
+                    constraints,
+                    constraintCount,
+                    inverseH,
+                    contactSpeed,
+                );
                 IntegratePositions(
                     bodies,
                     h,
                     maximumLinearSpeed,
                     MaxRotation2D * inverseDeltaTime,
                 );
-                SolveContactConstraints2D(constraints, constraintCount, inverseH);
+                SolveContactConstraints2D(
+                    constraints,
+                    constraintCount,
+                    inverseH,
+                    contactSpeed,
+                );
             }
 
             for (let iteration = 0; iteration < restitutionIterations; iteration += 1) {

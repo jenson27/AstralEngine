@@ -135,6 +135,14 @@ function CaptureResult(result) {
     };
 }
 
+function CaptureKinematicPose(body) {
+    return {
+        entityId: body.entityId,
+        position: [...body.position],
+        rotation: body.rotation ?? 0,
+    };
+}
+
 function CaptureEvent(step, event) {
     return {
         step,
@@ -170,7 +178,10 @@ function RunGoldenScenario() {
 
         const stepResults = world.Step(deltaTime).map(CaptureResult);
         if (step % 10 === 0) {
-            results[step] = stepResults;
+            results[step] = [
+                ...stepResults,
+                CaptureKinematicPose(kinematicBody),
+            ];
         }
         for (const event of world.DrainEvents()) {
             events.push(CaptureEvent(step, event));

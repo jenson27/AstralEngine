@@ -11,15 +11,15 @@ import { ProfileScope } from "../diagnostics/profiling/profiler.js";
 import { Vector2 } from "../math/vector2.js";
 import { ReadVector2 } from "../math/vector-input.js";
 import { PhysicsWorld2D } from "../physics/2d/physics-world-2d.js";
+import { ValidatePhysicsBodyColliderSet2D } from "../physics/2d/physics-entity-rules-2d.js";
 
-function CollectBodies(scene, entityManager, { skipParented = false } = {}) {
-    const bodies = [];
+function ValidateNoMixedPhysicsComponents(scene, entityManager) {
+    const entityIds = new Set([
+        ...scene.QueryActive(Transform, PhysicsBody2D),
+        ...scene.QueryActive(Transform, ColliderSet2D),
+    ]);
 
-    for (const entityId of scene.QueryActive(
-        Transform,
-        PhysicsBody2D,
-        ColliderSet2D,
-    )) {
+    for (const entityId of entityIds) {
         if (
             entityManager.GetComponent(entityId, PhysicsBody3D) ||
             entityManager.GetComponent(entityId, ColliderSet3D) ||
@@ -29,7 +29,25 @@ function CollectBodies(scene, entityManager, { skipParented = false } = {}) {
                 `Physics entity "${entityId}" cannot mix 2D and 3D physics components.`,
             );
         }
+    }
+}
 
+function CollectBodies(
+    scene,
+    entityManager,
+    {
+        skipParented = false,
+        validatePhysicsBodyColliders = false,
+    } = {},
+) {
+    const bodies = [];
+    ValidateNoMixedPhysicsComponents(scene, entityManager);
+
+    for (const entityId of scene.QueryActive(
+        Transform,
+        PhysicsBody2D,
+        ColliderSet2D,
+    )) {
         if (entityManager.GetComponent(entityId, Parent)) {
             if (skipParented) {
                 continue;
@@ -45,6 +63,12 @@ function CollectBodies(scene, entityManager, { skipParented = false } = {}) {
             PhysicsBody2D,
         );
         const colliderSet = entityManager.GetComponent(entityId, ColliderSet2D);
+        if (validatePhysicsBodyColliders) {
+            ValidatePhysicsBodyColliderSet2D(
+                physicsBody.bodyType,
+                colliderSet.shapes,
+            );
+        }
         bodies.push({
             entityId,
             bodyType: physicsBody.bodyType,
@@ -105,6 +129,7 @@ export class PhysicsSystem2D {
             "SetGravity",
             "GetGravity",
             "DrainEvents",
+            "Clear",
             "Raycast",
             "Overlap",
             "ShapeCast",
@@ -154,6 +179,7 @@ export class PhysicsSystem2D {
     Initialize(scene) {
         this._SynchronizeSceneBodies(scene, null, null, {
             skipParented: true,
+            validatePhysicsBodyColliders: true,
         });
     }
 
@@ -180,7 +206,11 @@ export class PhysicsSystem2D {
                 "physics",
             );
         } catch (error) {
-            AstralLogger.Error("Physics 2D step failed.", { error });
+            const isError = error instanceof Error;
+            AstralLogger.Error("Physics 2D step failed.", {
+                errorMessage: isError ? error.message : String(error),
+                errorStack: isError ? error.stack ?? null : null,
+            });
             throw error;
         }
     }
@@ -194,7 +224,7 @@ export class PhysicsSystem2D {
     Shutdown() {
         this._commands.length = 0;
         this._events.length = 0;
-        this._world.SynchronizeBodies([]);
+        this._world.Clear();
     }
 
     _SynchronizeSceneBodies(scene, deltaTime, profiler, options) {

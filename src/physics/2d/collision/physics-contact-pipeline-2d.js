@@ -250,11 +250,20 @@ export function CreateContactPipeline2D() {
         return drained;
     }
 
+    function Clear() {
+        contactsByKey.clear();
+        contacts.length = 0;
+        endedContactBuffers[0].length = 0;
+        endedContactBuffers[1].length = 0;
+        endedContactBufferIndex = 0;
+    }
+
     return {
         UpdatePairs,
         Collide,
         RemoveCollider,
         GetContacts,
         DrainEndedContacts,
+        Clear,
     };
 }

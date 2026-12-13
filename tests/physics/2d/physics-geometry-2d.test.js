@@ -80,18 +80,6 @@ test("builds body-local geometry for each authoring collider shape", () => {
     Near(segment.point2.y, 3);
 });
 
-test("rejects a polygon collider when its vertices do not form a hull", () => {
-    const collider = NormalizeColliderShape2D({
-        shape: "polygon",
-        vertices: [[0, 0], [1, 0], [2, 0]],
-        radius: 0,
-    });
-    assert.throws(
-        () => BuildColliderGeometry2D(collider),
-        { name: "RangeError", message: "Polygon collider vertices must form a valid convex hull." },
-    );
-});
-
 test("computes circle, box, capsule, rounded polygon, and segment mass data", () => {
     const circle = ComputeMassData2D({
         type: "circle",

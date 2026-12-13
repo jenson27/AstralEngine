@@ -42,10 +42,6 @@ test("registers version 1 scene and editor component metadata", () => {
 
     const authoringCatalog = CreateEditorComponentAuthoringCatalog();
     NeutrophilGame.RegisterEditorComponents(authoringCatalog);
-    const sceneOnlyTypeIds = new Set([
-        "physicsBody2D",
-        "colliderSet2D",
-    ]);
     assert.equal(
         authoringCatalog.GetByType(PlayerControlled).title,
         "Player Controlled",
@@ -58,9 +54,6 @@ test("registers version 1 scene and editor component metadata", () => {
             sceneTypes.Serializers.GetRuntimeType(metadata.typeId),
             metadata.componentType,
         );
-        if (sceneOnlyTypeIds.has(metadata.typeId)) {
-            continue;
-        }
         assert.strictEqual(
             authoringCatalog.GetById(metadata.typeId).componentType,
             metadata.componentType,

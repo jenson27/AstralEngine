@@ -25,7 +25,9 @@ export class ColliderSet2D {
         }
 
         const snapshot = Object.freeze(
-            Array.from(shapes, (shape) => NormalizeColliderShape2D(shape)),
+            Array.from(shapes, (shape, index) =>
+                NormalizeColliderShape2D(shape, index),
+            ),
         );
         MarkColliderSetSnapshot2D(snapshot);
         this._shapes = snapshot;

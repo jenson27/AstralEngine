@@ -104,7 +104,7 @@
 - Circle radius must be positive.
 - Capsule endpoints must differ, and radius must be positive.
 - Box half extents must be positive, and radius must be non-negative.
-- Polygon data needs `3` to `8` vertices and a non-negative radius. The system builds a convex hull from the vertices and rejects a set that cannot form a valid hull.
+- Polygon data must contain `3` to `8` finite 2D vertices and a non-negative radius. `ColliderSet2D` validates these fields but does not check that the vertices form a valid convex hull, so collinear vertices can be stored and edited in the inspector. During `PhysicsWorld2D.SynchronizeBodies()`, runtime geometry construction builds the hull and throws a `RangeError` if no valid hull can be formed.
 - Segment endpoints must differ. Segment-to-segment pairs do not produce contacts.
 
 ## Fixed update and game API
