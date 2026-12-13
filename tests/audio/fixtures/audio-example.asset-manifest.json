@@ -1,0 +1,78 @@
+{
+  "format": "astral-assets",
+  "version": 1,
+  "assets": [
+    {
+      "id": "audio:bgm-main",
+      "typeId": "audio",
+      "loaderId": "audio:clip",
+      "source": { "kind": "audio", "url": "/assets/audios/bgm-main.ogg" },
+      "version": 1,
+      "dependencies": []
+    },
+    {
+      "id": "audio:sfx-jump",
+      "typeId": "audio",
+      "loaderId": "audio:clip",
+      "source": { "kind": "audio", "url": "/assets/audios/sfx-jump.wav" },
+      "version": 1,
+      "dependencies": []
+    },
+    {
+      "id": "audio:sfx-land",
+      "typeId": "audio",
+      "loaderId": "audio:clip",
+      "source": { "kind": "audio", "url": "/assets/audios/sfx-land.wav" },
+      "version": 1,
+      "dependencies": []
+    },
+    {
+      "id": "audio:sfx-attack",
+      "typeId": "audio",
+      "loaderId": "audio:clip",
+      "source": { "kind": "audio", "url": "/assets/audios/sfx-attack.wav" },
+      "version": 1,
+      "dependencies": []
+    },
+    {
+      "id": "audio:sfx-hit",
+      "typeId": "audio",
+      "loaderId": "audio:clip",
+      "source": { "kind": "audio", "url": "/assets/audios/sfx-hit.wav" },
+      "version": 1,
+      "dependencies": []
+    },
+    {
+      "id": "audio:sfx-pickup",
+      "typeId": "audio",
+      "loaderId": "audio:clip",
+      "source": { "kind": "audio", "url": "/assets/audios/sfx-pickup.wav" },
+      "version": 1,
+      "dependencies": []
+    },
+    {
+      "id": "audio:sfx-explosion",
+      "typeId": "audio",
+      "loaderId": "audio:clip",
+      "source": { "kind": "audio", "url": "/assets/audios/sfx-explosion.wav" },
+      "version": 1,
+      "dependencies": []
+    },
+    {
+      "id": "audio:sfx-ui-click",
+      "typeId": "audio",
+      "loaderId": "audio:clip",
+      "source": { "kind": "audio", "url": "/assets/audios/sfx-ui-click.wav" },
+      "version": 1,
+      "dependencies": []
+    },
+    {
+      "id": "audio:sfx-footstep",
+      "typeId": "audio",
+      "loaderId": "audio:clip",
+      "source": { "kind": "audio", "url": "/assets/audios/sfx-footstep.wav" },
+      "version": 1,
+      "dependencies": []
+    }
+  ]
+}

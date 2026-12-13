@@ -17,6 +17,7 @@
 - [Scene Management](core/SCENE_MANAGEMENT_README.md) - Scene loading, switching, update, and cleanup
 - [Transform Hierarchy](core/TRANSFORM_HIERARCHY_README.md) - Parent links, world matrices, and hierarchy changes
 - [Input](core/INPUT_README.md) - Browser input events and named actions
+- [Audio](core/AUDIO_README.md) - Audio assets, scene sources, browser playback, and game triggers
 
 ## Assets
 

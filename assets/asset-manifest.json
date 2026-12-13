@@ -227,6 +227,28 @@
             },
             "version": 1,
             "dependencies": ["texture:textures/sprite_animations/Basophil.png"]
+        },
+        {
+            "id": "audio:mamboSFX",
+            "typeId": "audio",
+            "loaderId": "audio:clip",
+            "source": {
+                "kind": "audio",
+                "url": "/assets/audios/Mambo - Sound Effect (HD).mp3"
+            },
+            "version": 1,
+            "dependencies": []
+        },
+        {
+            "id": "audio:hussSFX",
+            "typeId": "audio",
+            "loaderId": "audio:clip",
+            "source": {
+                "kind": "audio",
+                "url": "/assets/audios/HUSS HUSS HUSS Sound Effect.mp3"
+            },
+            "version": 1,
+            "dependencies": []
         }
     ]
 }

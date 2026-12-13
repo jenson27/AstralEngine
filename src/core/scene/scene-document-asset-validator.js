@@ -1,5 +1,13 @@
 import { GetSceneAssetReferences } from "../scene-assets/scene-asset-references.js";
 
+const COMPONENT_LABELS = new Map([
+    ["modelRenderer", "ModelRenderer"],
+    ["meshRenderer", "MeshRenderer"],
+    ["spriteAnimator", "SpriteAnimator"],
+    ["colliderSet3D", "ColliderSet3D"],
+    ["audioSource", "AudioSource"],
+]);
+
 export function ValidateSceneAssetIds(assetIds) {
     if (assetIds === undefined) {
         return;
@@ -40,9 +48,8 @@ export function ValidateSceneAssetReferences(data) {
                 { data: componentRecord.data },
             );
             const typeName =
-                componentRecord.typeId === "modelRenderer"
-                    ? "ModelRenderer"
-                    : "MeshRenderer";
+                COMPONENT_LABELS.get(componentRecord.typeId) ??
+                componentRecord.typeId;
 
             for (const [field, assetId] of assetReferences) {
                 if (

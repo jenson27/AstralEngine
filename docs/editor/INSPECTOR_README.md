@@ -28,6 +28,7 @@
 | `ModelRendererInspector` | Selects a registered model asset and prepares its handle before the edit commits |
 | `SpriteRendererInspector` | Edits sprite billboard mode, tint, and render order |
 | `SpriteAnimatorInspector` | Selects a sprite animation asset and initial clip |
+| `AudioSourceInspector` | Edits the audio asset and playback settings |
 | `PhysicsBody3DInspector` | Edits body type, mass, and linear velocity |
 | `ColliderSet3DInspector` | Edits collider count, shape, offset, and dimensions |
 | `CharacterController3DInspector` | Edits capsule size, movement limits, and push impulse |
@@ -57,6 +58,8 @@
 - `SpriteRendererInspector` edits spherical or cylindrical billboarding, four tint channels, and render order
 - `SpriteAnimatorInspector` lists registered sprite-animation assets and the selected asset's clips; it can use the asset's default clip
 - If no sprite-animation asset options are available, `SpriteAnimatorInspector` shows the current asset ID as read-only
+- `AudioSourceInspector` selects an audio asset and edits volume, loop, play on start, and play on action
+- If no audio asset options are available, `AudioSourceInspector` shows the current asset ID as read-only
 - `PhysicsBody3DInspector` edits static or dynamic body type, positive mass, and linear velocity
 - `ColliderSet3DInspector` edits sphere and axis-aligned box shapes; the Inspector allows up to 32 shapes
 - `CharacterController3DInspector` edits radius, height, skin, step height, maximum slope, and maximum push impulse
@@ -84,6 +87,7 @@
 - Adding `Model Renderer` requires an existing `Transform` and a registered asset with `typeId: "model"`
 - Adding `Sprite Renderer` requires an existing `Transform`
 - Adding `Sprite Animator` requires existing `Transform` and `SpriteRenderer` components plus a registered asset with `typeId: "sprite-animation"`
+- Adding `Audio Source` requires an existing `Transform` and a registered asset with `typeId: "audio"`
 - Adding `Physics Body 3D` or `Collider Set 3D` requires an existing `Transform`
 - The catalog defines which components can be created or removed
 - Add and remove actions create history entries
@@ -94,7 +98,7 @@
 
 ## Current scope
 
-- Built-in inspector definitions exist for Transform, Parent, Angular Velocity, Physics Body 3D, Collider Set 3D, Character Controller 3D, Camera, Camera Controller, Mesh Renderer, Model Renderer, Sprite Renderer, and Sprite Animator
+- Built-in inspector definitions exist for Transform, Parent, Angular Velocity, Physics Body 3D, Collider Set 3D, Character Controller 3D, Camera, Camera Controller, Mesh Renderer, Model Renderer, Sprite Renderer, Sprite Animator, and Audio Source
 - Components need a registered inspector definition to display editable fields
 - Asset-bearing components expose references through `GetSceneAssetReferences()` or a catalog `getAssetIds` function so the tracker can retain their handles
 - The inspector does not import or export scene documents; the editor document adapter does that

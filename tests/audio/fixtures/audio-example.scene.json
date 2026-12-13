@@ -1,0 +1,208 @@
+{
+  "format": "astral-scene",
+  "version": 1,
+  "name": "Audio Example",
+  "activeCameraEntityId": "2d9cd431-f825-4cf5-8d37-1972b2e2d927",
+  "assets": [
+    "audio:bgm-main",
+    "audio:sfx-jump",
+    "audio:sfx-land",
+    "audio:sfx-attack",
+    "audio:sfx-hit",
+    "audio:sfx-pickup",
+    "audio:sfx-explosion",
+    "audio:sfx-ui-click",
+    "audio:sfx-footstep"
+  ],
+  "entities": [
+    {
+      "name": "Main Camera",
+      "id": "2d9cd431-f825-4cf5-8d37-1972b2e2d927",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [0, 0, 3],
+            "rotation": [0, 0, 0],
+            "scale": [1, 1, 1]
+          }
+        },
+        {
+          "typeId": "camera",
+          "version": 1,
+          "data": {
+            "projectionType": "perspective",
+            "fieldOfView": 1.0471975511965976,
+            "orthographicSize": 5,
+            "nearPlane": 0.1,
+            "farPlane": 100
+          }
+        }
+      ]
+    },
+    {
+      "name": "Background Music",
+      "id": "10000000-0000-4000-8000-000000000001",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [0, 0, 0],
+            "rotation": [0, 0, 0],
+            "scale": [1, 1, 1]
+          }
+        },
+        {
+          "typeId": "audioSource",
+          "version": 1,
+          "data": {
+            "audioAssetId": "audio:bgm-main",
+            "volume": 0.6,
+            "loop": true,
+            "playOnStart": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Jump Sound",
+      "id": "10000000-0000-4000-8000-000000000002",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [0, 0, 0],
+            "rotation": [0, 0, 0],
+            "scale": [1, 1, 1]
+          }
+        },
+        {
+          "typeId": "audioSource",
+          "version": 1,
+          "data": {
+            "audioAssetId": "audio:sfx-jump",
+            "playOnAction": "jump"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Land Sound",
+      "id": "10000000-0000-4000-8000-000000000003",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": { "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] }
+        },
+        {
+          "typeId": "audioSource",
+          "version": 1,
+          "data": { "audioAssetId": "audio:sfx-land" }
+        }
+      ]
+    },
+    {
+      "name": "Attack Sound",
+      "id": "10000000-0000-4000-8000-000000000004",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": { "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] }
+        },
+        {
+          "typeId": "audioSource",
+          "version": 1,
+          "data": {
+            "audioAssetId": "audio:sfx-attack",
+            "playOnAction": "attack"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hit Sound",
+      "id": "10000000-0000-4000-8000-000000000005",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": { "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] }
+        },
+        {
+          "typeId": "audioSource",
+          "version": 1,
+          "data": { "audioAssetId": "audio:sfx-hit" }
+        }
+      ]
+    },
+    {
+      "name": "Pickup Sound",
+      "id": "10000000-0000-4000-8000-000000000006",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": { "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] }
+        },
+        {
+          "typeId": "audioSource",
+          "version": 1,
+          "data": { "audioAssetId": "audio:sfx-pickup" }
+        }
+      ]
+    },
+    {
+      "name": "Explosion Sound",
+      "id": "10000000-0000-4000-8000-000000000007",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": { "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] }
+        },
+        {
+          "typeId": "audioSource",
+          "version": 1,
+          "data": { "audioAssetId": "audio:sfx-explosion" }
+        }
+      ]
+    },
+    {
+      "name": "UI Click Sound",
+      "id": "10000000-0000-4000-8000-000000000008",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": { "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] }
+        },
+        {
+          "typeId": "audioSource",
+          "version": 1,
+          "data": { "audioAssetId": "audio:sfx-ui-click" }
+        }
+      ]
+    },
+    {
+      "name": "Footstep Sound",
+      "id": "10000000-0000-4000-8000-000000000009",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": { "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] }
+        },
+        {
+          "typeId": "audioSource",
+          "version": 1,
+          "data": { "audioAssetId": "audio:sfx-footstep" }
+        }
+      ]
+    }
+  ]
+}

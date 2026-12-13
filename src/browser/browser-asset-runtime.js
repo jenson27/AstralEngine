@@ -7,6 +7,7 @@ import { MaterialLoader } from "../graphics/assets/material-loader.js";
 import { GlbModelLoader } from "../graphics/assets/glb-model-loader.js";
 import { SpriteAnimationLoader } from "../graphics/assets/sprite-animation-loader.js";
 import { PhysicsColliderLoader } from "../graphics/assets/physics-collider-loader.js";
+import { AudioClipLoader } from "../audio/audio-clip-loader.js";
 
 async function FetchRequiredResponse(url, resourceName, signal) {
     const response = await fetch(url, { signal });
@@ -22,10 +23,17 @@ async function FetchRequiredResponse(url, resourceName, signal) {
 
 export async function CreateBrowserAssetRuntime({
     game,
+    decodeAudio,
     memoryTracker = null,
     profiler = null,
     signal = null,
 }) {
+    if (typeof decodeAudio !== "function") {
+        throw new TypeError(
+            "Browser asset runtime requires an audio decoder.",
+        );
+    }
+
     const manifestResponse = await FetchRequiredResponse(
         game.AssetManifestUrl,
         "asset manifest",
@@ -60,6 +68,10 @@ export async function CreateBrowserAssetRuntime({
     assetLoaderRegistry.Register(
         "physics:collider",
         new PhysicsColliderLoader(fetcher),
+    );
+    assetLoaderRegistry.Register(
+        "audio:clip",
+        new AudioClipLoader(fetcher, decodeAudio),
     );
 
     return {

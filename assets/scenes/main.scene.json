@@ -4,6 +4,7 @@
   "name": "main",
   "activeCameraEntityId": "6475b38a-9cc8-43c6-93f5-28017a3d2cf1",
   "assets": [
+    "audio:mamboSFX",
     "builtin:capsule",
     "builtin:cone",
     "builtin:cube",
@@ -535,6 +536,17 @@
                 "radius": 0.5
               }
             ]
+          }
+        },
+        {
+          "typeId": "audioSource",
+          "version": 1,
+          "data": {
+            "audioAssetId": "audio:mamboSFX",
+            "volume": 1,
+            "loop": false,
+            "playOnStart": false,
+            "playOnAction": "attack"
           }
         }
       ]

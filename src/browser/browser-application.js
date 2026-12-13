@@ -7,6 +7,7 @@ import { WebGPURenderer } from "../graphics/webgpu/webgpu-renderer.js";
 import { AstralLogger } from "../diagnostics/logger.js";
 import { HotReloadClient } from "../core/hot-reload-client.js";
 import { SpriteActionRegistry } from "../systems/sprite-action-registry.js";
+import { CreateBrowserAudioRuntime } from "./browser-audio-runtime.js";
 import { CreateBrowserAssetRuntime } from "./browser-asset-runtime.js";
 import { CreateBrowserSceneManager } from "./browser-scene-runtime.js";
 import { BrowserRuntime } from "./browser-runtime.js";
@@ -73,46 +74,62 @@ async function CreateRunningRuntime({
         onManifestReloadDeferred,
         onManifestReloaded,
         createRuntimeModules: async ({ platform, renderer, signal }) => {
-            const [inputMapResponse, assetRuntime] = await Promise.all([
-                FetchRequiredResponse(
-                    game.InputMapUrl,
-                    "input action map",
-                    signal,
-                ),
-                CreateBrowserAssetRuntime({
+            const audioRuntime = CreateBrowserAudioRuntime();
+            try {
+                const [inputMapResponse, assetRuntime] = await Promise.all([
+                    FetchRequiredResponse(
+                        game.InputMapUrl,
+                        "input action map",
+                        signal,
+                    ),
+                    CreateBrowserAssetRuntime({
+                        game,
+                        decodeAudio: audioRuntime.DecodeAudio,
+                        memoryTracker,
+                        profiler,
+                        signal,
+                    }),
+                ]);
+                const inputSource = new BrowserInputSource(
+                    platform.Canvas,
+                    { shouldLockPointer },
+                );
+                const inputManager = new InputManager(
+                    inputSource,
+                    await inputMapResponse.json(),
+                );
+                const spriteActionRegistry = new SpriteActionRegistry();
+                game.RegisterSpriteActions(spriteActionRegistry);
+                const sceneManager = CreateBrowserSceneManager({
+                    renderer,
+                    inputManager,
+                    audioMixer: audioRuntime.Mixer,
+                    assetRuntime,
+                    spriteActionRegistry,
                     game,
-                    memoryTracker,
-                    profiler,
                     signal,
-                }),
-            ]);
-            const inputSource = new BrowserInputSource(
-                platform.Canvas,
-                { shouldLockPointer },
-            );
-            const inputManager = new InputManager(
-                inputSource,
-                await inputMapResponse.json(),
-            );
-            const spriteActionRegistry = new SpriteActionRegistry();
-            game.RegisterSpriteActions(spriteActionRegistry);
-            const sceneManager = CreateBrowserSceneManager({
-                renderer,
-                inputManager,
-                assetRuntime,
-                spriteActionRegistry,
-                game,
-                signal,
-                isSimulationEnabled,
-                getViewCamera,
-            });
+                    isSimulationEnabled,
+                    getViewCamera,
+                });
 
-            return {
-                inputSource,
-                inputManager,
-                assetRuntime,
-                sceneManager,
-            };
+                return {
+                    inputSource,
+                    inputManager,
+                    audioRuntime,
+                    assetRuntime,
+                    sceneManager,
+                };
+            } catch (error) {
+                try {
+                    await audioRuntime.Dispose();
+                } catch (disposeError) {
+                    AstralLogger.Error(
+                        "Audio runtime cleanup failed.",
+                        disposeError,
+                    );
+                }
+                throw error;
+            }
         },
     });
 

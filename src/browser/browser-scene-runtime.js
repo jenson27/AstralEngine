@@ -14,6 +14,7 @@ import { RenderSystem } from "../systems/render-system.js";
 import { SpriteActionRegistry } from "../systems/sprite-action-registry.js";
 import { SpriteAnimationEventQueue } from "../systems/sprite-animation-event-queue.js";
 import { SpriteAnimationSystem } from "../systems/sprite-animation-system.js";
+import { AudioSystem } from "../systems/audio-system.js";
 
 function CreateSimulationGatedSystem(system, isSimulationEnabled) {
     return {
@@ -43,6 +44,7 @@ function CreateSystemRegistrations({
     physicsSystem,
     physicsSystem2D,
     characterControllerSystem,
+    audioSystem,
     gameSystems,
     spriteAnimationEvents,
     spriteActionRegistry,
@@ -108,6 +110,10 @@ function CreateSystemRegistrations({
             system: GateSimulation(spriteAnimationSystem),
         },
         {
+            phase: SystemPhase.FixedUpdate,
+            system: GateSimulation(audioSystem),
+        },
+        {
             phase: SystemPhase.PrepareRender,
             system: new TransformHierarchySystem(),
         },
@@ -123,17 +129,19 @@ function CreateSystemRegistrations({
 /**
  * Creates the browser SceneManager and wires the per-scene fixed-update schedule.
  *
- * `game.CreateSystems({ physics, physics2D })` receives the frozen interfaces from
- * `PhysicsSystem3D` and `PhysicsSystem2D`. Queries on `physics` (`Raycast`,
- * `Overlap`, `ShapeCast`) reflect the initialized scene before step 1, refresh after
- * `gameSystems` via `PhysicsQuerySyncSystem3D` so `CharacterControllerSystem3D` sees
- * same-step static and kinematic transform changes, and refresh again after
- * `PhysicsSystem3D` solves the step. Queries on `physics2D` read the initialized
- * scene or the state from the last `PhysicsSystem2D` step.
+ * `game.CreateSystems({ input, physics, physics2D, audio })` receives the frozen
+ * game-facing interfaces. Queries on `physics` (`Raycast`, `Overlap`, `ShapeCast`)
+ * reflect the initialized scene before step 1, refresh after `gameSystems` via
+ * `PhysicsQuerySyncSystem3D` so `CharacterControllerSystem3D` sees same-step static
+ * and kinematic transform changes, and refresh again after `PhysicsSystem3D` solves
+ * the step. Queries on `physics2D` read the initialized scene or the state from the
+ * last `PhysicsSystem2D` step. The audio interface uses the shared mixer and runs
+ * after sprite animation through the simulation gate.
  */
 export function CreateBrowserSceneManager({
     renderer,
     inputManager,
+    audioMixer,
     assetRuntime,
     spriteActionRegistry,
     game,
@@ -141,6 +149,9 @@ export function CreateBrowserSceneManager({
     isSimulationEnabled = null,
     getViewCamera = null,
 }) {
+    if (!audioMixer) {
+        throw new TypeError("Browser scene manager requires an audio mixer.");
+    }
     if (
         isSimulationEnabled !== null &&
         typeof isSimulationEnabled !== "function"
@@ -162,10 +173,15 @@ export function CreateBrowserSceneManager({
             const spriteAnimationEvents = new SpriteAnimationEventQueue();
             const physicsSystem = new PhysicsSystem3D();
             const physicsSystem2D = new PhysicsSystem2D();
+            const audioSystem = new AudioSystem({
+                mixer: audioMixer,
+                input: inputManager,
+            });
             const gameSystems = game.CreateSystems({
                 input: inputManager,
                 physics: physicsSystem.API,
                 physics2D: physicsSystem2D.API,
+                audio: audioSystem.API,
                 QueueSpriteAnimationEvent: (entityId, eventName, payload) =>
                     spriteAnimationEvents.Enqueue(
                         entityId,
@@ -189,6 +205,7 @@ export function CreateBrowserSceneManager({
                     physicsSystem,
                     physicsSystem2D,
                     characterControllerSystem,
+                    audioSystem,
                     gameSystems,
                     spriteAnimationEvents,
                     spriteActionRegistry,

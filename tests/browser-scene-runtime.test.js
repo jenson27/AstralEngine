@@ -14,6 +14,42 @@ const CAMERA_ID = "00000000-0000-4000-8000-000000000001";
 const ROTATING_ENTITY_ID = "00000000-0000-4000-8000-000000000002";
 const PHYSICS_2D_ENTITY_ID = "00000000-0000-4000-8000-000000000003";
 
+function CreateAudioMixer() {
+    return {
+        Play: () => null,
+        Stop: () => false,
+        StopOwner: () => 0,
+    };
+}
+
+function CreateAssetRuntime(catalog) {
+    return {
+        catalog,
+        manager: {
+            async Acquire(assetId) {
+                const asset = { buffer: { duration: 1, numberOfChannels: 1 } };
+                const handle = { AssetId: assetId, Current: asset };
+                return {
+                    Asset: asset,
+                    Handle: handle,
+                    Release() {},
+                };
+            },
+        },
+    };
+}
+
+function CreateAudioReferenceScene(assetId) {
+    const sceneData = CreateSceneData();
+    sceneData.assets = [assetId];
+    sceneData.entities[0].components.push({
+        typeId: "audioSource",
+        version: 1,
+        data: { audioAssetId: assetId },
+    });
+    return sceneData;
+}
+
 function CreateSceneData() {
     return {
         format: "astral-scene",
@@ -74,6 +110,8 @@ function CreateSceneManager({
     gameSystems = [],
     game = null,
     inputManager = null,
+    audioMixer = CreateAudioMixer(),
+    assetRuntime = null,
 } = {}) {
     return CreateBrowserSceneManager({
         renderer: {
@@ -86,7 +124,8 @@ function CreateSceneManager({
             IsPointerLocked: () => false,
             WasActionPressed: () => false,
         },
-        assetRuntime: {
+        audioMixer,
+        assetRuntime: assetRuntime ?? {
             catalog: {
                 GetRequired(assetId) {
                     throw new Error(`Unexpected asset lookup: ${assetId}`);
@@ -111,6 +150,44 @@ function CreateSceneManager({
         ...(getViewCamera === undefined ? {} : { getViewCamera }),
     });
 }
+
+test("browser scene manager requires an audio mixer", () => {
+    assert.throws(() => CreateSceneManager({ audioMixer: null }), TypeError);
+});
+
+test("browser scene manager rejects an unknown audio asset ID", async () => {
+    const assetId = "audio:missing";
+    const sceneManager = CreateSceneManager({
+        assetRuntime: CreateAssetRuntime({
+            GetRequired(requestedAssetId) {
+                throw new Error(`Unknown asset ID: ${requestedAssetId}`);
+            },
+        }),
+    });
+
+    await assert.rejects(
+        sceneManager.LoadSceneData(CreateAudioReferenceScene(assetId)),
+        (error) => error.cause?.message === `Unknown asset ID: ${assetId}`,
+    );
+    await sceneManager.Dispose();
+});
+
+test("browser scene manager rejects a non-audio asset for an AudioSource", async () => {
+    const assetId = "audio:wrong-type";
+    const sceneManager = CreateSceneManager({
+        assetRuntime: CreateAssetRuntime({
+            GetRequired: () => ({ typeId: "mesh" }),
+        }),
+    });
+
+    await assert.rejects(
+        sceneManager.LoadSceneData(CreateAudioReferenceScene(assetId)),
+        (error) =>
+            error.cause?.message ===
+            `Asset "${assetId}" must have type "audio".`,
+    );
+    await sceneManager.Dispose();
+});
 
 async function LoadTestScene(sceneManager) {
     return sceneManager.LoadSceneData(CreateSceneData());
@@ -158,13 +235,15 @@ test("browser scene manager simulates angular velocity without a gate", async ()
     }
 });
 
-test("browser scene manager passes physics2D and schedules it between 3D physics and sprites", async () => {
+test("browser scene manager passes physics and audio APIs and runs audio after sprites", async () => {
     let receivedPhysics2D = null;
+    let receivedAudio = null;
     let simulationEnabled = false;
     const game = {
         RegisterSceneTypes() {},
-        CreateSystems({ physics2D }) {
+        CreateSystems({ physics2D, audio }) {
             receivedPhysics2D = physics2D;
+            receivedAudio = audio;
             return [];
         },
     };
@@ -208,6 +287,9 @@ test("browser scene manager passes physics2D and schedules it between 3D physics
         );
         assert.ok(Object.isFrozen(receivedPhysics2D));
         assert.equal(typeof receivedPhysics2D.ApplyForce, "function");
+        assert.ok(Object.isFrozen(receivedAudio));
+        assert.equal(typeof receivedAudio.Play, "function");
+        assert.equal(typeof receivedAudio.Stop, "function");
 
         sceneManager.FixedUpdate(0.5, 0.5);
         assert.equal(transform.position.y, 2);
@@ -235,9 +317,13 @@ test("browser scene manager passes physics2D and schedules it between 3D physics
         const spriteAnimationIndex = fixedSystemNames.indexOf(
             "fixed-update:SpriteAnimationSystem",
         );
+        const audioIndex = fixedSystemNames.indexOf(
+            "fixed-update:AudioSystem",
+        );
         assert.ok(physics3DIndex >= 0);
         assert.ok(physics2DIndex > physics3DIndex);
         assert.ok(spriteAnimationIndex > physics2DIndex);
+        assert.equal(audioIndex, fixedSystemNames.length - 1);
     } finally {
         await sceneManager.Dispose();
     }

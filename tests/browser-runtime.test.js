@@ -17,6 +17,7 @@ function CreateRuntimeFixture({
     createRuntimeModules = null,
     sceneLoad = null,
     signal = null,
+    audioRuntime = null,
 } = {}) {
     const calls = [];
     const catalog = {
@@ -105,6 +106,7 @@ function CreateRuntimeFixture({
                 return {
                     inputSource,
                     inputManager,
+                    ...(audioRuntime === null ? {} : { audioRuntime }),
                     assetRuntime: { catalog, manager: {} },
                     sceneManager,
                 };
@@ -137,6 +139,28 @@ function CreateRuntimeFixture({
         RunPrepareRender: (...args) => prepareRender(...args),
     };
 }
+
+test("disposes an optional audio runtime after the scene", async () => {
+    const fixture = CreateRuntimeFixture({
+        audioRuntime: {
+            Dispose() {
+                fixture.calls.push("audio.dispose");
+            },
+        },
+    });
+    await fixture.runtime.Start();
+    await fixture.runtime.Dispose();
+
+    assert.deepEqual(fixture.calls.slice(-7), [
+        "engine.stop",
+        "input.stop",
+        "hot-reload.dispose",
+        "scene.dispose",
+        "audio.dispose",
+        "renderer.shutdown",
+        "platform.stop",
+    ]);
+});
 
 test("coordinates runtime startup, frame work, and ordered disposal", async () => {
     const fixture = CreateRuntimeFixture();

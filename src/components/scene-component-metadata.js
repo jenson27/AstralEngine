@@ -9,6 +9,7 @@ import { MeshRenderer } from "./graphics/mesh-renderer.js";
 import { ModelRenderer } from "./graphics/model-renderer.js";
 import { SpriteAnimator } from "./graphics/sprite-animator.js";
 import { SpriteRenderer } from "./graphics/sprite-renderer.js";
+import { AudioSource } from "./audio/audio-source.js";
 import { Parent } from "./parent.js";
 import { PhysicsBody2D } from "./physics-body-2d.js";
 import { PhysicsBody3D } from "./physics-body-3d.js";
@@ -77,5 +78,10 @@ export const SceneComponentMetadata = Object.freeze({
         "spriteAnimator",
         SpriteAnimator,
         [Transform, SpriteRenderer],
+    ),
+    AudioSource: CreateComponentTypeMetadata(
+        "audioSource",
+        AudioSource,
+        [Transform],
     ),
 });

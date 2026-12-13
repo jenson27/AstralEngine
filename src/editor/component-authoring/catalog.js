@@ -1,4 +1,5 @@
 import { AngularVelocity } from "../../components/angular-velocity.js";
+import { AudioSource } from "../../components/audio/audio-source.js";
 import { ColliderSet2D } from "../../components/collider-set-2d.js";
 import { ColliderSet3D } from "../../components/collider-set-3d.js";
 import { CharacterController3D } from "../../components/character-controller-3d.js";
@@ -16,6 +17,7 @@ import { SceneComponentMetadata } from "../../components/scene-component-metadat
 import { GetSceneAssetReferences } from "../../core/scene-assets/scene-asset-references.js";
 import { InspectorComponentRegistry } from "../panels/inspector/component-registry.js";
 import { AngularVelocityInspector } from "../panels/inspector/components/angular-velocity-inspector.js";
+import { AudioSourceInspector } from "../panels/inspector/components/audio-source-inspector.js";
 import { ColliderSet2DInspector } from "../panels/inspector/components/collider-set-2d-inspector.js";
 import { ColliderSet3DInspector } from "../panels/inspector/components/collider-set-3d-inspector.js";
 import { CharacterController3DInspector } from "../panels/inspector/components/character-controller-3d-inspector.js";
@@ -42,6 +44,10 @@ import {
     CreateSpriteAnimator,
     RenderSpriteAnimatorAddFields,
 } from "./sprite-animator-authoring.js";
+import {
+    CreateAudioSource,
+    RenderAudioSourceAddFields,
+} from "./audio-source-authoring.js";
 
 const PHYSICS_2D_EXCLUSIONS = [PhysicsBody2D, ColliderSet2D];
 const PHYSICS_3D_EXCLUSIONS = [
@@ -412,6 +418,12 @@ export function CreateEditorComponentAuthoringCatalog() {
         create: CreateSpriteAnimator,
         renderAddFields: RenderSpriteAnimatorAddFields,
         inspector: SpriteAnimatorInspector,
+    });
+    catalog.Register(SceneComponentMetadata.AudioSource, {
+        title: "Audio Source",
+        create: CreateAudioSource,
+        renderAddFields: RenderAudioSourceAddFields,
+        inspector: AudioSourceInspector,
     });
     return catalog;
 }

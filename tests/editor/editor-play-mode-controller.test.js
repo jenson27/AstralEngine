@@ -80,6 +80,11 @@ function CreateSceneManager() {
             IsPointerLocked: () => false,
             WasActionPressed: () => false,
         },
+        audioMixer: {
+            Play: () => null,
+            Stop: () => false,
+            StopOwner: () => 0,
+        },
         assetRuntime: {
             catalog: {
                 GetRequired(assetId) {

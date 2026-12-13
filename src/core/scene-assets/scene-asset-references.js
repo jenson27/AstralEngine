@@ -72,6 +72,13 @@ export function GetSceneAssetReferences(typeId, source = {}) {
                 state,
                 hasRuntimeSource,
             );
+        case "audioSource":
+            return GetAudioSourceReferences(
+                data,
+                component,
+                state,
+                hasRuntimeSource,
+            );
         case "colliderSet3D":
             return GetColliderSetReferences(
                 data,
@@ -147,6 +154,23 @@ function GetSpriteAnimatorReferences(
 
     return animationHandle
         ? [["animationAssetId", animationHandle.AssetId]]
+        : [];
+}
+
+function GetAudioSourceReferences(
+    data,
+    component,
+    state,
+    hasRuntimeSource,
+) {
+    if (!hasRuntimeSource) {
+        return [["audioAssetId", data?.audioAssetId]];
+    }
+
+    const audioHandle = state?.audioHandle ?? component?.AudioHandle;
+
+    return audioHandle
+        ? [["audioAssetId", audioHandle.AssetId]]
         : [];
 }
 

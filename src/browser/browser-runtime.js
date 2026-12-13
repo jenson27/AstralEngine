@@ -117,6 +117,7 @@ export class BrowserRuntime {
         this._onManifestReloaded = onManifestReloaded;
         this._inputSource = null;
         this._inputManager = null;
+        this._audioRuntime = null;
         this._assetRuntime = null;
         this._sceneManager = null;
         this._hotReloadClient = null;
@@ -334,6 +335,7 @@ export class BrowserRuntime {
                     this._hotReloadClient?.Dispose(),
                 );
                 await RunCleanup("Scene", () => this._sceneManager?.Dispose());
+                await RunCleanup("Audio", () => this._audioRuntime?.Dispose());
                 await RunCleanup("Renderer", () => this._renderer.Shutdown());
                 await RunCleanup("Platform", () => this._platform.Stop());
             })();
@@ -362,9 +364,19 @@ export class BrowserRuntime {
                 "Runtime modules factory returned an invalid module set.",
             );
         }
+        if (
+            modules.audioRuntime !== undefined &&
+            modules.audioRuntime !== null &&
+            typeof modules.audioRuntime.Dispose !== "function"
+        ) {
+            throw new TypeError(
+                "Runtime modules audio runtime must provide Dispose().",
+            );
+        }
 
         this._inputSource = modules.inputSource;
         this._inputManager = modules.inputManager;
+        this._audioRuntime = modules.audioRuntime ?? null;
         this._assetRuntime = modules.assetRuntime;
         this._sceneManager = modules.sceneManager;
     }

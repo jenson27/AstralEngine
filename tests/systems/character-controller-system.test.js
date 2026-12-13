@@ -80,6 +80,11 @@ test("CreateBrowserSceneManager syncs game-system collider moves before Characte
             IsPointerLocked: () => false,
             WasActionPressed: () => false,
         },
+        audioMixer: {
+            Play: () => null,
+            Stop: () => false,
+            StopOwner: () => 0,
+        },
         assetRuntime: {
             catalog: {
                 GetRequired(assetId) {
