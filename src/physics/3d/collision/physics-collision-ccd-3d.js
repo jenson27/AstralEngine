@@ -1,3 +1,5 @@
+// Portions ported from Box3D v0.1.0 (https://github.com/erincatto/box3d).
+// Copyright (c) Erin Catto. MIT License. See THIRD_PARTY_NOTICES.md.
 import { PhysicsBodyType } from "../physics-domain-3d.js";
 import { CreatePhysicsShapeProxy } from "../shapes/physics-shape-proxy-3d.js";
 import { GetStaticSweepFeatures } from "./physics-static-mesh-collision-3d.js";

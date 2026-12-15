@@ -14,3 +14,9 @@ tmp/*
 
 # Logs
 logs/*
+
+# Audio
+assets/audios
+
+# Models
+assets/models/Monokuma.glb

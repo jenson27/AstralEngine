@@ -1,5 +1,7 @@
-import { PhysicsBodyType } from "./physics-domain-3d.js";
-import { UpdateInverseMassAndInertia, WakeBody } from "./physics-body-state-3d.js";
+// Portions ported from Box3D v0.1.0 (https://github.com/erincatto/box3d).
+// Copyright (c) Erin Catto. MIT License. See THIRD_PARTY_NOTICES.md.
+import { PhysicsBodyType } from "../physics-domain-3d.js";
+import { UpdateInverseMassAndInertia, WakeBody } from "../physics-body-state-3d.js";
 
 
 const SLEEP_LINEAR_SPEED = 0.05;

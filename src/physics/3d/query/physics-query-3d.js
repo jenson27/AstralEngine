@@ -1,16 +1,18 @@
+// Portions ported from Box3D v0.1.0 (https://github.com/erincatto/box3d).
+// Copyright (c) Erin Catto. MIT License. See THIRD_PARTY_NOTICES.md.
 import { NormalizeColliderShape3D } from "../physics-domain-3d.js";
 import {
     DISTANCE_EPSILON,
     GetConvexDistance,
     MAX_CAST_ITERATIONS,
     OVERLAP_EPSILON,
-} from "./physics-convex-distance-3d.js";
+} from "../collision/physics-convex-distance-3d.js";
 import { Quaternion } from "../../../math/quaternion.js";
 import { Vector3 } from "../../../math/vector3.js";
 import { ReadVector3 } from "../../../math/vector-input.js";
 import { Bounds3 } from "../../../math/bounds3.js";
 
-import { CreatePhysicsShapeProxy } from "./physics-collision-3d.js";
+import { CreatePhysicsShapeProxy } from "../collision/physics-collision-3d.js";
 import {
     GetCookedColliderGeometry,
     QueryStaticMeshTriangles,

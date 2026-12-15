@@ -1,3 +1,5 @@
+// Portions ported from Box3D v0.1.0 (https://github.com/erincatto/box3d).
+// Copyright (c) Erin Catto. MIT License. See THIRD_PARTY_NOTICES.md.
 import { CreateSweepAndPruneBroadphase } from "./physics-sweep-and-prune-3d.js";
 import { CreateDynamicAabbTreeBroadphase } from "./physics-dynamic-aabb-tree-3d.js";
 
