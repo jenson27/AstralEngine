@@ -1,10 +1,12 @@
+// Portions ported from Box3D v0.1.0 (https://github.com/erincatto/box3d).
+// Copyright (c) Erin Catto. MIT License. See THIRD_PARTY_NOTICES.md.
 import { Vector3 } from "../../../math/vector3.js";
 
 import { GetBodyOrigin } from "../physics-body-state-3d.js";
 import {
     CreatePhysicsShapeProxy,
     FindEarliestStaticSphereImpact,
-} from "./physics-collision-3d.js";
+} from "../collision/physics-collision-3d.js";
 import { ProfileScope } from "../../../diagnostics/profiling/profiler.js";
 import { PhysicsBodyType } from "../physics-domain-3d.js";
 

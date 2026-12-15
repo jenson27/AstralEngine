@@ -249,6 +249,17 @@
             },
             "version": 1,
             "dependencies": []
+        },
+        {
+            "id": "audio:familyMartSFX",
+            "typeId": "audio",
+            "loaderId": "audio:clip",
+            "source": {
+                "kind": "audio",
+                "url": "/assets/audios/FamilyMart Chime.mp3"
+            },
+            "version": 1,
+            "dependencies": []
         }
     ]
 }

@@ -1,3 +1,5 @@
+// Portions ported from Box3D v0.1.0 (https://github.com/erincatto/box3d).
+// Copyright (c) Erin Catto. MIT License. See THIRD_PARTY_NOTICES.md.
 import { ReadVector3 } from "../../math/vector-input.js";
 
 import { PhysicsBodyType } from "./physics-domain-3d.js";
@@ -12,8 +14,8 @@ import {
     GetBodyOrigin,
     SynchronizeRuntimeBody,
 } from "./physics-body-state-3d.js";
-import { CreatePhysicsSolverSet3D } from "./physics-solver-set-3d.js";
-import { IntegrateDynamicBodies } from "./collision/physics-contact-solver-3d.js";
+import { CreatePhysicsSolverSet3D } from "./dynamics/physics-solver-set-3d.js";
+import { IntegrateDynamicBodies } from "./dynamics/physics-contact-solver-3d.js";
 import { ProfileScope } from "../../diagnostics/profiling/profiler.js";
 import {
     CreatePhysicsBroadphase,
@@ -23,7 +25,7 @@ import {
     OverlapPhysicsWorld,
     RaycastPhysicsWorld,
     ShapeCastPhysicsWorld,
-} from "./collision/physics-query-3d.js";
+} from "./query/physics-query-3d.js";
 
 const BENCHMARK_WORLD_TOKEN = Symbol("PhysicsWorld3D benchmark factory");
 const PHYSICS_FRAME_COUNTERS = [

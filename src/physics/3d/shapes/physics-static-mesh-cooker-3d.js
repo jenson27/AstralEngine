@@ -1,3 +1,5 @@
+// Portions ported from Box3D v0.1.0 (https://github.com/erincatto/box3d).
+// Copyright (c) Erin Catto. MIT License. See THIRD_PARTY_NOTICES.md.
 import { Bounds3 } from "../../../math/bounds3.js";
 import { ReadVertices } from "./physics-shape-data-3d.js";
 

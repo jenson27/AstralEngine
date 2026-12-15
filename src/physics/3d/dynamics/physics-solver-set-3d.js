@@ -1,11 +1,13 @@
-import { PhysicsBodyType } from "./physics-domain-3d.js";
-import { ProfileScope } from "../../diagnostics/profiling/profiler.js";
+// Portions ported from Box3D v0.1.0 (https://github.com/erincatto/box3d).
+// Copyright (c) Erin Catto. MIT License. See THIRD_PARTY_NOTICES.md.
+import { PhysicsBodyType } from "../physics-domain-3d.js";
+import { ProfileScope } from "../../../diagnostics/profiling/profiler.js";
 import {
     CreateContactCache,
     CreateCollisionEvents,
     CreateOverlapSnapshot,
-} from "./collision/physics-contact-events-3d.js";
-import { SolveContacts } from "./collision/physics-contact-solver-3d.js";
+} from "../collision/physics-contact-events-3d.js";
+import { SolveContacts } from "./physics-contact-solver-3d.js";
 import { CreatePhysicsIslandManager3D } from "./physics-islands-3d.js";
 
 export function CreatePhysicsSolverSet3D() {

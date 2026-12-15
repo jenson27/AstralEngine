@@ -1,3 +1,5 @@
+// Portions ported from Box3D v0.1.0 (https://github.com/erincatto/box3d).
+// Copyright (c) Erin Catto. MIT License. See THIRD_PARTY_NOTICES.md.
 import { Vector3 } from "../../../math/vector3.js";
 
 
