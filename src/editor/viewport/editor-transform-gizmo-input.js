@@ -17,6 +17,72 @@ function IsValidGizmo(gizmo) {
     );
 }
 
+function IsValidCanvas(canvas) {
+    return (
+        canvas &&
+        typeof canvas.addEventListener === "function" &&
+        typeof canvas.removeEventListener === "function"
+    );
+}
+
+function HasValidSnapSettings(snapSettings) {
+    return (
+        snapSettings &&
+        typeof snapSettings === "object" &&
+        "IsEnabled" in snapSettings
+    );
+}
+
+function HasValidGizmos(gizmos) {
+    return (
+        gizmos &&
+        typeof gizmos === "object" &&
+        Object.values(TransformTool).every((tool) =>
+            IsValidGizmo(gizmos[tool]),
+        )
+    );
+}
+
+function HasValidToolState(toolState) {
+    return (
+        toolState &&
+        typeof toolState === "object" &&
+        "ActiveTool" in toolState &&
+        typeof toolState.SetActiveTool === "function" &&
+        typeof toolState.Subscribe === "function"
+    );
+}
+
+function HasValidAuthoringController(authoring) {
+    return authoring && typeof authoring.BeginTransformDrag === "function";
+}
+
+function HasValidGizmoTarget(target) {
+    return target && typeof target.Resolve === "function";
+}
+
+function HasValidSelection(selection) {
+    return selection && typeof selection.Subscribe === "function";
+}
+
+function HasValidPlayMode(playMode) {
+    return (
+        playMode &&
+        typeof playMode === "object" &&
+        "State" in playMode &&
+        typeof playMode.Subscribe === "function"
+    );
+}
+
+function HasValidLogger(logger) {
+    return (
+        logger &&
+        (typeof logger === "object" || typeof logger === "function") &&
+        typeof logger.Warn === "function" &&
+        typeof logger.Error === "function"
+    );
+}
+
 function ValidateDependencies({
     canvas,
     gizmos,
@@ -28,11 +94,7 @@ function ValidateDependencies({
     snapSettings,
     logger,
 }) {
-    if (
-        !canvas ||
-        typeof canvas.addEventListener !== "function" ||
-        typeof canvas.removeEventListener !== "function"
-    ) {
+    if (!IsValidCanvas(canvas)) {
         throw new TypeError(
             "EditorTransformGizmoInput requires a canvas event target.",
         );
@@ -40,74 +102,45 @@ function ValidateDependencies({
 
     const window = GetCanvasWindow(canvas, "EditorTransformGizmoInput");
 
-    if (
-        !snapSettings ||
-        typeof snapSettings !== "object" ||
-        !("IsEnabled" in snapSettings)
-    ) {
+    if (!HasValidSnapSettings(snapSettings)) {
         throw new TypeError(
             "EditorTransformGizmoInput requires snap settings.",
         );
     }
 
-    if (
-        !gizmos ||
-        typeof gizmos !== "object" ||
-        !Object.values(TransformTool).every((tool) =>
-            IsValidGizmo(gizmos[tool]),
-        )
-    ) {
+    if (!HasValidGizmos(gizmos)) {
         throw new TypeError(
             "EditorTransformGizmoInput requires a gizmo for every transform tool.",
         );
     }
 
-    if (
-        !toolState ||
-        typeof toolState !== "object" ||
-        !("ActiveTool" in toolState) ||
-        typeof toolState.SetActiveTool !== "function" ||
-        typeof toolState.Subscribe !== "function"
-    ) {
+    if (!HasValidToolState(toolState)) {
         throw new TypeError(
             "EditorTransformGizmoInput requires transform tool state.",
         );
     }
 
-    if (!authoring || typeof authoring.BeginTransformDrag !== "function") {
+    if (!HasValidAuthoringController(authoring)) {
         throw new TypeError(
             "EditorTransformGizmoInput requires an authoring controller.",
         );
     }
 
-    if (!target || typeof target.Resolve !== "function") {
+    if (!HasValidGizmoTarget(target)) {
         throw new TypeError(
             "EditorTransformGizmoInput requires a gizmo target.",
         );
     }
 
-    if (
-        !selection ||
-        typeof selection.Subscribe !== "function"
-    ) {
+    if (!HasValidSelection(selection)) {
         throw new TypeError("EditorTransformGizmoInput requires a selection.");
     }
 
-    if (
-        !playMode ||
-        typeof playMode !== "object" ||
-        !("State" in playMode) ||
-        typeof playMode.Subscribe !== "function"
-    ) {
+    if (!HasValidPlayMode(playMode)) {
         throw new TypeError("EditorTransformGizmoInput requires play mode.");
     }
 
-    if (
-        !logger ||
-        (typeof logger !== "object" && typeof logger !== "function") ||
-        typeof logger.Warn !== "function" ||
-        typeof logger.Error !== "function"
-    ) {
+    if (!HasValidLogger(logger)) {
         throw new TypeError("EditorTransformGizmoInput requires a logger.");
     }
 

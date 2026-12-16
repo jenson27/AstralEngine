@@ -6,6 +6,39 @@ import { ReadEntityWorldPoseInto } from "../scene/entity-world-position.js";
 
 const MIN_VIEW_DEPTH = 0.1;
 
+function HasCanvasShape(canvas) {
+    return Boolean(
+        canvas &&
+            typeof canvas === "object" &&
+            "clientWidth" in canvas &&
+            "clientHeight" in canvas,
+    );
+}
+
+function HasCameraFinder(cameras) {
+    return Boolean(cameras && typeof cameras.Find === "function");
+}
+
+function HasActiveScene(sceneManager) {
+    return Boolean(
+        sceneManager &&
+            typeof sceneManager === "object" &&
+            "ActiveScene" in sceneManager,
+    );
+}
+
+function HasPlayModeState(playMode) {
+    return Boolean(
+        playMode && typeof playMode === "object" && "State" in playMode,
+    );
+}
+
+function HasCurrentSelection(selection) {
+    return Boolean(
+        selection && typeof selection === "object" && "Current" in selection,
+    );
+}
+
 function ValidateDependencies({
     canvas,
     cameras,
@@ -13,40 +46,23 @@ function ValidateDependencies({
     playMode,
     selection,
 }) {
-    if (
-        !canvas ||
-        typeof canvas !== "object" ||
-        !("clientWidth" in canvas) ||
-        !("clientHeight" in canvas)
-    ) {
+    if (!HasCanvasShape(canvas)) {
         throw new TypeError(
             "EditorGizmoTarget requires a canvas with clientWidth and clientHeight.",
         );
     }
-    if (!cameras || typeof cameras.Find !== "function") {
+    if (!HasCameraFinder(cameras)) {
         throw new TypeError("EditorGizmoTarget requires cameras with Find().");
     }
-    if (
-        !sceneManager ||
-        typeof sceneManager !== "object" ||
-        !("ActiveScene" in sceneManager)
-    ) {
+    if (!HasActiveScene(sceneManager)) {
         throw new TypeError(
             "EditorGizmoTarget requires a scene manager with ActiveScene.",
         );
     }
-    if (
-        !playMode ||
-        typeof playMode !== "object" ||
-        !("State" in playMode)
-    ) {
+    if (!HasPlayModeState(playMode)) {
         throw new TypeError("EditorGizmoTarget requires play mode with State.");
     }
-    if (
-        !selection ||
-        typeof selection !== "object" ||
-        !("Current" in selection)
-    ) {
+    if (!HasCurrentSelection(selection)) {
         throw new TypeError(
             "EditorGizmoTarget requires selection with Current.",
         );
