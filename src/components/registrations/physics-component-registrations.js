@@ -1,7 +1,3 @@
-import { ColliderSet3D } from "../collider-set-3d.js";
-import { CharacterController3D } from "../character-controller-3d.js";
-import { PhysicsBody3D } from "../physics-body-3d.js";
-import { SceneComponentMetadata } from "../scene-component-metadata.js";
 import { GetPhysicsColliderGeometry3D } from "../../physics/3d/physics-domain-3d.js";
 import { ReadVector3Array } from "../../math/vector-input.js";
 
@@ -37,9 +33,14 @@ function SerializeColliderShape(shape) {
     return serialized;
 }
 
-export function RegisterPhysicsComponents(registry) {
+export function RegisterPhysicsComponents(registry, sceneComponentMetadata) {
+    const ColliderSet3D = sceneComponentMetadata.ColliderSet3D.componentType;
+    const CharacterController3D =
+        sceneComponentMetadata.CharacterController3D.componentType;
+    const PhysicsBody3D = sceneComponentMetadata.PhysicsBody3D.componentType;
+
     registry.Register(
-        SceneComponentMetadata.PhysicsBody3D,
+        sceneComponentMetadata.PhysicsBody3D,
         (data) => new PhysicsBody3D(data),
         {
             Version: 1,
@@ -61,7 +62,7 @@ export function RegisterPhysicsComponents(registry) {
     );
 
     registry.Register(
-        SceneComponentMetadata.ColliderSet3D,
+        sceneComponentMetadata.ColliderSet3D,
         (data, context) => {
             const shapes = data.shapes.map((shape) => {
                 if (shape.physicsAssetId === undefined) {
@@ -88,7 +89,7 @@ export function RegisterPhysicsComponents(registry) {
     );
 
     registry.Register(
-        SceneComponentMetadata.CharacterController3D,
+        sceneComponentMetadata.CharacterController3D,
         (data) => new CharacterController3D(data),
         {
             Version: 1,

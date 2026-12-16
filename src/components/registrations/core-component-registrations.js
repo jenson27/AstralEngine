@@ -1,7 +1,3 @@
-import { Transform } from "../transform.js";
-import { Parent } from "../parent.js";
-import { AngularVelocity } from "../angular-velocity.js";
-import { SceneComponentMetadata } from "../scene-component-metadata.js";
 import { ReadVector3, ReadVector3Array } from "../../math/vector-input.js";
 
 function ValidateAngularVelocity(angularVelocity) {
@@ -16,9 +12,14 @@ function ValidateAngularVelocity(angularVelocity) {
     }
 }
 
-export function RegisterCoreComponents(registry) {
+export function RegisterCoreComponents(registry, sceneComponentMetadata) {
+    const Transform = sceneComponentMetadata.Transform.componentType;
+    const Parent = sceneComponentMetadata.Parent.componentType;
+    const AngularVelocity =
+        sceneComponentMetadata.AngularVelocity.componentType;
+
     registry.Register(
-        SceneComponentMetadata.Transform,
+        sceneComponentMetadata.Transform,
         (data) => {
             const transform = new Transform();
             transform.position = ReadVector3(
@@ -43,7 +44,7 @@ export function RegisterCoreComponents(registry) {
     );
 
     registry.Register(
-        SceneComponentMetadata.Parent,
+        sceneComponentMetadata.Parent,
         (data) => new Parent(data.parentEntityId),
         {
             Version: 1,
@@ -54,7 +55,7 @@ export function RegisterCoreComponents(registry) {
     );
 
     registry.Register(
-        SceneComponentMetadata.AngularVelocity,
+        sceneComponentMetadata.AngularVelocity,
         (data) => new AngularVelocity(data.x, data.y, data.z),
         {
             Version: 1,

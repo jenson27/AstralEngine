@@ -1,6 +1,3 @@
-import { AudioSource } from "../audio/audio-source.js";
-import { SceneComponentMetadata } from "../scene-component-metadata.js";
-
 const ALLOWED_AUDIO_SOURCE_FIELDS = new Set([
     "audioAssetId",
     "volume",
@@ -28,9 +25,11 @@ function ValidateAudioSourceData(data) {
     }
 }
 
-export function RegisterAudioComponents(registry) {
+export function RegisterAudioComponents(registry, sceneComponentMetadata) {
+    const AudioSource = sceneComponentMetadata.AudioSource.componentType;
+
     registry.Register(
-        SceneComponentMetadata.AudioSource,
+        sceneComponentMetadata.AudioSource,
         (data, context) => {
             ValidateAudioSourceData(data);
             const audioHandle = context.RequireService(

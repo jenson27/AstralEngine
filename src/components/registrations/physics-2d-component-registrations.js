@@ -1,6 +1,3 @@
-import { ColliderSet2D } from "../collider-set-2d.js";
-import { PhysicsBody2D } from "../physics-body-2d.js";
-import { SceneComponentMetadata } from "../scene-component-metadata.js";
 import { ReadVector2Array } from "../../math/vector-input.js";
 
 function SerializeColliderShape2D(shape) {
@@ -40,9 +37,12 @@ function SerializeColliderShape2D(shape) {
     return serialized;
 }
 
-export function RegisterPhysics2DComponents(registry) {
+export function RegisterPhysics2DComponents(registry, sceneComponentMetadata) {
+    const PhysicsBody2D = sceneComponentMetadata.PhysicsBody2D.componentType;
+    const ColliderSet2D = sceneComponentMetadata.ColliderSet2D.componentType;
+
     registry.Register(
-        SceneComponentMetadata.PhysicsBody2D,
+        sceneComponentMetadata.PhysicsBody2D,
         (data) => new PhysicsBody2D(data),
         {
             Version: 1,
@@ -64,7 +64,7 @@ export function RegisterPhysics2DComponents(registry) {
     );
 
     registry.Register(
-        SceneComponentMetadata.ColliderSet2D,
+        sceneComponentMetadata.ColliderSet2D,
         (data) => new ColliderSet2D(data.shapes),
         {
             Version: 1,

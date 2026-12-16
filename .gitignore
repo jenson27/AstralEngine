@@ -8,6 +8,9 @@ CLAUDE.MD
 .kiro/*
 tmp/*
 
+# Graphs
+.archify/*
+
 # Physics
 /benchmark-results/physics/runs/
 /benchmark-results/physics/run/
