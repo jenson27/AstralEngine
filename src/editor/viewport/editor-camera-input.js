@@ -26,6 +26,51 @@ function GetDragMode(event) {
     return null;
 }
 
+function IsCanvasEventTarget(canvas) {
+    return (
+        !!canvas &&
+        typeof canvas.addEventListener === "function" &&
+        typeof canvas.removeEventListener === "function"
+    );
+}
+
+function HasSceneCameras(cameras) {
+    return !!cameras && typeof cameras.Find === "function";
+}
+
+function IsSceneManager(sceneManager) {
+    return (
+        !!sceneManager &&
+        typeof sceneManager === "object" &&
+        "ActiveScene" in sceneManager
+    );
+}
+
+function IsPlayModeController(playMode) {
+    return (
+        !!playMode &&
+        typeof playMode === "object" &&
+        "State" in playMode &&
+        typeof playMode.Subscribe === "function"
+    );
+}
+
+function HasEditorSelection(selection) {
+    return (
+        !!selection &&
+        typeof selection === "object" &&
+        "Current" in selection
+    );
+}
+
+function IsLogger(logger) {
+    return (
+        !!logger &&
+        (typeof logger === "object" || typeof logger === "function") &&
+        typeof logger.Warn === "function"
+    );
+}
+
 function ValidateDependencies({
     canvas,
     cameras,
@@ -34,58 +79,37 @@ function ValidateDependencies({
     selection,
     logger,
 }) {
-    if (
-        !canvas ||
-        typeof canvas.addEventListener !== "function" ||
-        typeof canvas.removeEventListener !== "function"
-    ) {
+    if (!IsCanvasEventTarget(canvas)) {
         throw new TypeError(
             "EditorCameraInput requires a canvas event target.",
         );
     }
 
-    if (!cameras || typeof cameras.Find !== "function") {
+    if (!HasSceneCameras(cameras)) {
         throw new TypeError(
             "EditorCameraInput requires scene cameras.",
         );
     }
 
-    if (
-        !sceneManager ||
-        typeof sceneManager !== "object" ||
-        !("ActiveScene" in sceneManager)
-    ) {
+    if (!IsSceneManager(sceneManager)) {
         throw new TypeError(
             "EditorCameraInput requires a scene manager.",
         );
     }
 
-    if (
-        !playMode ||
-        typeof playMode !== "object" ||
-        !("State" in playMode) ||
-        typeof playMode.Subscribe !== "function"
-    ) {
+    if (!IsPlayModeController(playMode)) {
         throw new TypeError(
             "EditorCameraInput requires a play mode controller.",
         );
     }
 
-    if (
-        !selection ||
-        typeof selection !== "object" ||
-        !("Current" in selection)
-    ) {
+    if (!HasEditorSelection(selection)) {
         throw new TypeError(
             "EditorCameraInput requires an editor selection.",
         );
     }
 
-    if (
-        !logger ||
-        (typeof logger !== "object" && typeof logger !== "function") ||
-        typeof logger.Warn !== "function"
-    ) {
+    if (!IsLogger(logger)) {
         throw new TypeError("EditorCameraInput requires a logger.");
     }
 }

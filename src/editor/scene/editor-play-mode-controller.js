@@ -8,6 +8,51 @@ export const PlayModeState = Object.freeze({
     Paused: "paused",
 });
 
+function IsSceneWorkspaceValid(sceneWorkspace) {
+    return (
+        !!sceneWorkspace &&
+        typeof sceneWorkspace === "object" &&
+        ("ActiveDocument" in sceneWorkspace) &&
+        ("PlaySession" in sceneWorkspace) &&
+        typeof sceneWorkspace.AttachPlaySession === "function" &&
+        typeof sceneWorkspace.DetachPlaySession === "function"
+    );
+}
+
+function IsSceneManagerValid(sceneManager) {
+    return (
+        !!sceneManager &&
+        typeof sceneManager === "object" &&
+        typeof sceneManager.LoadSceneDataSession === "function" &&
+        typeof sceneManager.DisposeSceneSession === "function"
+    );
+}
+
+function IsDocumentAdapterValid(documentAdapter) {
+    return (
+        !!documentAdapter &&
+        typeof documentAdapter === "object" &&
+        typeof documentAdapter.Serialize === "function"
+    );
+}
+
+function IsSelectionValid(selection) {
+    return (
+        !!selection &&
+        typeof selection === "object" &&
+        ("Current" in selection) &&
+        typeof selection.Select === "function"
+    );
+}
+
+function IsLoggerValid(logger) {
+    return (
+        !!logger &&
+        (typeof logger === "object" || typeof logger === "function") &&
+        typeof logger.Error === "function"
+    );
+}
+
 function ValidateDependencies({
     sceneWorkspace,
     sceneManager,
@@ -17,37 +62,16 @@ function ValidateDependencies({
     onExitPlayMode,
     logger,
 }) {
-    if (
-        !sceneWorkspace ||
-        typeof sceneWorkspace !== "object" ||
-        !("ActiveDocument" in sceneWorkspace) ||
-        !("PlaySession" in sceneWorkspace) ||
-        typeof sceneWorkspace.AttachPlaySession !== "function" ||
-        typeof sceneWorkspace.DetachPlaySession !== "function"
-    ) {
+    if (!IsSceneWorkspaceValid(sceneWorkspace)) {
         throw new TypeError("Play mode requires a scene workspace.");
     }
-    if (
-        !sceneManager ||
-        typeof sceneManager !== "object" ||
-        typeof sceneManager.LoadSceneDataSession !== "function" ||
-        typeof sceneManager.DisposeSceneSession !== "function"
-    ) {
+    if (!IsSceneManagerValid(sceneManager)) {
         throw new TypeError("Play mode requires scene session management.");
     }
-    if (
-        !documentAdapter ||
-        typeof documentAdapter !== "object" ||
-        typeof documentAdapter.Serialize !== "function"
-    ) {
+    if (!IsDocumentAdapterValid(documentAdapter)) {
         throw new TypeError("Play mode requires a scene document adapter.");
     }
-    if (
-        !selection ||
-        typeof selection !== "object" ||
-        !("Current" in selection) ||
-        typeof selection.Select !== "function"
-    ) {
+    if (!IsSelectionValid(selection)) {
         throw new TypeError("Play mode requires editor selection.");
     }
     if (typeof canStart !== "function") {
@@ -56,11 +80,7 @@ function ValidateDependencies({
     if (typeof onExitPlayMode !== "function") {
         throw new TypeError("Play mode exit callback must be a function.");
     }
-    if (
-        !logger ||
-        (typeof logger !== "object" && typeof logger !== "function") ||
-        typeof logger.Error !== "function"
-    ) {
+    if (!IsLoggerValid(logger)) {
         throw new TypeError("Play mode requires a logger.");
     }
 }

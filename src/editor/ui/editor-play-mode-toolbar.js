@@ -112,31 +112,49 @@ export class EditorPlayModeToolbar {
             !this._sceneWorkspace.IsBusy;
 
         this._root.dataset.playState = state;
-        if (this._playButton) {
-            this._playButton.textContent = isActive ? "■" : "▶";
-            this._playButton.title = isActive ? "Stop" : "Play";
-            this._playButton.setAttribute(
-                "aria-label",
-                isActive ? "Stop" : "Play",
-            );
-            this._playButton.setAttribute("aria-pressed", String(isActive));
-            this._playButton.disabled = !canUse || state === PlayModeState.Starting;
+        this._RenderPlayButton(state, isActive, canUse);
+        this._RenderPauseButton(isActive, isPaused, canUse);
+        this._RenderRestartButton(isActive, canUse);
+    }
+
+    _RenderPlayButton(state, isActive, canUse) {
+        if (!this._playButton) {
+            return;
         }
-        if (this._pauseButton) {
-            this._pauseButton.textContent = "⏸";
-            this._pauseButton.title = isPaused ? "Resume" : "Pause";
-            this._pauseButton.setAttribute(
-                "aria-label",
-                isPaused ? "Resume" : "Pause",
-            );
-            this._pauseButton.setAttribute("aria-pressed", String(isPaused));
-            this._pauseButton.disabled = !canUse || !isActive;
+
+        this._playButton.textContent = isActive ? "■" : "▶";
+        this._playButton.title = isActive ? "Stop" : "Play";
+        this._playButton.setAttribute(
+            "aria-label",
+            isActive ? "Stop" : "Play",
+        );
+        this._playButton.setAttribute("aria-pressed", String(isActive));
+        this._playButton.disabled = !canUse || state === PlayModeState.Starting;
+    }
+
+    _RenderPauseButton(isActive, isPaused, canUse) {
+        if (!this._pauseButton) {
+            return;
         }
-        if (this._restartButton) {
-            this._restartButton.textContent = "↻";
-            this._restartButton.title = "Restart";
-            this._restartButton.setAttribute("aria-label", "Restart");
-            this._restartButton.disabled = !canUse || !isActive;
+
+        this._pauseButton.textContent = "⏸";
+        this._pauseButton.title = isPaused ? "Resume" : "Pause";
+        this._pauseButton.setAttribute(
+            "aria-label",
+            isPaused ? "Resume" : "Pause",
+        );
+        this._pauseButton.setAttribute("aria-pressed", String(isPaused));
+        this._pauseButton.disabled = !canUse || !isActive;
+    }
+
+    _RenderRestartButton(isActive, canUse) {
+        if (!this._restartButton) {
+            return;
         }
+
+        this._restartButton.textContent = "↻";
+        this._restartButton.title = "Restart";
+        this._restartButton.setAttribute("aria-label", "Restart");
+        this._restartButton.disabled = !canUse || !isActive;
     }
 }

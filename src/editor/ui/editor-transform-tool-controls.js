@@ -21,6 +21,14 @@ const TOOL_CONTROLS = Object.freeze([
     }),
 ]);
 
+function IsValidCanvasEventTarget(canvas) {
+    return Boolean(
+        canvas &&
+            typeof canvas.addEventListener === "function" &&
+            typeof canvas.removeEventListener === "function",
+    );
+}
+
 function ValidateDependencies({
     rootElement,
     toolState,
@@ -55,11 +63,7 @@ function ValidateDependencies({
         );
     }
 
-    if (
-        !canvas ||
-        typeof canvas.addEventListener !== "function" ||
-        typeof canvas.removeEventListener !== "function"
-    ) {
+    if (!IsValidCanvasEventTarget(canvas)) {
         throw new TypeError(
             "Editor transform tool controls require a canvas event target.",
         );

@@ -8,27 +8,12 @@ function IsWithinClickTolerance(press, x, y) {
     return Math.hypot(x - press.x, y - press.y) < CLICK_TOLERANCE_PIXELS;
 }
 
-function ValidateDependencies({
-    canvas,
+function ValidateSelectionDependencies({
     picker,
     selection,
     sceneManager,
     playMode,
-    hitsGizmo,
-    logger,
 }) {
-    if (
-        !canvas ||
-        typeof canvas.addEventListener !== "function" ||
-        typeof canvas.removeEventListener !== "function"
-    ) {
-        throw new TypeError(
-            "EditorViewportSelectInput requires a canvas event target.",
-        );
-    }
-
-    const window = GetCanvasWindow(canvas, "EditorViewportSelectInput");
-
     if (!picker || typeof picker.Pick !== "function") {
         throw new TypeError("EditorViewportSelectInput requires a picker.");
     }
@@ -57,6 +42,36 @@ function ValidateDependencies({
             "EditorViewportSelectInput requires play mode with State.",
         );
     }
+}
+
+function ValidateDependencies({
+    canvas,
+    picker,
+    selection,
+    sceneManager,
+    playMode,
+    hitsGizmo,
+    logger,
+}) {
+    if (
+        !canvas ||
+        typeof canvas.addEventListener !== "function" ||
+        typeof canvas.removeEventListener !== "function"
+    ) {
+        throw new TypeError(
+            "EditorViewportSelectInput requires a canvas event target.",
+        );
+    }
+
+    const window = GetCanvasWindow(canvas, "EditorViewportSelectInput");
+
+    ValidateSelectionDependencies({
+        picker,
+        selection,
+        sceneManager,
+        playMode,
+    });
+
     if (typeof hitsGizmo !== "function") {
         throw new TypeError(
             "EditorViewportSelectInput requires a gizmo hit test.",

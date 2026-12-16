@@ -1,6 +1,33 @@
 import { AstralLogger } from "../../diagnostics/logger.js";
 import { PlayModeState } from "./editor-play-mode-controller.js";
 
+function IsInvalidSettings(settings) {
+    return (
+        !settings ||
+        typeof settings !== "object" ||
+        !("IsVisible" in settings) ||
+        !("CellSize" in settings) ||
+        typeof settings.Subscribe !== "function"
+    );
+}
+
+function IsInvalidPlayMode(playMode) {
+    return (
+        !playMode ||
+        typeof playMode !== "object" ||
+        !("State" in playMode) ||
+        typeof playMode.Subscribe !== "function"
+    );
+}
+
+function IsInvalidLogger(logger) {
+    return (
+        !logger ||
+        (typeof logger !== "object" && typeof logger !== "function") ||
+        typeof logger.Error !== "function"
+    );
+}
+
 function ValidateDependencies({
     settings,
     playMode,
@@ -8,21 +35,10 @@ function ValidateDependencies({
     setGridCellSize,
     logger,
 }) {
-    if (
-        !settings ||
-        typeof settings !== "object" ||
-        !("IsVisible" in settings) ||
-        !("CellSize" in settings) ||
-        typeof settings.Subscribe !== "function"
-    ) {
+    if (IsInvalidSettings(settings)) {
         throw new TypeError("Scene grid sync requires valid settings.");
     }
-    if (
-        !playMode ||
-        typeof playMode !== "object" ||
-        !("State" in playMode) ||
-        typeof playMode.Subscribe !== "function"
-    ) {
+    if (IsInvalidPlayMode(playMode)) {
         throw new TypeError("Scene grid sync requires valid play mode.");
     }
     if (typeof setGridVisible !== "function") {
@@ -31,11 +47,7 @@ function ValidateDependencies({
     if (typeof setGridCellSize !== "function") {
         throw new TypeError("Scene grid cell size callback must be a function.");
     }
-    if (
-        !logger ||
-        (typeof logger !== "object" && typeof logger !== "function") ||
-        typeof logger.Error !== "function"
-    ) {
+    if (IsInvalidLogger(logger)) {
         throw new TypeError("Scene grid sync requires a logger.");
     }
 }

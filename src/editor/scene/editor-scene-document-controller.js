@@ -232,6 +232,18 @@ export class EditorSceneDocumentController {
         const isPlayModeActive = Boolean(
             this._sceneChangePolicy.IsPlayModeActive,
         );
+        this._UpdateEditorDocumentStatusControls(
+            activeDocument,
+            isSceneActive,
+            isPlayModeActive,
+        );
+    }
+
+    _UpdateEditorDocumentStatusControls(
+        activeDocument,
+        isSceneActive,
+        isPlayModeActive,
+    ) {
         if (this._saveButton) {
             this._saveButton.disabled =
                 !activeDocument || !isSceneActive || !this._fileStore || isPlayModeActive;

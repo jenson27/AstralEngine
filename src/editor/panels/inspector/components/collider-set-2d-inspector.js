@@ -389,6 +389,76 @@ function ApplyShapeVectorEdit(shape, property, input, readNumber) {
     return true;
 }
 
+function ApplyShapeNumericEdit(shape, property, input, readNumber) {
+    if (property === "radius") {
+        shape.radius = readNumber(input);
+        return true;
+    }
+    if (ApplyShapeVectorEdit(shape, property, input, readNumber)) {
+        return true;
+    }
+    if (property === "rotation") {
+        shape.rotation = readNumber(input);
+        return true;
+    }
+    if (property === "friction") {
+        shape.friction = readNumber(input);
+        return true;
+    }
+    if (property === "restitution") {
+        shape.restitution = readNumber(input);
+        return true;
+    }
+    return false;
+}
+
+function ApplyShapeTriggerEdit(shape, property, input) {
+    if (property !== "isTrigger") {
+        return false;
+    }
+    if (input.value !== "enabled" && input.value !== "disabled") {
+        throw new Error("Unknown Collider Set 2D trigger value.");
+    }
+    shape.isTrigger = input.value === "enabled";
+    return true;
+}
+
+function ApplyShapeLayerEdit(shape, property, input) {
+    if (property !== "layer") {
+        return false;
+    }
+    const layer = Number(input.value);
+    if (
+        !Number.isInteger(layer) ||
+        layer < 0 ||
+        layer >= PhysicsLayerCount2D
+    ) {
+        throw new RangeError("Collider layer must be from 0 to 31.");
+    }
+    shape.layer = layer;
+    return true;
+}
+
+function ApplyShapeCollisionMaskEdit(shape, property, input) {
+    if (!property.startsWith("collisionMask.")) {
+        return false;
+    }
+    const layer = Number(property.slice("collisionMask.".length));
+    if (
+        !Number.isInteger(layer) ||
+        layer < 0 ||
+        layer >= PhysicsLayerCount2D
+    ) {
+        throw new RangeError(
+            "Collider collision mask layer must be from 0 to 31.",
+        );
+    }
+    shape.collisionMask = input.checked
+        ? (shape.collisionMask | (1 << layer)) >>> 0
+        : (shape.collisionMask & ~(1 << layer)) >>> 0;
+    return true;
+}
+
 function ApplyShapeEdit(shapes, property, input, readNumber) {
     const match = property.match(/^shapes\.(\d+)\.(.+)$/);
     if (!match) {
@@ -408,58 +478,16 @@ function ApplyShapeEdit(shapes, property, input, readNumber) {
         EditPolygonVertices(shape, shapeProperty.slice("vertices.".length));
         return;
     }
-    if (shapeProperty === "radius") {
-        shape.radius = readNumber(input);
+    if (ApplyShapeNumericEdit(shape, shapeProperty, input, readNumber)) {
         return;
     }
-    if (ApplyShapeVectorEdit(shape, shapeProperty, input, readNumber)) {
+    if (ApplyShapeTriggerEdit(shape, shapeProperty, input)) {
         return;
     }
-    if (shapeProperty === "rotation") {
-        shape.rotation = readNumber(input);
+    if (ApplyShapeLayerEdit(shape, shapeProperty, input)) {
         return;
     }
-    if (shapeProperty === "friction") {
-        shape.friction = readNumber(input);
-        return;
-    }
-    if (shapeProperty === "restitution") {
-        shape.restitution = readNumber(input);
-        return;
-    }
-    if (shapeProperty === "isTrigger") {
-        if (input.value !== "enabled" && input.value !== "disabled") {
-            throw new Error("Unknown Collider Set 2D trigger value.");
-        }
-        shape.isTrigger = input.value === "enabled";
-        return;
-    }
-    if (shapeProperty === "layer") {
-        const layer = Number(input.value);
-        if (
-            !Number.isInteger(layer) ||
-            layer < 0 ||
-            layer >= PhysicsLayerCount2D
-        ) {
-            throw new RangeError("Collider layer must be from 0 to 31.");
-        }
-        shape.layer = layer;
-        return;
-    }
-    if (shapeProperty.startsWith("collisionMask.")) {
-        const layer = Number(shapeProperty.slice("collisionMask.".length));
-        if (
-            !Number.isInteger(layer) ||
-            layer < 0 ||
-            layer >= PhysicsLayerCount2D
-        ) {
-            throw new RangeError(
-                "Collider collision mask layer must be from 0 to 31.",
-            );
-        }
-        shape.collisionMask = input.checked
-            ? (shape.collisionMask | (1 << layer)) >>> 0
-            : (shape.collisionMask & ~(1 << layer)) >>> 0;
+    if (ApplyShapeCollisionMaskEdit(shape, shapeProperty, input)) {
         return;
     }
     throw new Error("Unknown Collider Set 2D field.");
