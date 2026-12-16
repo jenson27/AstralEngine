@@ -63,6 +63,45 @@ export function MakeSoftness2D(hertz, dampingRatio, h, out) {
     return out;
 }
 
+function PrepareContactConstraintPoints2D(constraint, manifold, warmStartScale) {
+    for (let pointIndex = 0; pointIndex < constraint.pointCount; pointIndex += 1) {
+        const manifoldPoint = manifold.points[pointIndex];
+        const point = constraint.points[pointIndex];
+        point.manifoldPoint = manifoldPoint;
+        point.anchorA.x = manifoldPoint.anchorA.x;
+        point.anchorA.y = manifoldPoint.anchorA.y;
+        point.anchorB.x = manifoldPoint.anchorB.x;
+        point.anchorB.y = manifoldPoint.anchorB.y;
+        point.baseSeparation = manifoldPoint.separation -
+            (point.anchorB.x - point.anchorA.x) * constraint.normal.x -
+            (point.anchorB.y - point.anchorA.y) * constraint.normal.y;
+
+        const normalA = point.anchorA.x * constraint.normal.y -
+            point.anchorA.y * constraint.normal.x;
+        const normalB = point.anchorB.x * constraint.normal.y -
+            point.anchorB.y * constraint.normal.x;
+        const normalK = constraint.inverseMassA + constraint.inverseMassB +
+            constraint.inverseInertiaA * normalA * normalA +
+            constraint.inverseInertiaB * normalB * normalB;
+        point.normalMass = normalK > 0 ? 1 / normalK : 0;
+
+        const tangentA = -point.anchorA.x * constraint.normal.x -
+            point.anchorA.y * constraint.normal.y;
+        const tangentB = -point.anchorB.x * constraint.normal.x -
+            point.anchorB.y * constraint.normal.y;
+        const tangentK = constraint.inverseMassA + constraint.inverseMassB +
+            constraint.inverseInertiaA * tangentA * tangentA +
+            constraint.inverseInertiaB * tangentB * tangentB;
+        point.tangentMass = tangentK > 0 ? 1 / tangentK : 0;
+
+        point.normalImpulse = warmStartScale * manifoldPoint.normalImpulse;
+        point.tangentImpulse = warmStartScale * manifoldPoint.tangentImpulse;
+        point.totalNormalImpulse = 0;
+        point.restitutionImpulse = 0;
+        point.relativeVelocity = GetRelativeNormalVelocity(constraint, point);
+    }
+}
+
 export function PrepareContactConstraints2D(
     contacts,
     bodies,
@@ -102,42 +141,7 @@ export function PrepareContactConstraints2D(
         constraint.inverseMassB = bodyB === null ? 0 : bodyB.inverseMass;
         constraint.inverseInertiaB = bodyB === null ? 0 : bodyB.inverseInertia;
 
-        for (let pointIndex = 0; pointIndex < constraint.pointCount; pointIndex += 1) {
-            const manifoldPoint = manifold.points[pointIndex];
-            const point = constraint.points[pointIndex];
-            point.manifoldPoint = manifoldPoint;
-            point.anchorA.x = manifoldPoint.anchorA.x;
-            point.anchorA.y = manifoldPoint.anchorA.y;
-            point.anchorB.x = manifoldPoint.anchorB.x;
-            point.anchorB.y = manifoldPoint.anchorB.y;
-            point.baseSeparation = manifoldPoint.separation -
-                (point.anchorB.x - point.anchorA.x) * constraint.normal.x -
-                (point.anchorB.y - point.anchorA.y) * constraint.normal.y;
-
-            const normalA = point.anchorA.x * constraint.normal.y -
-                point.anchorA.y * constraint.normal.x;
-            const normalB = point.anchorB.x * constraint.normal.y -
-                point.anchorB.y * constraint.normal.x;
-            const normalK = constraint.inverseMassA + constraint.inverseMassB +
-                constraint.inverseInertiaA * normalA * normalA +
-                constraint.inverseInertiaB * normalB * normalB;
-            point.normalMass = normalK > 0 ? 1 / normalK : 0;
-
-            const tangentA = -point.anchorA.x * constraint.normal.x -
-                point.anchorA.y * constraint.normal.y;
-            const tangentB = -point.anchorB.x * constraint.normal.x -
-                point.anchorB.y * constraint.normal.y;
-            const tangentK = constraint.inverseMassA + constraint.inverseMassB +
-                constraint.inverseInertiaA * tangentA * tangentA +
-                constraint.inverseInertiaB * tangentB * tangentB;
-            point.tangentMass = tangentK > 0 ? 1 / tangentK : 0;
-
-            point.normalImpulse = warmStartScale * manifoldPoint.normalImpulse;
-            point.tangentImpulse = warmStartScale * manifoldPoint.tangentImpulse;
-            point.totalNormalImpulse = 0;
-            point.restitutionImpulse = 0;
-            point.relativeVelocity = GetRelativeNormalVelocity(constraint, point);
-        }
+        PrepareContactConstraintPoints2D(constraint, manifold, warmStartScale);
 
         constraintCount += 1;
     }

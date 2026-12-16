@@ -58,6 +58,15 @@ function IsSolverContact(contact) {
     );
 }
 
+function HasBodyMoved(body) {
+    return (
+        Math.abs(body.center.x - body.center0.x) > 1e-12 ||
+        Math.abs(body.center.y - body.center0.y) > 1e-12 ||
+        Math.abs(body.transform.q.c - body.rotation0.c) > 1e-12 ||
+        Math.abs(body.transform.q.s - body.rotation0.s) > 1e-12
+    );
+}
+
 function CreateStepScratch() {
     return {
         bodies: [],
@@ -101,6 +110,36 @@ export class PhysicsWorld2D {
             throw new TypeError("Physics world bodies must be an array.");
         }
 
+        const synchronized = this._CreateSynchronizedDescriptors(descriptors);
+        const nextBodies = new Map();
+        for (const [entityId, descriptor] of synchronized) {
+            const current = this._bodies.get(entityId);
+            if (!current || current.bodyType !== descriptor.bodyType) {
+                this._SynchronizeNewBody(nextBodies, entityId, descriptor);
+                continue;
+            }
+
+            const poseChanged = HasPoseChanged(current, descriptor);
+            this._WakeBodyForDescriptorChanges(current, descriptor);
+            this._SynchronizeBodyColliders(
+                current,
+                descriptor,
+                deltaTime,
+                poseChanged,
+            );
+            this._TrackMovedSynchronizedBody(
+                current,
+                descriptor,
+                poseChanged,
+            );
+            nextBodies.set(entityId, current);
+        }
+
+        this._RemoveStaleBodies(nextBodies);
+        this._bodies = nextBodies;
+    }
+
+    _CreateSynchronizedDescriptors(descriptors) {
         const synchronized = new Map();
         for (const descriptorInput of descriptors) {
             const current = this._bodies.get(descriptorInput?.entityId);
@@ -112,83 +151,85 @@ export class PhysicsWorld2D {
             }
             synchronized.set(descriptor.entityId, descriptor);
         }
+        return synchronized;
+    }
 
-        const nextBodies = new Map();
-        for (const [entityId, descriptor] of synchronized) {
-            const current = this._bodies.get(entityId);
-            if (!current || current.bodyType !== descriptor.bodyType) {
-                const body = CreateRuntimeBody(
-                    descriptor,
-                    this._colliderIdCounter,
-                );
-                nextBodies.set(entityId, body);
-                this._AddRuntimeBody(body);
-                if (body.bodyType === PhysicsBodyType.Static) {
-                    this._movedStaticBodies.add(body);
-                } else if (body.bodyType === PhysicsBodyType.Kinematic) {
-                    this._movedKinematicBodies.add(body);
-                }
-                continue;
-            }
-
-            const poseChanged = HasPoseChanged(current, descriptor);
-            if (
-                current.bodyType !== PhysicsBodyType.Static &&
-                (
-                    current.mass !== descriptor.mass ||
-                    current.fixedRotation !== descriptor.fixedRotation ||
-                    descriptor.colliderDataChanged ||
-                    (current.allowSleep && !descriptor.allowSleep)
-                )
-            ) {
-                this._WakeDynamicBody(current);
-            }
-
-            if (descriptor.colliderDataChanged) {
-                this._RemoveRuntimeColliders(current);
-            }
-            SynchronizeRuntimeBody(
-                current,
-                descriptor,
-                deltaTime,
-                this._colliderIdCounter,
-            );
-            if (descriptor.colliderDataChanged) {
-                this._AddRuntimeColliders(current);
-            } else if (
-                poseChanged &&
-                (
-                    current.bodyType === PhysicsBodyType.Static ||
-                    (
-                        current.bodyType === PhysicsBodyType.Kinematic &&
-                        !(Number.isFinite(deltaTime) && deltaTime > 0)
-                    )
-                )
-            ) {
-                for (const collider of current.colliders) {
-                    this._broadphase.MoveCollider(collider);
-                }
-            }
-            if (
-                (poseChanged || descriptor.colliderDataChanged) &&
-                current.bodyType === PhysicsBodyType.Static
-            ) {
-                this._movedStaticBodies.add(current);
-            } else if (
-                (poseChanged || descriptor.colliderDataChanged) &&
-                current.bodyType === PhysicsBodyType.Kinematic
-            ) {
-                this._movedKinematicBodies.add(current);
-            }
-            nextBodies.set(entityId, current);
+    _SynchronizeNewBody(nextBodies, entityId, descriptor) {
+        const body = CreateRuntimeBody(
+            descriptor,
+            this._colliderIdCounter,
+        );
+        nextBodies.set(entityId, body);
+        this._AddRuntimeBody(body);
+        if (body.bodyType === PhysicsBodyType.Static) {
+            this._movedStaticBodies.add(body);
+        } else if (body.bodyType === PhysicsBodyType.Kinematic) {
+            this._movedKinematicBodies.add(body);
         }
+    }
 
+    _WakeBodyForDescriptorChanges(current, descriptor) {
+        if (
+            current.bodyType !== PhysicsBodyType.Static &&
+            (
+                current.mass !== descriptor.mass ||
+                current.fixedRotation !== descriptor.fixedRotation ||
+                descriptor.colliderDataChanged ||
+                (current.allowSleep && !descriptor.allowSleep)
+            )
+        ) {
+            this._WakeDynamicBody(current);
+        }
+    }
+
+    _SynchronizeBodyColliders(current, descriptor, deltaTime, poseChanged) {
+        if (descriptor.colliderDataChanged) {
+            this._RemoveRuntimeColliders(current);
+        }
+        SynchronizeRuntimeBody(
+            current,
+            descriptor,
+            deltaTime,
+            this._colliderIdCounter,
+        );
+        if (descriptor.colliderDataChanged) {
+            this._AddRuntimeColliders(current);
+        } else if (
+            poseChanged &&
+            (
+                current.bodyType === PhysicsBodyType.Static ||
+                (
+                    current.bodyType === PhysicsBodyType.Kinematic &&
+                    !(Number.isFinite(deltaTime) && deltaTime > 0)
+                )
+            )
+        ) {
+            for (const collider of current.colliders) {
+                this._broadphase.MoveCollider(collider);
+            }
+        }
+    }
+
+    _TrackMovedSynchronizedBody(current, descriptor, poseChanged) {
+        if (
+            (poseChanged || descriptor.colliderDataChanged) &&
+            current.bodyType === PhysicsBodyType.Static
+        ) {
+            this._movedStaticBodies.add(current);
+        } else if (
+            (poseChanged || descriptor.colliderDataChanged) &&
+            current.bodyType === PhysicsBodyType.Kinematic
+        ) {
+            this._movedKinematicBodies.add(current);
+        }
+    }
+
+    _RemoveStaleBodies(nextBodies) {
         for (const [entityId, body] of this._bodies) {
             if (nextBodies.get(entityId) !== body) {
                 this._RemoveRuntimeBody(body);
             }
         }
-        this._bodies = nextBodies;
     }
 
     SetGravity(gravity) {
@@ -292,12 +333,7 @@ export class PhysicsWorld2D {
             throw new RangeError("Physics step delta time must be positive.");
         }
 
-        const scratch = this._scratch;
-        const bodies = scratch.bodies;
-        bodies.length = 0;
-        for (const body of this._bodies.values()) {
-            bodies.push(body);
-        }
+        const bodies = this._CollectStepBodies();
 
         ProfileScope(
             profiler,
@@ -306,6 +342,53 @@ export class PhysicsWorld2D {
             "physics",
         );
 
+        this._WakeContactsForMovedBodies();
+
+        ProfileScope(
+            profiler,
+            "physics2d.collide",
+            () => this._pipeline.Collide(),
+            "physics",
+        );
+
+        this._WakeContactsForMovedStaticBodies();
+        this._movedStaticBodies.clear();
+        this._movedKinematicBodies.clear();
+        this._WakeIslandsAndCaptureSnapshots();
+
+        const solverBodies = this._CollectSolverBodies(bodies);
+        const solverContacts = this._CollectSolverContacts();
+
+        ProfileScope(
+            profiler,
+            "physics2d.solve",
+            () => this._solver.Step(
+                solverBodies,
+                solverContacts,
+                this._settings,
+                deltaTime,
+            ),
+            "physics",
+        );
+
+        this._RefreshSolvedBodies(solverBodies);
+
+        this._UpdateSleepingBodies(bodies, profiler);
+        this._UpdateStepEvents(profiler);
+
+        return this._CollectStepResults(solverBodies);
+    }
+
+    _CollectStepBodies() {
+        const bodies = this._scratch.bodies;
+        bodies.length = 0;
+        for (const body of this._bodies.values()) {
+            bodies.push(body);
+        }
+        return bodies;
+    }
+
+    _WakeContactsForMovedBodies() {
         for (const contact of this._pipeline.GetContacts()) {
             const involvesMovedStatic =
                 this._movedStaticBodies.has(contact.bodyA) ||
@@ -322,14 +405,9 @@ export class PhysicsWorld2D {
             this._WakeDynamicBody(contact.bodyA);
             this._WakeDynamicBody(contact.bodyB);
         }
+    }
 
-        ProfileScope(
-            profiler,
-            "physics2d.collide",
-            () => this._pipeline.Collide(),
-            "physics",
-        );
-
+    _WakeContactsForMovedStaticBodies() {
         for (const contact of this._pipeline.GetContacts()) {
             if (!contact.touching) {
                 continue;
@@ -341,9 +419,9 @@ export class PhysicsWorld2D {
                 this._WakeDynamicBody(contact.bodyA);
             }
         }
-        this._movedStaticBodies.clear();
-        this._movedKinematicBodies.clear();
+    }
 
+    _WakeIslandsAndCaptureSnapshots() {
         const wokenBodies = this._islands.WakeTouching(
             this._pipeline.GetContacts(),
         );
@@ -360,8 +438,10 @@ export class PhysicsWorld2D {
                 this._contactEventSnapshots.delete(contact);
             }
         }
+    }
 
-        const solverBodies = scratch.solverBodies;
+    _CollectSolverBodies(bodies) {
+        const solverBodies = this._scratch.solverBodies;
         solverBodies.length = 0;
         for (const body of bodies) {
             if (
@@ -371,58 +451,47 @@ export class PhysicsWorld2D {
                 solverBodies.push(body);
             }
         }
+        return solverBodies;
+    }
 
-        const solverContacts = scratch.solverContacts;
+    _CollectSolverContacts() {
+        const solverContacts = this._scratch.solverContacts;
         solverContacts.length = 0;
         for (const contact of this._pipeline.GetContacts()) {
             if (IsSolverContact(contact)) {
                 solverContacts.push(contact);
             }
         }
+        return solverContacts;
+    }
 
-        ProfileScope(
-            profiler,
-            "physics2d.solve",
-            () => this._solver.Step(
-                solverBodies,
-                solverContacts,
-                this._settings,
-                deltaTime,
-            ),
-            "physics",
-        );
-
-        const movedBodies = scratch.movedBodies;
+    _RefreshSolvedBodies(solverBodies) {
+        const movedBodies = this._scratch.movedBodies;
         movedBodies.length = 0;
         for (const body of solverBodies) {
             if (body.bodyType === PhysicsBodyType.Kinematic) {
-                const moved =
-                    Math.abs(body.center.x - body.center0.x) > 1e-12 ||
-                    Math.abs(body.center.y - body.center0.y) > 1e-12 ||
-                    Math.abs(body.transform.q.c - body.rotation0.c) > 1e-12 ||
-                    Math.abs(body.transform.q.s - body.rotation0.s) > 1e-12;
+                const moved = HasBodyMoved(body);
                 this._SnapKinematicBody(body);
                 if (moved) {
-                    for (const collider of body.colliders) {
-                        this._broadphase.RefreshCollider(collider);
-                    }
+                    this._RefreshBodyColliders(body);
                     this._movedKinematicBodies.add(body);
                 }
                 continue;
             }
-            const moved =
-                Math.abs(body.center.x - body.center0.x) > 1e-12 ||
-                Math.abs(body.center.y - body.center0.y) > 1e-12 ||
-                Math.abs(body.transform.q.c - body.rotation0.c) > 1e-12 ||
-                Math.abs(body.transform.q.s - body.rotation0.s) > 1e-12;
-            if (moved) {
+            if (HasBodyMoved(body)) {
                 movedBodies.push(body);
-                for (const collider of body.colliders) {
-                    this._broadphase.RefreshCollider(collider);
-                }
+                this._RefreshBodyColliders(body);
             }
         }
+    }
 
+    _RefreshBodyColliders(body) {
+        for (const collider of body.colliders) {
+            this._broadphase.RefreshCollider(collider);
+        }
+    }
+
+    _UpdateSleepingBodies(bodies, profiler) {
         const sleepingBodies = ProfileScope(
             profiler,
             "physics2d.sleep",
@@ -436,7 +505,9 @@ export class PhysicsWorld2D {
         for (const body of sleepingBodies) {
             UpdateInverseMassAndInertia(body);
         }
+    }
 
+    _UpdateStepEvents(profiler) {
         ProfileScope(
             profiler,
             "physics2d.events",
@@ -458,8 +529,10 @@ export class PhysicsWorld2D {
             },
             "physics",
         );
+    }
 
-        const results = scratch.results;
+    _CollectStepResults(solverBodies) {
+        const results = this._scratch.results;
         results.length = 0;
         for (const body of solverBodies) {
             if (body.bodyType !== PhysicsBodyType.Dynamic) {
@@ -479,7 +552,6 @@ export class PhysicsWorld2D {
                 angularVelocity: body.angularVelocity,
             });
         }
-
         return results.slice();
     }
 

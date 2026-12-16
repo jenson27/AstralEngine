@@ -35,13 +35,19 @@ function ExpandAabb2D(aabb, margin, out) {
     out.upperBound.y = aabb.upperBound.y + margin;
 }
 
-function ValidateCollider(collider) {
+function ValidateColliderObject(collider) {
     if (collider === null || typeof collider !== "object") {
         throw new TypeError("Collider must be an object.");
     }
+}
+
+function ValidateColliderId(collider) {
     if (!Number.isSafeInteger(collider.id) || collider.id < 0) {
         throw new RangeError("Collider ID must be a non-negative safe integer.");
     }
+}
+
+function ValidateColliderBodyType(collider) {
     if (
         collider.body === null ||
         typeof collider.body !== "object" ||
@@ -49,6 +55,9 @@ function ValidateCollider(collider) {
     ) {
         throw new TypeError("Collider body type is not supported.");
     }
+}
+
+function ValidateColliderTransform(collider) {
     const transform = collider.body.transform;
     if (
         transform === null ||
@@ -68,6 +77,9 @@ function ValidateCollider(collider) {
     ) {
         throw new RangeError("Collider transform values must be finite.");
     }
+}
+
+function ValidateColliderGeometry(collider) {
     if (
         collider.geometry === null ||
         typeof collider.geometry !== "object" ||
@@ -75,9 +87,15 @@ function ValidateCollider(collider) {
     ) {
         throw new TypeError("Collider geometry is not supported.");
     }
+}
+
+function ValidateColliderLayer(collider) {
     if (!Number.isInteger(collider.layer) || collider.layer < 0 || collider.layer > 31) {
         throw new RangeError("Collider layer must be an integer from 0 to 31.");
     }
+}
+
+function ValidateColliderCollisionMask(collider) {
     if (
         !Number.isInteger(collider.collisionMask) ||
         collider.collisionMask < 0 ||
@@ -85,12 +103,26 @@ function ValidateCollider(collider) {
     ) {
         throw new RangeError("Collider collision mask must be an unsigned 32-bit integer.");
     }
+}
+
+function ValidateColliderEntityId(collider) {
     if (
         typeof collider.body.entityId !== "string" &&
         typeof collider.body.entityId !== "number"
     ) {
         throw new TypeError("Collider body must have a string or number entity ID.");
     }
+}
+
+function ValidateCollider(collider) {
+    ValidateColliderObject(collider);
+    ValidateColliderId(collider);
+    ValidateColliderBodyType(collider);
+    ValidateColliderTransform(collider);
+    ValidateColliderGeometry(collider);
+    ValidateColliderLayer(collider);
+    ValidateColliderCollisionMask(collider);
+    ValidateColliderEntityId(collider);
 }
 
 export function CreateBroadphase2D() {

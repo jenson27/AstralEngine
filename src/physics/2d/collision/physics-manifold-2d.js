@@ -24,6 +24,10 @@ const CapsuleScratch2D = {
     q2: { x: 0, y: 0 },
     u1: { x: 0, y: 0 },
     u2: { x: 0, y: 0 },
+    normalA: { x: 0, y: 0 },
+    normalB: { x: 0, y: 0 },
+    clipP: { x: 0, y: 0 },
+    clipQ: { x: 0, y: 0 },
     distance: {
         closest1: { x: 0, y: 0 },
         closest2: { x: 0, y: 0 },
@@ -63,6 +67,7 @@ const PolygonDistanceScratch2D = {
 };
 const SeparationScratchA2D = { edgeIndex: 0 };
 const SeparationScratchB2D = { edgeIndex: 0 };
+const PolygonReferenceScratch2D = { flip: false, edgeA: 0, edgeB: 0 };
 
 function ValidateObject2D(value, name) {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -264,39 +269,179 @@ function ClipPolygons2D(polygonA, polygonB, edgeA, edgeB, flip, out) {
     return out;
 }
 
+function SetPolygonALocalFrame2D(polygon, origin, out) {
+    out.count = polygon.count;
+    out.radius = polygon.radius;
+    out.vertices[0].x = 0;
+    out.vertices[0].y = 0;
+    for (let i = 0; i < out.count; i += 1) {
+        out.normals[i].x = polygon.normals[i].x;
+        out.normals[i].y = polygon.normals[i].y;
+        if (i > 0) {
+            out.vertices[i].x = polygon.vertices[i].x - origin.x;
+            out.vertices[i].y = polygon.vertices[i].y - origin.y;
+        }
+    }
+}
+
+function SetPolygonBLocalFrame2D(polygon, transformBInA, origin, out) {
+    out.count = polygon.count;
+    out.radius = polygon.radius;
+    const transformX = transformBInA.p.x - origin.x;
+    const transformY = transformBInA.p.y - origin.y;
+    for (let i = 0; i < out.count; i += 1) {
+        const vertex = polygon.vertices[i];
+        const normal = polygon.normals[i];
+        out.vertices[i].x = transformBInA.q.c * vertex.x -
+            transformBInA.q.s * vertex.y + transformX;
+        out.vertices[i].y = transformBInA.q.s * vertex.x +
+            transformBInA.q.c * vertex.y + transformY;
+        out.normals[i].x = transformBInA.q.c * normal.x -
+            transformBInA.q.s * normal.y;
+        out.normals[i].y = transformBInA.q.s * normal.x +
+            transformBInA.q.c * normal.y;
+    }
+}
+
+function FindMostOpposedEdge2D(searchNormal, polygon) {
+    let minimumDot = Number.POSITIVE_INFINITY;
+    let edgeIndex = 0;
+    for (let i = 0; i < polygon.count; i += 1) {
+        const normal = polygon.normals[i];
+        const dot = searchNormal.x * normal.x + searchNormal.y * normal.y;
+        if (dot < minimumDot) {
+            minimumDot = dot;
+            edgeIndex = i;
+        }
+    }
+    return edgeIndex;
+}
+
+function FindPolygonReferenceEdges2D(
+    localA,
+    localB,
+    separationA,
+    separationB,
+    out,
+) {
+    out.flip = separationA < separationB;
+    out.edgeA = SeparationScratchA2D.edgeIndex;
+    out.edgeB = SeparationScratchB2D.edgeIndex;
+    if (out.flip) {
+        out.edgeA = FindMostOpposedEdge2D(localB.normals[out.edgeB], localA);
+    } else {
+        out.edgeB = FindMostOpposedEdge2D(localA.normals[out.edgeA], localB);
+    }
+}
+
+function SetClosestPolygonContact2D(
+    localA,
+    localB,
+    result,
+    i11,
+    i12,
+    i21,
+    i22,
+    distance,
+    separation,
+    out,
+) {
+    let indexA = -1;
+    let indexB = -1;
+    if (result.fraction1 === 0) {
+        indexA = i11;
+    } else if (result.fraction1 === 1) {
+        indexA = i12;
+    }
+    if (result.fraction2 === 0) {
+        indexB = i21;
+    } else if (result.fraction2 === 1) {
+        indexB = i22;
+    }
+    if (indexA >= 0 && indexB >= 0) {
+        const pointA = localA.vertices[indexA];
+        const pointB = localB.vertices[indexB];
+        const normalX = (pointB.x - pointA.x) / distance;
+        const normalY = (pointB.y - pointA.y) / distance;
+        out.normal.x = normalX;
+        out.normal.y = normalY;
+        SetManifoldPoint2D(
+            out,
+            0,
+            0.5 * (
+                pointA.x + localA.radius * normalX +
+                pointB.x - localB.radius * normalX
+            ),
+            0.5 * (
+                pointA.y + localA.radius * normalY +
+                pointB.y - localB.radius * normalY
+            ),
+            separation,
+            MakeFeatureId2D(indexA, indexB),
+        );
+        out.pointCount = 1;
+    }
+}
+
+function CollideSeparatedPolygons2D(
+    localA,
+    localB,
+    edges,
+    radius,
+    out,
+) {
+    const i11 = edges.edgeA;
+    const i12 = i11 + 1 < localA.count ? i11 + 1 : 0;
+    const i21 = edges.edgeB;
+    const i22 = i21 + 1 < localB.count ? i21 + 1 : 0;
+    const result = SegmentDistance2D(
+        localA.vertices[i11],
+        localA.vertices[i12],
+        localB.vertices[i21],
+        localB.vertices[i22],
+        PolygonDistanceScratch2D,
+    );
+    const distance = Math.sqrt(result.distanceSquared);
+    const separation = distance - radius;
+    if (separation > SpeculativeDistance2D) {
+        return false;
+    }
+
+    ClipPolygons2D(localA, localB, edges.edgeA, edges.edgeB, edges.flip, out);
+    let minimumSeparation = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < out.pointCount; i += 1) {
+        minimumSeparation = Math.min(minimumSeparation, out.points[i].separation);
+    }
+    if (separation + 0.1 * LinearSlop2D < minimumSeparation && distance > 0) {
+        SetClosestPolygonContact2D(
+            localA,
+            localB,
+            result,
+            i11,
+            i12,
+            i21,
+            i22,
+            distance,
+            separation,
+            out,
+        );
+    }
+    return true;
+}
+
+function TranslatePolygonManifold2D(out, origin) {
+    for (let i = 0; i < out.pointCount; i += 1) {
+        out.points[i].point.x += origin.x;
+        out.points[i].point.y += origin.y;
+    }
+}
+
 function CollidePolygons2D(polygonA, polygonB, transformBInA, out) {
     const origin = polygonA.vertices[0];
     const localA = PolygonScratchA2D;
     const localB = PolygonScratchB2D;
-    localA.count = polygonA.count;
-    localA.radius = polygonA.radius;
-    localA.vertices[0].x = 0;
-    localA.vertices[0].y = 0;
-    for (let i = 0; i < localA.count; i += 1) {
-        localA.normals[i].x = polygonA.normals[i].x;
-        localA.normals[i].y = polygonA.normals[i].y;
-        if (i > 0) {
-            localA.vertices[i].x = polygonA.vertices[i].x - origin.x;
-            localA.vertices[i].y = polygonA.vertices[i].y - origin.y;
-        }
-    }
-
-    localB.count = polygonB.count;
-    localB.radius = polygonB.radius;
-    const transformX = transformBInA.p.x - origin.x;
-    const transformY = transformBInA.p.y - origin.y;
-    for (let i = 0; i < localB.count; i += 1) {
-        const vertex = polygonB.vertices[i];
-        const normal = polygonB.normals[i];
-        localB.vertices[i].x = transformBInA.q.c * vertex.x -
-            transformBInA.q.s * vertex.y + transformX;
-        localB.vertices[i].y = transformBInA.q.s * vertex.x +
-            transformBInA.q.c * vertex.y + transformY;
-        localB.normals[i].x = transformBInA.q.c * normal.x -
-            transformBInA.q.s * normal.y;
-        localB.normals[i].y = transformBInA.q.s * normal.x +
-            transformBInA.q.c * normal.y;
-    }
+    SetPolygonALocalFrame2D(polygonA, origin, localA);
+    SetPolygonBLocalFrame2D(polygonB, transformBInA, origin, localB);
 
     const radius = localA.radius + localB.radius;
     const separationA = FindMaxSeparation2D(localA, localB, SeparationScratchA2D);
@@ -308,105 +453,17 @@ function CollidePolygons2D(polygonA, polygonB, transformBInA, out) {
         return out;
     }
 
-    let flip;
-    let edgeA = SeparationScratchA2D.edgeIndex;
-    let edgeB = SeparationScratchB2D.edgeIndex;
-    if (separationA >= separationB) {
-        flip = false;
-        const searchNormal = localA.normals[edgeA];
-        let minimumDot = Number.POSITIVE_INFINITY;
-        edgeB = 0;
-        for (let i = 0; i < localB.count; i += 1) {
-            const normal = localB.normals[i];
-            const dot = searchNormal.x * normal.x + searchNormal.y * normal.y;
-            if (dot < minimumDot) {
-                minimumDot = dot;
-                edgeB = i;
-            }
-        }
-    } else {
-        flip = true;
-        const searchNormal = localB.normals[edgeB];
-        let minimumDot = Number.POSITIVE_INFINITY;
-        edgeA = 0;
-        for (let i = 0; i < localA.count; i += 1) {
-            const normal = localA.normals[i];
-            const dot = searchNormal.x * normal.x + searchNormal.y * normal.y;
-            if (dot < minimumDot) {
-                minimumDot = dot;
-                edgeA = i;
-            }
-        }
-    }
-
+    const edges = PolygonReferenceScratch2D;
+    FindPolygonReferenceEdges2D(localA, localB, separationA, separationB, edges);
     if (separationA > 0.1 * LinearSlop2D || separationB > 0.1 * LinearSlop2D) {
-        const i11 = edgeA;
-        const i12 = i11 + 1 < localA.count ? i11 + 1 : 0;
-        const i21 = edgeB;
-        const i22 = i21 + 1 < localB.count ? i21 + 1 : 0;
-        const result = SegmentDistance2D(
-            localA.vertices[i11],
-            localA.vertices[i12],
-            localB.vertices[i21],
-            localB.vertices[i22],
-            PolygonDistanceScratch2D,
-        );
-        const distance = Math.sqrt(result.distanceSquared);
-        const separation = distance - radius;
-        if (separation > SpeculativeDistance2D) {
+        if (!CollideSeparatedPolygons2D(localA, localB, edges, radius, out)) {
             return out;
         }
-
-        ClipPolygons2D(localA, localB, edgeA, edgeB, flip, out);
-        let minimumSeparation = Number.POSITIVE_INFINITY;
-        for (let i = 0; i < out.pointCount; i += 1) {
-            minimumSeparation = Math.min(minimumSeparation, out.points[i].separation);
-        }
-        if (separation + 0.1 * LinearSlop2D < minimumSeparation && distance > 0) {
-            let indexA = -1;
-            let indexB = -1;
-            if (result.fraction1 === 0) {
-                indexA = i11;
-            } else if (result.fraction1 === 1) {
-                indexA = i12;
-            }
-            if (result.fraction2 === 0) {
-                indexB = i21;
-            } else if (result.fraction2 === 1) {
-                indexB = i22;
-            }
-            if (indexA >= 0 && indexB >= 0) {
-                const pointA = localA.vertices[indexA];
-                const pointB = localB.vertices[indexB];
-                const normalX = (pointB.x - pointA.x) / distance;
-                const normalY = (pointB.y - pointA.y) / distance;
-                out.normal.x = normalX;
-                out.normal.y = normalY;
-                SetManifoldPoint2D(
-                    out,
-                    0,
-                    0.5 * (
-                        pointA.x + localA.radius * normalX +
-                        pointB.x - localB.radius * normalX
-                    ),
-                    0.5 * (
-                        pointA.y + localA.radius * normalY +
-                        pointB.y - localB.radius * normalY
-                    ),
-                    separation,
-                    MakeFeatureId2D(indexA, indexB),
-                );
-                out.pointCount = 1;
-            }
-        }
     } else {
-        ClipPolygons2D(localA, localB, edgeA, edgeB, flip, out);
+        ClipPolygons2D(localA, localB, edges.edgeA, edges.edgeB, edges.flip, out);
     }
 
-    for (let i = 0; i < out.pointCount; i += 1) {
-        out.points[i].point.x += origin.x;
-        out.points[i].point.y += origin.y;
-    }
+    TranslatePolygonManifold2D(out, origin);
     return out;
 }
 
@@ -615,6 +672,176 @@ function CollidePolygonAndCircle2D(polygonA, circleB, transformBInA, out) {
     return out;
 }
 
+function GetCapsuleFaceSeparation2D(
+    referenceStart,
+    referenceUnit,
+    otherStart,
+    otherEnd,
+    normal,
+) {
+    normal.x = -referenceUnit.y;
+    normal.y = referenceUnit.x;
+    const separationStart = (otherStart.x - referenceStart.x) * normal.x +
+        (otherStart.y - referenceStart.y) * normal.y;
+    const separationEnd = (otherEnd.x - referenceStart.x) * normal.x +
+        (otherEnd.y - referenceStart.y) * normal.y;
+    const separationPositive = Math.min(separationStart, separationEnd);
+    const separationNegative = Math.min(-separationStart, -separationEnd);
+    const separation = separationPositive > separationNegative ?
+        separationPositive : separationNegative;
+    if (separationPositive <= separationNegative) {
+        normal.x = -normal.x;
+        normal.y = -normal.y;
+    }
+    return separation;
+}
+
+function ClipCapsuleSegmentToReference2D(
+    incidentStart,
+    incidentEnd,
+    projectionStart,
+    projectionEnd,
+    referenceLength,
+    clippedStart,
+    clippedEnd,
+) {
+    clippedStart.x = incidentStart.x;
+    clippedStart.y = incidentStart.y;
+    clippedEnd.x = incidentEnd.x;
+    clippedEnd.y = incidentEnd.y;
+    if (projectionStart < 0 && projectionEnd > 0) {
+        const fraction = -projectionStart / (projectionEnd - projectionStart);
+        clippedStart.x = incidentStart.x +
+            fraction * (incidentEnd.x - incidentStart.x);
+        clippedStart.y = incidentStart.y +
+            fraction * (incidentEnd.y - incidentStart.y);
+    } else if (projectionEnd < 0 && projectionStart > 0) {
+        const fraction = -projectionEnd / (projectionStart - projectionEnd);
+        clippedEnd.x = incidentEnd.x +
+            fraction * (incidentStart.x - incidentEnd.x);
+        clippedEnd.y = incidentEnd.y +
+            fraction * (incidentStart.y - incidentEnd.y);
+    }
+    if (projectionStart > referenceLength && projectionEnd < referenceLength) {
+        const fraction = (projectionStart - referenceLength) /
+            (projectionStart - projectionEnd);
+        clippedStart.x = incidentStart.x +
+            fraction * (incidentEnd.x - incidentStart.x);
+        clippedStart.y = incidentStart.y +
+            fraction * (incidentEnd.y - incidentStart.y);
+    } else if (projectionEnd > referenceLength && projectionStart < referenceLength) {
+        const fraction = (projectionEnd - referenceLength) /
+            (projectionEnd - projectionStart);
+        clippedEnd.x = incidentEnd.x +
+            fraction * (incidentStart.x - incidentEnd.x);
+        clippedEnd.y = incidentEnd.y +
+            fraction * (incidentStart.y - incidentEnd.y);
+    }
+}
+
+function SetCapsuleReferenceContacts2D(
+    out,
+    scratch,
+    referenceStart,
+    referenceNormal,
+    incidentStart,
+    incidentEnd,
+    projectionStart,
+    projectionEnd,
+    referenceLength,
+    distance,
+    radius,
+    radiusDifference,
+    flipNormal,
+    featureIdStart,
+    featureIdEnd,
+) {
+    out.normal.x = flipNormal ? -referenceNormal.x : referenceNormal.x;
+    out.normal.y = flipNormal ? -referenceNormal.y : referenceNormal.y;
+    ClipCapsuleSegmentToReference2D(
+        incidentStart,
+        incidentEnd,
+        projectionStart,
+        projectionEnd,
+        referenceLength,
+        scratch.clipP,
+        scratch.clipQ,
+    );
+    const separationStart = (scratch.clipP.x - referenceStart.x) * referenceNormal.x +
+        (scratch.clipP.y - referenceStart.y) * referenceNormal.y;
+    const separationEnd = (scratch.clipQ.x - referenceStart.x) * referenceNormal.x +
+        (scratch.clipQ.y - referenceStart.y) * referenceNormal.y;
+    if (separationStart <= distance + LinearSlop2D ||
+        separationEnd <= distance + LinearSlop2D) {
+        SetManifoldPoint2D(
+            out,
+            0,
+            scratch.clipP.x +
+                0.5 * (radiusDifference - separationStart) * referenceNormal.x +
+                scratch.origin.x,
+            scratch.clipP.y +
+                0.5 * (radiusDifference - separationStart) * referenceNormal.y +
+                scratch.origin.y,
+            separationStart - radius,
+            featureIdStart,
+        );
+        SetManifoldPoint2D(
+            out,
+            1,
+            scratch.clipQ.x +
+                0.5 * (radiusDifference - separationEnd) * referenceNormal.x +
+                scratch.origin.x,
+            scratch.clipQ.y +
+                0.5 * (radiusDifference - separationEnd) * referenceNormal.y +
+                scratch.origin.y,
+            separationEnd - radius,
+            featureIdEnd,
+        );
+        out.pointCount = 2;
+    }
+}
+
+function SetClosestCapsuleContact2D(
+    out,
+    scratch,
+    result,
+    distance,
+    radiusA,
+    radiusB,
+    radius,
+) {
+    let normalX = result.closest2.x - result.closest1.x;
+    let normalY = result.closest2.y - result.closest1.y;
+    const normalLengthSquared = normalX * normalX + normalY * normalY;
+    if (normalLengthSquared > FloatEpsilonSquared2D) {
+        const inverseLength = 1 / Math.sqrt(normalLengthSquared);
+        normalX *= inverseLength;
+        normalY *= inverseLength;
+    } else {
+        normalX = -scratch.u1.y;
+        normalY = scratch.u1.x;
+    }
+
+    const surfaceAX = result.closest1.x + radiusA * normalX;
+    const surfaceAY = result.closest1.y + radiusA * normalY;
+    const surfaceBX = result.closest2.x - radiusB * normalX;
+    const surfaceBY = result.closest2.y - radiusB * normalY;
+    out.normal.x = normalX;
+    out.normal.y = normalY;
+    SetManifoldPoint2D(
+        out,
+        0,
+        0.5 * (surfaceAX + surfaceBX) + scratch.origin.x,
+        0.5 * (surfaceAY + surfaceBY) + scratch.origin.y,
+        distance - radius,
+        MakeFeatureId2D(
+            result.fraction1 === 0 ? 0 : 1,
+            result.fraction2 === 0 ? 0 : 1,
+        ),
+    );
+    out.pointCount = 1;
+}
+
 function CollideCapsules2D(
     center1A,
     center2A,
@@ -678,168 +905,70 @@ function CollideCapsules2D(
     const outsideB = (fp1 <= 0 && fq1 <= 0) || (fp1 >= length2 && fq1 >= length2);
 
     if (!outsideA && !outsideB) {
-        let normalAX = -scratch.u1.y;
-        let normalAY = scratch.u1.x;
-        const ss1A = (scratch.p2.x - scratch.p1.x) * normalAX +
-            (scratch.p2.y - scratch.p1.y) * normalAY;
-        const ss2A = (scratch.q2.x - scratch.p1.x) * normalAX +
-            (scratch.q2.y - scratch.p1.y) * normalAY;
-        const separationPositiveA = Math.min(ss1A, ss2A);
-        const separationNegativeA = Math.min(-ss1A, -ss2A);
-        const separationA = separationPositiveA > separationNegativeA ?
-            separationPositiveA : separationNegativeA;
-        if (separationPositiveA <= separationNegativeA) {
-            normalAX = -normalAX;
-            normalAY = -normalAY;
-        }
-
-        let normalBX = -scratch.u2.y;
-        let normalBY = scratch.u2.x;
-        const ss1B = (scratch.p1.x - scratch.p2.x) * normalBX +
-            (scratch.p1.y - scratch.p2.y) * normalBY;
-        const ss2B = (scratch.q1.x - scratch.p2.x) * normalBX +
-            (scratch.q1.y - scratch.p2.y) * normalBY;
-        const separationPositiveB = Math.min(ss1B, ss2B);
-        const separationNegativeB = Math.min(-ss1B, -ss2B);
-        const separationB = separationPositiveB > separationNegativeB ?
-            separationPositiveB : separationNegativeB;
-        if (separationPositiveB <= separationNegativeB) {
-            normalBX = -normalBX;
-            normalBY = -normalBY;
-        }
+        const separationA = GetCapsuleFaceSeparation2D(
+            scratch.p1,
+            scratch.u1,
+            scratch.p2,
+            scratch.q2,
+            scratch.normalA,
+        );
+        const separationB = GetCapsuleFaceSeparation2D(
+            scratch.p2,
+            scratch.u2,
+            scratch.p1,
+            scratch.q1,
+            scratch.normalB,
+        );
 
         if (separationA + 0.1 * LinearSlop2D >= separationB) {
-            out.normal.x = normalAX;
-            out.normal.y = normalAY;
-            let cpX = scratch.p2.x;
-            let cpY = scratch.p2.y;
-            let cqX = scratch.q2.x;
-            let cqY = scratch.q2.y;
-            if (fp2 < 0 && fq2 > 0) {
-                const fraction = -fp2 / (fq2 - fp2);
-                cpX = scratch.p2.x + fraction * (scratch.q2.x - scratch.p2.x);
-                cpY = scratch.p2.y + fraction * (scratch.q2.y - scratch.p2.y);
-            } else if (fq2 < 0 && fp2 > 0) {
-                const fraction = -fq2 / (fp2 - fq2);
-                cqX = scratch.q2.x + fraction * (scratch.p2.x - scratch.q2.x);
-                cqY = scratch.q2.y + fraction * (scratch.p2.y - scratch.q2.y);
-            }
-            if (fp2 > length1 && fq2 < length1) {
-                const fraction = (fp2 - length1) / (fp2 - fq2);
-                cpX = scratch.p2.x + fraction * (scratch.q2.x - scratch.p2.x);
-                cpY = scratch.p2.y + fraction * (scratch.q2.y - scratch.p2.y);
-            } else if (fq2 > length1 && fp2 < length1) {
-                const fraction = (fq2 - length1) / (fq2 - fp2);
-                cqX = scratch.q2.x + fraction * (scratch.p2.x - scratch.q2.x);
-                cqY = scratch.q2.y + fraction * (scratch.p2.y - scratch.q2.y);
-            }
-
-            const sp = (cpX - scratch.p1.x) * normalAX +
-                (cpY - scratch.p1.y) * normalAY;
-            const sq = (cqX - scratch.p1.x) * normalAX +
-                (cqY - scratch.p1.y) * normalAY;
-            if (sp <= distance + LinearSlop2D || sq <= distance + LinearSlop2D) {
-                SetManifoldPoint2D(
-                    out,
-                    0,
-                    cpX + 0.5 * (radiusA - radiusB - sp) * normalAX + scratch.origin.x,
-                    cpY + 0.5 * (radiusA - radiusB - sp) * normalAY + scratch.origin.y,
-                    sp - radius,
-                    MakeFeatureId2D(0, 0),
-                );
-                SetManifoldPoint2D(
-                    out,
-                    1,
-                    cqX + 0.5 * (radiusA - radiusB - sq) * normalAX + scratch.origin.x,
-                    cqY + 0.5 * (radiusA - radiusB - sq) * normalAY + scratch.origin.y,
-                    sq - radius,
-                    MakeFeatureId2D(0, 1),
-                );
-                out.pointCount = 2;
-            }
+            SetCapsuleReferenceContacts2D(
+                out,
+                scratch,
+                scratch.p1,
+                scratch.normalA,
+                scratch.p2,
+                scratch.q2,
+                fp2,
+                fq2,
+                length1,
+                distance,
+                radius,
+                radiusA - radiusB,
+                false,
+                MakeFeatureId2D(0, 0),
+                MakeFeatureId2D(0, 1),
+            );
         } else {
-            out.normal.x = -normalBX;
-            out.normal.y = -normalBY;
-            let cpX = scratch.p1.x;
-            let cpY = scratch.p1.y;
-            let cqX = scratch.q1.x;
-            let cqY = scratch.q1.y;
-            if (fp1 < 0 && fq1 > 0) {
-                const fraction = -fp1 / (fq1 - fp1);
-                cpX = scratch.p1.x + fraction * (scratch.q1.x - scratch.p1.x);
-                cpY = scratch.p1.y + fraction * (scratch.q1.y - scratch.p1.y);
-            } else if (fq1 < 0 && fp1 > 0) {
-                const fraction = -fq1 / (fp1 - fq1);
-                cqX = scratch.q1.x + fraction * (scratch.p1.x - scratch.q1.x);
-                cqY = scratch.q1.y + fraction * (scratch.p1.y - scratch.q1.y);
-            }
-            if (fp1 > length2 && fq1 < length2) {
-                const fraction = (fp1 - length2) / (fp1 - fq1);
-                cpX = scratch.p1.x + fraction * (scratch.q1.x - scratch.p1.x);
-                cpY = scratch.p1.y + fraction * (scratch.q1.y - scratch.p1.y);
-            } else if (fq1 > length2 && fp1 < length2) {
-                const fraction = (fq1 - length2) / (fq1 - fp1);
-                cqX = scratch.q1.x + fraction * (scratch.p1.x - scratch.q1.x);
-                cqY = scratch.q1.y + fraction * (scratch.p1.y - scratch.q1.y);
-            }
-
-            const sp = (cpX - scratch.p2.x) * normalBX +
-                (cpY - scratch.p2.y) * normalBY;
-            const sq = (cqX - scratch.p2.x) * normalBX +
-                (cqY - scratch.p2.y) * normalBY;
-            if (sp <= distance + LinearSlop2D || sq <= distance + LinearSlop2D) {
-                SetManifoldPoint2D(
-                    out,
-                    0,
-                    cpX + 0.5 * (radiusB - radiusA - sp) * normalBX + scratch.origin.x,
-                    cpY + 0.5 * (radiusB - radiusA - sp) * normalBY + scratch.origin.y,
-                    sp - radius,
-                    MakeFeatureId2D(0, 0),
-                );
-                SetManifoldPoint2D(
-                    out,
-                    1,
-                    cqX + 0.5 * (radiusB - radiusA - sq) * normalBX + scratch.origin.x,
-                    cqY + 0.5 * (radiusB - radiusA - sq) * normalBY + scratch.origin.y,
-                    sq - radius,
-                    MakeFeatureId2D(1, 0),
-                );
-                out.pointCount = 2;
-            }
+            SetCapsuleReferenceContacts2D(
+                out,
+                scratch,
+                scratch.p2,
+                scratch.normalB,
+                scratch.p1,
+                scratch.q1,
+                fp1,
+                fq1,
+                length2,
+                distance,
+                radius,
+                radiusB - radiusA,
+                true,
+                MakeFeatureId2D(0, 0),
+                MakeFeatureId2D(1, 0),
+            );
         }
     }
 
     if (out.pointCount === 0) {
-        let normalX = result.closest2.x - result.closest1.x;
-        let normalY = result.closest2.y - result.closest1.y;
-        const normalLengthSquared = normalX * normalX + normalY * normalY;
-        if (normalLengthSquared > FloatEpsilonSquared2D) {
-            const inverseLength = 1 / Math.sqrt(normalLengthSquared);
-            normalX *= inverseLength;
-            normalY *= inverseLength;
-        } else {
-            normalX = -scratch.u1.y;
-            normalY = scratch.u1.x;
-        }
-
-        const surfaceAX = result.closest1.x + radiusA * normalX;
-        const surfaceAY = result.closest1.y + radiusA * normalY;
-        const surfaceBX = result.closest2.x - radiusB * normalX;
-        const surfaceBY = result.closest2.y - radiusB * normalY;
-        out.normal.x = normalX;
-        out.normal.y = normalY;
-        SetManifoldPoint2D(
+        SetClosestCapsuleContact2D(
             out,
-            0,
-            0.5 * (surfaceAX + surfaceBX) + scratch.origin.x,
-            0.5 * (surfaceAY + surfaceBY) + scratch.origin.y,
-            distance - radius,
-            MakeFeatureId2D(
-                result.fraction1 === 0 ? 0 : 1,
-                result.fraction2 === 0 ? 0 : 1,
-            ),
+            scratch,
+            result,
+            distance,
+            radiusA,
+            radiusB,
+            radius,
         );
-        out.pointCount = 1;
     }
     return out;
 }
@@ -853,29 +982,18 @@ export function GetContactOrder2D(typeA, typeB) {
     return Object.hasOwn(orders, typeB) ? orders[typeB] : 0;
 }
 
-/** Computes a local manifold in A's frame. */
-export function CollideShapes2D(geometryA, geometryB, transformBInA, out) {
-    const typeA = geometryA?.type;
-    const typeB = geometryB?.type;
-    if (GetContactOrder2D(typeA, typeB) !== 1) {
-        throw new TypeError("Manifold shapes must use the primary contact order.");
-    }
-
-    ValidateTransform2D(transformBInA);
-    ValidateManifoldOutput2D(out);
-    ResetManifold2D(out);
-
-    if (typeA === PhysicsGeometryType2D.Polygon && typeB === PhysicsGeometryType2D.Circle) {
+function CollidePolygonShapePair2D(geometryA, geometryB, typeB, transformBInA, out) {
+    if (typeB === PhysicsGeometryType2D.Circle) {
         ValidatePolygon2D(geometryA, "Shape A");
         ValidateCircle2D(geometryB, "Shape B");
         return CollidePolygonAndCircle2D(geometryA, geometryB, transformBInA, out);
     }
-    if (typeA === PhysicsGeometryType2D.Polygon && typeB === PhysicsGeometryType2D.Polygon) {
+    if (typeB === PhysicsGeometryType2D.Polygon) {
         ValidatePolygon2D(geometryA, "Shape A");
         ValidatePolygon2D(geometryB, "Shape B");
         return CollidePolygons2D(geometryA, geometryB, transformBInA, out);
     }
-    if (typeA === PhysicsGeometryType2D.Polygon && typeB === PhysicsGeometryType2D.Capsule) {
+    if (typeB === PhysicsGeometryType2D.Capsule) {
         ValidatePolygon2D(geometryA, "Shape A");
         ValidateCapsule2D(geometryB, "Shape B");
         SetCapsulePolygon2D(
@@ -886,7 +1004,11 @@ export function CollideShapes2D(geometryA, geometryB, transformBInA, out) {
         );
         return CollidePolygons2D(geometryA, CapsulePolygonScratch2D, transformBInA, out);
     }
-    if (typeA === PhysicsGeometryType2D.Segment && typeB === PhysicsGeometryType2D.Polygon) {
+    return out;
+}
+
+function CollideSegmentShapePair2D(geometryA, geometryB, typeB, transformBInA, out) {
+    if (typeB === PhysicsGeometryType2D.Polygon) {
         ValidateSegment2D(geometryA, "Shape A");
         ValidatePolygon2D(geometryB, "Shape B");
         SetCapsulePolygon2D(
@@ -897,21 +1019,7 @@ export function CollideShapes2D(geometryA, geometryB, transformBInA, out) {
         );
         return CollidePolygons2D(CapsulePolygonScratch2D, geometryB, transformBInA, out);
     }
-    if (typeA === PhysicsGeometryType2D.Capsule && typeB === PhysicsGeometryType2D.Capsule) {
-        ValidateCapsule2D(geometryA, "Shape A");
-        ValidateCapsule2D(geometryB, "Shape B");
-        return CollideCapsules2D(
-            geometryA.center1,
-            geometryA.center2,
-            geometryA.radius,
-            geometryB.center1,
-            geometryB.center2,
-            geometryB.radius,
-            transformBInA,
-            out,
-        );
-    }
-    if (typeA === PhysicsGeometryType2D.Segment && typeB === PhysicsGeometryType2D.Capsule) {
+    if (typeB === PhysicsGeometryType2D.Capsule) {
         ValidateSegment2D(geometryA, "Shape A");
         ValidateCapsule2D(geometryB, "Shape B");
         return CollideCapsules2D(
@@ -925,19 +1033,7 @@ export function CollideShapes2D(geometryA, geometryB, transformBInA, out) {
             out,
         );
     }
-    if (typeA === PhysicsGeometryType2D.Capsule && typeB === PhysicsGeometryType2D.Circle) {
-        ValidateCapsule2D(geometryA, "Shape A");
-        ValidateCircle2D(geometryB, "Shape B");
-        return CollideCapsuleAndCircle2D(
-            geometryA.center1,
-            geometryA.center2,
-            geometryA.radius,
-            geometryB,
-            transformBInA,
-            out,
-        );
-    }
-    if (typeA === PhysicsGeometryType2D.Segment && typeB === PhysicsGeometryType2D.Circle) {
+    if (typeB === PhysicsGeometryType2D.Circle) {
         ValidateSegment2D(geometryA, "Shape A");
         ValidateCircle2D(geometryB, "Shape B");
         return CollideCapsuleAndCircle2D(
@@ -949,7 +1045,41 @@ export function CollideShapes2D(geometryA, geometryB, transformBInA, out) {
             out,
         );
     }
-    if (typeA !== PhysicsGeometryType2D.Circle || typeB !== PhysicsGeometryType2D.Circle) {
+    return out;
+}
+
+function CollideCapsuleShapePair2D(geometryA, geometryB, typeB, transformBInA, out) {
+    if (typeB === PhysicsGeometryType2D.Capsule) {
+        ValidateCapsule2D(geometryA, "Shape A");
+        ValidateCapsule2D(geometryB, "Shape B");
+        return CollideCapsules2D(
+            geometryA.center1,
+            geometryA.center2,
+            geometryA.radius,
+            geometryB.center1,
+            geometryB.center2,
+            geometryB.radius,
+            transformBInA,
+            out,
+        );
+    }
+    if (typeB === PhysicsGeometryType2D.Circle) {
+        ValidateCapsule2D(geometryA, "Shape A");
+        ValidateCircle2D(geometryB, "Shape B");
+        return CollideCapsuleAndCircle2D(
+            geometryA.center1,
+            geometryA.center2,
+            geometryA.radius,
+            geometryB,
+            transformBInA,
+            out,
+        );
+    }
+    return out;
+}
+
+function CollideCircleShapePair2D(geometryA, geometryB, typeB, transformBInA, out) {
+    if (typeB !== PhysicsGeometryType2D.Circle) {
         return out;
     }
     ValidateCircle2D(geometryA, "Shape A");
@@ -983,4 +1113,54 @@ export function CollideShapes2D(geometryA, geometryB, transformBInA, out) {
     out.points[0].id = 0;
     out.pointCount = 1;
     return out;
+}
+
+/** Computes a local manifold in A's frame. */
+export function CollideShapes2D(geometryA, geometryB, transformBInA, out) {
+    const typeA = geometryA?.type;
+    const typeB = geometryB?.type;
+    if (GetContactOrder2D(typeA, typeB) !== 1) {
+        throw new TypeError("Manifold shapes must use the primary contact order.");
+    }
+
+    ValidateTransform2D(transformBInA);
+    ValidateManifoldOutput2D(out);
+    ResetManifold2D(out);
+
+    switch (typeA) {
+        case PhysicsGeometryType2D.Polygon:
+            return CollidePolygonShapePair2D(
+                geometryA,
+                geometryB,
+                typeB,
+                transformBInA,
+                out,
+            );
+        case PhysicsGeometryType2D.Segment:
+            return CollideSegmentShapePair2D(
+                geometryA,
+                geometryB,
+                typeB,
+                transformBInA,
+                out,
+            );
+        case PhysicsGeometryType2D.Capsule:
+            return CollideCapsuleShapePair2D(
+                geometryA,
+                geometryB,
+                typeB,
+                transformBInA,
+                out,
+            );
+        case PhysicsGeometryType2D.Circle:
+            return CollideCircleShapePair2D(
+                geometryA,
+                geometryB,
+                typeB,
+                transformBInA,
+                out,
+            );
+        default:
+            return out;
+    }
 }

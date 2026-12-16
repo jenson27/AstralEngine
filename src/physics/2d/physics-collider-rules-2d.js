@@ -55,13 +55,16 @@ function ValidateDifferentPoints(pointA, pointB, message) {
     }
 }
 
-function ValidateCommonFields(shape, index) {
+function ValidateTransformFields(shape, index) {
     if (shape.offset != null) {
         ReadColliderVector(shape.offset, index, "offset");
     }
     if (shape.rotation != null && !Number.isFinite(shape.rotation)) {
         throw new TypeError(`Collider shape ${index} rotation must be a finite number.`);
     }
+}
+
+function ValidateMaterialFields(shape, index) {
     if (
         shape.friction != null &&
         (!Number.isFinite(shape.friction) || shape.friction < 0)
@@ -79,6 +82,9 @@ function ValidateCommonFields(shape, index) {
             `Collider shape ${index} restitution must be from zero to one.`,
         );
     }
+}
+
+function ValidateFilterFields(shape, index) {
     if (shape.isTrigger != null && typeof shape.isTrigger !== "boolean") {
         throw new TypeError(`Collider shape ${index} isTrigger must be a boolean.`);
     }
@@ -99,6 +105,12 @@ function ValidateCommonFields(shape, index) {
             `Collider shape ${index} collision mask must be a 32-bit unsigned integer.`,
         );
     }
+}
+
+function ValidateCommonFields(shape, index) {
+    ValidateTransformFields(shape, index);
+    ValidateMaterialFields(shape, index);
+    ValidateFilterFields(shape, index);
 }
 
 function ValidateShapeFields(shape, index) {

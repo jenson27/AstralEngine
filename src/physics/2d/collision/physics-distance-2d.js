@@ -100,6 +100,15 @@ function ValidateTransform2D(transform) {
     }
 }
 
+function ValidateSimplexCacheIndices2D(cache, proxyA, proxyB) {
+    for (let i = 0; i < cache.count; i += 1) {
+        if (!Number.isSafeInteger(cache.indexA[i]) || cache.indexA[i] < 0 || cache.indexA[i] >= proxyA.count ||
+            !Number.isSafeInteger(cache.indexB[i]) || cache.indexB[i] < 0 || cache.indexB[i] >= proxyB.count) {
+            throw new RangeError("Simplex cache indices must refer to points in both shapes.");
+        }
+    }
+}
+
 function ValidateSimplexCache2D(cache, proxyA, proxyB) {
     ValidateObject2D(cache, "Simplex cache");
     if (!Number.isSafeInteger(cache.count)) {
@@ -112,12 +121,7 @@ function ValidateSimplexCache2D(cache, proxyA, proxyB) {
         cache.indexA.length < MaxSimplexVertices2D || cache.indexB.length < MaxSimplexVertices2D) {
         throw new TypeError("Simplex cache must contain three indices for each shape.");
     }
-    for (let i = 0; i < cache.count; i += 1) {
-        if (!Number.isSafeInteger(cache.indexA[i]) || cache.indexA[i] < 0 || cache.indexA[i] >= proxyA.count ||
-            !Number.isSafeInteger(cache.indexB[i]) || cache.indexB[i] < 0 || cache.indexB[i] >= proxyB.count) {
-            throw new RangeError("Simplex cache indices must refer to points in both shapes.");
-        }
-    }
+    ValidateSimplexCacheIndices2D(cache, proxyA, proxyB);
 }
 
 function ValidateDistanceOutput2D(out) {
@@ -222,6 +226,38 @@ function SolveSimplexLine2D(simplex, v1, v2) {
     SearchDirection.y = cross * edgeX;
 }
 
+function TrySolveSimplexTriangleEdgeRegion2D(
+    simplex,
+    firstVertex,
+    secondVertex,
+    firstWeight,
+    secondWeight,
+    oppositeWeight,
+    edgeX,
+    edgeY,
+) {
+    if (!(firstWeight > 0 && secondWeight > 0 && oppositeWeight <= 0)) {
+        return false;
+    }
+
+    const inverse = 1 / (firstWeight + secondWeight);
+    firstVertex.a = firstWeight * inverse;
+    secondVertex.a = secondWeight * inverse;
+    simplex.count = 2;
+    if (firstVertex !== simplex.vertices[0]) {
+        CopyVertex2D(firstVertex, simplex.vertices[0]);
+    }
+    if (secondVertex !== simplex.vertices[1]) {
+        CopyVertex2D(secondVertex, simplex.vertices[1]);
+    }
+    const v1 = simplex.vertices[0];
+    const v2 = simplex.vertices[1];
+    const cross = (v1.w.x + v2.w.x) * edgeY - (v1.w.y + v2.w.y) * edgeX;
+    SearchDirection.x = -cross * edgeY;
+    SearchDirection.y = cross * edgeX;
+    return true;
+}
+
 function SolveSimplexTriangle2D(simplex) {
     const v1 = simplex.vertices[0];
     const v2 = simplex.vertices[1];
@@ -250,25 +286,28 @@ function SolveSimplexTriangle2D(simplex) {
         SearchDirection.y = -v1.w.y;
         return;
     }
-    if (d12_1 > 0 && d12_2 > 0 && d123_3 <= 0) {
-        const inverse = 1 / (d12_1 + d12_2);
-        v1.a = d12_1 * inverse;
-        v2.a = d12_2 * inverse;
-        simplex.count = 2;
-        const cross = (v1.w.x + v2.w.x) * e12Y - (v1.w.y + v2.w.y) * e12X;
-        SearchDirection.x = -cross * e12Y;
-        SearchDirection.y = cross * e12X;
+    if (TrySolveSimplexTriangleEdgeRegion2D(
+        simplex,
+        v1,
+        v2,
+        d12_1,
+        d12_2,
+        d123_3,
+        e12X,
+        e12Y,
+    )) {
         return;
     }
-    if (d13_1 > 0 && d13_2 > 0 && d123_2 <= 0) {
-        const inverse = 1 / (d13_1 + d13_2);
-        v1.a = d13_1 * inverse;
-        v3.a = d13_2 * inverse;
-        simplex.count = 2;
-        CopyVertex2D(v3, v2);
-        const cross = (v1.w.x + v2.w.x) * e13Y - (v1.w.y + v2.w.y) * e13X;
-        SearchDirection.x = -cross * e13Y;
-        SearchDirection.y = cross * e13X;
+    if (TrySolveSimplexTriangleEdgeRegion2D(
+        simplex,
+        v1,
+        v3,
+        d13_1,
+        d13_2,
+        d123_2,
+        e13X,
+        e13Y,
+    )) {
         return;
     }
     if (d12_1 <= 0 && d23_2 <= 0) {
@@ -287,15 +326,16 @@ function SolveSimplexTriangle2D(simplex) {
         SearchDirection.y = -v1.w.y;
         return;
     }
-    if (d23_1 > 0 && d23_2 > 0 && d123_1 <= 0) {
-        const inverse = 1 / (d23_1 + d23_2);
-        v2.a = d23_1 * inverse;
-        v3.a = d23_2 * inverse;
-        simplex.count = 2;
-        CopyVertex2D(v3, v1);
-        const cross = (v2.w.x + v3.w.x) * e23Y - (v2.w.y + v3.w.y) * e23X;
-        SearchDirection.x = -cross * e23Y;
-        SearchDirection.y = cross * e23X;
+    if (TrySolveSimplexTriangleEdgeRegion2D(
+        simplex,
+        v3,
+        v2,
+        d23_2,
+        d23_1,
+        d123_1,
+        e23X,
+        e23Y,
+    )) {
         return;
     }
 

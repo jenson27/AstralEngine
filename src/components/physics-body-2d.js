@@ -6,6 +6,12 @@ import { ReadVector2 } from "../math/vector-input.js";
 
 export { PhysicsBodyType, ValidatePhysicsBody2DSettings };
 
+function ResolvePhysicsBodySetting(settings, currentSettings, settingName, defaultValue) {
+    return settings[settingName] ??
+        currentSettings[settingName] ??
+        defaultValue;
+}
+
 export class PhysicsBody2D {
     static CanBeDisabled = false;
 
@@ -19,21 +25,33 @@ export class PhysicsBody2D {
         }
 
         const nextSettings = {
-            bodyType:
-                settings.bodyType ??
-                this.bodyType ??
+            bodyType: ResolvePhysicsBodySetting(
+                settings,
+                this,
+                "bodyType",
                 PhysicsBodyType.Dynamic,
-            mass: settings.mass ?? this.mass ?? 1,
+            ),
+            mass: ResolvePhysicsBodySetting(settings, this, "mass", 1),
             linearVelocity: ReadVector2(
-                settings.linearVelocity ?? this.linearVelocity ?? [0, 0],
+                ResolvePhysicsBodySetting(settings, this, "linearVelocity", [0, 0]),
                 "Physics body linear velocity",
             ),
-            angularVelocity: settings.angularVelocity ?? this.angularVelocity ?? 0,
-            gravityScale: settings.gravityScale ?? this.gravityScale ?? 1,
-            linearDamping: settings.linearDamping ?? this.linearDamping ?? 0,
-            angularDamping: settings.angularDamping ?? this.angularDamping ?? 0,
-            fixedRotation: settings.fixedRotation ?? this.fixedRotation ?? false,
-            allowSleep: settings.allowSleep ?? this.allowSleep ?? true,
+            angularVelocity: ResolvePhysicsBodySetting(
+                settings,
+                this,
+                "angularVelocity",
+                0,
+            ),
+            gravityScale: ResolvePhysicsBodySetting(settings, this, "gravityScale", 1),
+            linearDamping: ResolvePhysicsBodySetting(settings, this, "linearDamping", 0),
+            angularDamping: ResolvePhysicsBodySetting(settings, this, "angularDamping", 0),
+            fixedRotation: ResolvePhysicsBodySetting(
+                settings,
+                this,
+                "fixedRotation",
+                false,
+            ),
+            allowSleep: ResolvePhysicsBodySetting(settings, this, "allowSleep", true),
         };
         ValidatePhysicsBody2DSettings(nextSettings);
 

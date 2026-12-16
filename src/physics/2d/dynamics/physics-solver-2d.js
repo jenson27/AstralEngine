@@ -27,24 +27,19 @@ export function CreateSolver2D() {
                 return;
             }
 
-            const subStepCount = settings.subStepCount ?? DefaultWorldSettings2D.subStepCount;
-            const h = deltaTime / subStepCount;
-            const inverseH = subStepCount / deltaTime;
-            const inverseDeltaTime = 1 / deltaTime;
-            const gravity = settings.gravity ?? DefaultWorldSettings2D.gravity;
-            const contactHertz = Math.min(
-                settings.contactHertz ?? DefaultWorldSettings2D.contactHertz,
-                0.125 * inverseH,
-            );
-            const dampingRatio = settings.contactDampingRatio ??
-                DefaultWorldSettings2D.contactDampingRatio;
-            const contactSpeed = settings.contactSpeed ?? DefaultWorldSettings2D.contactSpeed;
-            const maximumLinearSpeed = settings.maximumLinearSpeed ??
-                DefaultWorldSettings2D.maximumLinearSpeed;
-            const restitutionThreshold = settings.restitutionThreshold ??
-                DefaultWorldSettings2D.restitutionThreshold;
-            const restitutionIterations = settings.restitutionIterations ??
-                DefaultWorldSettings2D.restitutionIterations;
+            const {
+                subStepCount,
+                h,
+                inverseH,
+                inverseDeltaTime,
+                gravity,
+                contactHertz,
+                dampingRatio,
+                contactSpeed,
+                maximumLinearSpeed,
+                restitutionThreshold,
+                restitutionIterations,
+            } = ResolveStepParameters(settings, deltaTime);
 
             MakeSoftness2D(contactHertz, dampingRatio, h, contactSoftness);
             MakeSoftness2D(2 * contactHertz, dampingRatio, h, staticSoftness);
@@ -121,6 +116,41 @@ export function CreateSolver2D() {
                 inverseDeltaTime,
             );
         },
+    };
+}
+
+function ResolveStepParameters(settings, deltaTime) {
+    const subStepCount = settings.subStepCount ?? DefaultWorldSettings2D.subStepCount;
+    const h = deltaTime / subStepCount;
+    const inverseH = subStepCount / deltaTime;
+    const inverseDeltaTime = 1 / deltaTime;
+    const gravity = settings.gravity ?? DefaultWorldSettings2D.gravity;
+    const contactHertz = Math.min(
+        settings.contactHertz ?? DefaultWorldSettings2D.contactHertz,
+        0.125 * inverseH,
+    );
+    const dampingRatio = settings.contactDampingRatio ??
+        DefaultWorldSettings2D.contactDampingRatio;
+    const contactSpeed = settings.contactSpeed ?? DefaultWorldSettings2D.contactSpeed;
+    const maximumLinearSpeed = settings.maximumLinearSpeed ??
+        DefaultWorldSettings2D.maximumLinearSpeed;
+    const restitutionThreshold = settings.restitutionThreshold ??
+        DefaultWorldSettings2D.restitutionThreshold;
+    const restitutionIterations = settings.restitutionIterations ??
+        DefaultWorldSettings2D.restitutionIterations;
+
+    return {
+        subStepCount,
+        h,
+        inverseH,
+        inverseDeltaTime,
+        gravity,
+        contactHertz,
+        dampingRatio,
+        contactSpeed,
+        maximumLinearSpeed,
+        restitutionThreshold,
+        restitutionIterations,
     };
 }
 

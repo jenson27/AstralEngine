@@ -69,6 +69,44 @@ function HasColliderDataChanged(colliderDefinitions, currentBody) {
     );
 }
 
+function CreateBodySettings(body, linearVelocity, angularVelocity) {
+    const settings = {
+        bodyType: body.bodyType,
+        mass: body.mass,
+        linearVelocity,
+        angularVelocity,
+        gravityScale: body.gravityScale ?? 1,
+        linearDamping: body.linearDamping ?? 0,
+        angularDamping: body.angularDamping ?? 0,
+        fixedRotation: body.fixedRotation ?? false,
+        allowSleep: body.allowSleep ?? true,
+    };
+    ValidatePhysicsBody2DSettings(settings);
+    return settings;
+}
+
+function CreateBodyColliderData(body, currentBody) {
+    const colliderDefinitions = body.colliders;
+    const colliderDataChanged = HasColliderDataChanged(
+        colliderDefinitions,
+        currentBody,
+    );
+    const colliderShapes = colliderDataChanged
+        ? NormalizeColliderDefinitions(colliderDefinitions)
+        : currentBody.colliderShapes;
+    if (
+        body.bodyType === PhysicsBodyType.Dynamic &&
+        (
+            !currentBody ||
+            currentBody.bodyType !== PhysicsBodyType.Dynamic ||
+            colliderDataChanged
+        )
+    ) {
+        ValidatePhysicsBodyColliderSet2D(body.bodyType, colliderShapes);
+    }
+    return { colliderDefinitions, colliderShapes, colliderDataChanged };
+}
+
 export function CreateBodyDescriptor(body, currentBody = null) {
     ValidateBodyDescriptorInput(body);
 
@@ -103,37 +141,12 @@ export function CreateBodyDescriptor(body, currentBody = null) {
         throw new TypeError("Physics body rotation must be a finite number.");
     }
 
-    const settings = {
-        bodyType: body.bodyType,
-        mass: body.mass,
-        linearVelocity,
-        angularVelocity,
-        gravityScale: body.gravityScale ?? 1,
-        linearDamping: body.linearDamping ?? 0,
-        angularDamping: body.angularDamping ?? 0,
-        fixedRotation: body.fixedRotation ?? false,
-        allowSleep: body.allowSleep ?? true,
-    };
-    ValidatePhysicsBody2DSettings(settings);
-
-    const colliderDefinitions = body.colliders;
-    const colliderDataChanged = HasColliderDataChanged(
+    const settings = CreateBodySettings(body, linearVelocity, angularVelocity);
+    const {
         colliderDefinitions,
-        currentBody,
-    );
-    const colliderShapes = colliderDataChanged
-        ? NormalizeColliderDefinitions(colliderDefinitions)
-        : currentBody.colliderShapes;
-    if (
-        body.bodyType === PhysicsBodyType.Dynamic &&
-        (
-            !currentBody ||
-            currentBody.bodyType !== PhysicsBodyType.Dynamic ||
-            colliderDataChanged
-        )
-    ) {
-        ValidatePhysicsBodyColliderSet2D(body.bodyType, colliderShapes);
-    }
+        colliderShapes,
+        colliderDataChanged,
+    } = CreateBodyColliderData(body, currentBody);
     const rotationValue = { c: 0, s: 0 };
     MakeRot2D(rotation, rotationValue);
 
@@ -181,29 +194,16 @@ function CreateRuntimeCollider(body, definition, index, colliderIdCounter) {
     return collider;
 }
 
-function ComputeMassProperties(bodyType, mass, colliders) {
-    const properties = {
-        localCenter: { x: 0, y: 0 },
-        inertia: 0,
-        minExtent: Huge2D,
-        maxExtent: 0,
-    };
-
-    if (bodyType !== PhysicsBodyType.Dynamic || colliders.length === 0) {
-        if (bodyType === PhysicsBodyType.Kinematic) {
-            for (const collider of colliders) {
-                const extent = { minExtent: 0, maxExtent: 0 };
-                ComputeShapeExtent2D(collider.geometry, properties.localCenter, extent);
-                properties.minExtent = Math.min(properties.minExtent, extent.minExtent);
-                properties.maxExtent = Math.max(properties.maxExtent, extent.maxExtent);
-            }
-        }
-        if (colliders.length === 0 && bodyType === PhysicsBodyType.Kinematic) {
-            properties.minExtent = 0;
-        }
-        return properties;
+function ComputeColliderExtents(colliders, localCenter, properties) {
+    for (const collider of colliders) {
+        const extent = { minExtent: 0, maxExtent: 0 };
+        ComputeShapeExtent2D(collider.geometry, localCenter, extent);
+        properties.minExtent = Math.min(properties.minExtent, extent.minExtent);
+        properties.maxExtent = Math.max(properties.maxExtent, extent.maxExtent);
     }
+}
 
+function ComputeDynamicMassProperties(bodyType, mass, colliders, properties) {
     let totalArea = 0;
     for (const collider of colliders) {
         if (collider.isTrigger) {
@@ -219,12 +219,7 @@ function ComputeMassProperties(bodyType, mass, colliders) {
     }
 
     if (totalArea <= 0) {
-        for (const collider of colliders) {
-            const extent = { minExtent: 0, maxExtent: 0 };
-            ComputeShapeExtent2D(collider.geometry, properties.localCenter, extent);
-            properties.minExtent = Math.min(properties.minExtent, extent.minExtent);
-            properties.maxExtent = Math.max(properties.maxExtent, extent.maxExtent);
-        }
+        ComputeColliderExtents(colliders, properties.localCenter, properties);
         if (properties.minExtent === Huge2D) {
             properties.minExtent = 0;
         }
@@ -251,14 +246,31 @@ function ComputeMassProperties(bodyType, mass, colliders) {
         properties.inertia += data.rotationalInertia + data.mass * (dx * dx + dy * dy);
     }
 
-    for (const collider of colliders) {
-        const extent = { minExtent: 0, maxExtent: 0 };
-        ComputeShapeExtent2D(collider.geometry, properties.localCenter, extent);
-        properties.minExtent = Math.min(properties.minExtent, extent.minExtent);
-        properties.maxExtent = Math.max(properties.maxExtent, extent.maxExtent);
+    ComputeColliderExtents(colliders, properties.localCenter, properties);
+    return properties;
+}
+
+function ComputeMassProperties(bodyType, mass, colliders) {
+    const properties = {
+        localCenter: { x: 0, y: 0 },
+        inertia: 0,
+        minExtent: Huge2D,
+        maxExtent: 0,
+    };
+
+    if (bodyType === PhysicsBodyType.Kinematic) {
+        ComputeColliderExtents(colliders, properties.localCenter, properties);
+        if (colliders.length === 0) {
+            properties.minExtent = 0;
+        }
+        return properties;
     }
 
-    return properties;
+    if (bodyType !== PhysicsBodyType.Dynamic || colliders.length === 0) {
+        return properties;
+    }
+
+    return ComputeDynamicMassProperties(bodyType, mass, colliders, properties);
 }
 
 function AssignColliders(body, descriptor, colliderIdCounter) {
@@ -367,44 +379,14 @@ export function CreateRuntimeBody(descriptor, colliderIdCounter) {
     return body;
 }
 
-export function SynchronizeRuntimeBody(
+function SynchronizeBodyMotionState(
     body,
     descriptor,
     deltaTime,
-    colliderIdCounter,
+    oldCenter,
+    oldRotation,
+    rebuildMass,
 ) {
-    const oldCenter = { x: body.center.x, y: body.center.y };
-    const oldOrigin = GetBodyOrigin(body);
-    const oldRotation = { c: body.transform.q.c, s: body.transform.q.s };
-    const massChanged = body.mass !== descriptor.mass;
-    const fixedRotationChanged = body.fixedRotation !== descriptor.fixedRotation;
-    const rebuildMass = massChanged || fixedRotationChanged || descriptor.colliderDataChanged;
-
-    body.mass = descriptor.mass;
-    body.gravityScale = descriptor.gravityScale;
-    body.linearDamping = descriptor.linearDamping;
-    body.angularDamping = descriptor.angularDamping;
-    body.fixedRotation = descriptor.fixedRotation;
-    body.allowSleep = descriptor.allowSleep;
-    if (descriptor.colliderDataChanged) {
-        AssignColliders(body, descriptor, colliderIdCounter);
-    }
-
-    if (rebuildMass) {
-        const properties = ComputeMassProperties(
-            body.bodyType,
-            body.mass,
-            body.colliders,
-        );
-        body.localCenter.x = properties.localCenter.x;
-        body.localCenter.y = properties.localCenter.y;
-        body.inertia = properties.inertia;
-        body.minExtent = properties.minExtent;
-        body.maxExtent = properties.maxExtent;
-    }
-    body.colliderDefinitions = descriptor.colliderDefinitions;
-    body.colliderShapes = descriptor.colliderShapes;
-
     if (body.bodyType === PhysicsBodyType.Static) {
         body.transform.p.x = descriptor.position.x;
         body.transform.p.y = descriptor.position.y;
@@ -458,6 +440,54 @@ export function SynchronizeRuntimeBody(
             body.linearVelocity.y += body.angularVelocity * (body.center.x - oldCenter.x);
         }
     }
+}
+
+export function SynchronizeRuntimeBody(
+    body,
+    descriptor,
+    deltaTime,
+    colliderIdCounter,
+) {
+    const oldCenter = { x: body.center.x, y: body.center.y };
+    const oldOrigin = GetBodyOrigin(body);
+    const oldRotation = { c: body.transform.q.c, s: body.transform.q.s };
+    const massChanged = body.mass !== descriptor.mass;
+    const fixedRotationChanged = body.fixedRotation !== descriptor.fixedRotation;
+    const rebuildMass = massChanged || fixedRotationChanged || descriptor.colliderDataChanged;
+
+    body.mass = descriptor.mass;
+    body.gravityScale = descriptor.gravityScale;
+    body.linearDamping = descriptor.linearDamping;
+    body.angularDamping = descriptor.angularDamping;
+    body.fixedRotation = descriptor.fixedRotation;
+    body.allowSleep = descriptor.allowSleep;
+    if (descriptor.colliderDataChanged) {
+        AssignColliders(body, descriptor, colliderIdCounter);
+    }
+
+    if (rebuildMass) {
+        const properties = ComputeMassProperties(
+            body.bodyType,
+            body.mass,
+            body.colliders,
+        );
+        body.localCenter.x = properties.localCenter.x;
+        body.localCenter.y = properties.localCenter.y;
+        body.inertia = properties.inertia;
+        body.minExtent = properties.minExtent;
+        body.maxExtent = properties.maxExtent;
+    }
+    body.colliderDefinitions = descriptor.colliderDefinitions;
+    body.colliderShapes = descriptor.colliderShapes;
+
+    SynchronizeBodyMotionState(
+        body,
+        descriptor,
+        deltaTime,
+        oldCenter,
+        oldRotation,
+        rebuildMass,
+    );
 
     if (massChanged || fixedRotationChanged || descriptor.colliderDataChanged || !body.allowSleep) {
         WakeBody(body);

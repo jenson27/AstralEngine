@@ -53,12 +53,7 @@ function RecurseHull(point1, point2, points) {
     ];
 }
 
-/** Builds a counterclockwise convex hull, or an empty hull when it fails. */
-export function ComputeHull2D(points) {
-    if (points.length < 3 || points.length > MaxPolygonVertices2D) {
-        return { points: [], count: 0 };
-    }
-
+function CollectUniqueHullPoints(points) {
     let lowerX = Number.POSITIVE_INFINITY;
     let lowerY = Number.POSITIVE_INFINITY;
     let upperX = Number.NEGATIVE_INFINITY;
@@ -84,35 +79,71 @@ export function ComputeHull2D(points) {
         }
     }
 
+    return { uniquePoints, lowerX, lowerY, upperX, upperY };
+}
+
+function FindFarthestPointIndex(points, origin) {
+    let farthestIndex = 0;
+    let farthestDistanceSquared = DistanceSquared(origin, points[0]);
+    for (let i = 1; i < points.length; i += 1) {
+        const distanceSquared = DistanceSquared(origin, points[i]);
+        if (distanceSquared > farthestDistanceSquared) {
+            farthestIndex = i;
+            farthestDistanceSquared = distanceSquared;
+        }
+    }
+    return farthestIndex;
+}
+
+function RemoveCollinearHullPoints(hullPoints) {
+    let searching = true;
+    while (searching && hullPoints.length > 2) {
+        searching = false;
+        for (let i = 0; i < hullPoints.length; i += 1) {
+            const first = hullPoints[i];
+            const middleIndex = (i + 1) % hullPoints.length;
+            const last = hullPoints[(i + 2) % hullPoints.length];
+            const dx = last.x - first.x;
+            const dy = last.y - first.y;
+            const length = Math.sqrt(dx * dx + dy * dy);
+            const distance = CrossFromPoint(hullPoints[middleIndex], first, {
+                x: dx / length,
+                y: dy / length,
+            });
+            if (distance <= 2 * LinearSlop2D) {
+                hullPoints.splice(middleIndex, 1);
+                searching = true;
+                break;
+            }
+        }
+    }
+}
+
+/** Builds a counterclockwise convex hull, or an empty hull when it fails. */
+export function ComputeHull2D(points) {
+    if (points.length < 3 || points.length > MaxPolygonVertices2D) {
+        return { points: [], count: 0 };
+    }
+
+    const hullData = CollectUniqueHullPoints(points);
+    const {
+        uniquePoints,
+        lowerX,
+        lowerY,
+        upperX,
+        upperY,
+    } = hullData;
     if (uniquePoints.length < 3) {
         return { points: [], count: 0 };
     }
 
     const center = { x: 0.5 * (lowerX + upperX), y: 0.5 * (lowerY + upperY) };
-    let firstIndex = 0;
-    let firstDistanceSquared = DistanceSquared(center, uniquePoints[0]);
-    for (let i = 1; i < uniquePoints.length; i += 1) {
-        const distanceSquared = DistanceSquared(center, uniquePoints[i]);
-        if (distanceSquared > firstDistanceSquared) {
-            firstIndex = i;
-            firstDistanceSquared = distanceSquared;
-        }
-    }
-
+    const firstIndex = FindFarthestPointIndex(uniquePoints, center);
     const point1 = uniquePoints[firstIndex];
     uniquePoints[firstIndex] = uniquePoints[uniquePoints.length - 1];
     uniquePoints.pop();
 
-    let secondIndex = 0;
-    let secondDistanceSquared = DistanceSquared(point1, uniquePoints[0]);
-    for (let i = 1; i < uniquePoints.length; i += 1) {
-        const distanceSquared = DistanceSquared(point1, uniquePoints[i]);
-        if (distanceSquared > secondDistanceSquared) {
-            secondIndex = i;
-            secondDistanceSquared = distanceSquared;
-        }
-    }
-
+    const secondIndex = FindFarthestPointIndex(uniquePoints, point1);
     const point2 = uniquePoints[secondIndex];
     uniquePoints[secondIndex] = uniquePoints[uniquePoints.length - 1];
     uniquePoints.pop();
@@ -139,27 +170,7 @@ export function ComputeHull2D(points) {
     }
 
     const hullPoints = [point1, ...firstChain, point2, ...secondChain];
-    let searching = true;
-    while (searching && hullPoints.length > 2) {
-        searching = false;
-        for (let i = 0; i < hullPoints.length; i += 1) {
-            const first = hullPoints[i];
-            const middleIndex = (i + 1) % hullPoints.length;
-            const last = hullPoints[(i + 2) % hullPoints.length];
-            const dx = last.x - first.x;
-            const dy = last.y - first.y;
-            const length = Math.sqrt(dx * dx + dy * dy);
-            const distance = CrossFromPoint(hullPoints[middleIndex], first, {
-                x: dx / length,
-                y: dy / length,
-            });
-            if (distance <= 2 * LinearSlop2D) {
-                hullPoints.splice(middleIndex, 1);
-                searching = true;
-                break;
-            }
-        }
-    }
+    RemoveCollinearHullPoints(hullPoints);
 
     if (hullPoints.length < 3) {
         return { points: [], count: 0 };

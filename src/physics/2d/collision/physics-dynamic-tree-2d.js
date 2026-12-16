@@ -136,6 +136,22 @@ function UpdateNodeBounds(tree, nodeIndex) {
     node.height = 1 + Math.max(left.height, right.height);
 }
 
+function ShouldDescendLeft(
+    lowerCost1,
+    lowerCost2,
+    leaf1,
+    child1,
+    child2,
+    boxD,
+) {
+    if (lowerCost1 === lowerCost2 && !leaf1) {
+        lowerCost1 = CenterDistanceSquared(child1.aabb, boxD);
+        lowerCost2 = CenterDistanceSquared(child2.aabb, boxD);
+    }
+
+    return lowerCost1 < lowerCost2 && !leaf1;
+}
+
 // Greedy surface-area search from Box2D's b2FindBestSibling.
 function FindBestSibling(tree, boxD) {
     let nodeIndex = tree.root;
@@ -208,14 +224,16 @@ function FindBestSibling(tree, boxD) {
             break;
         }
 
-        if (lowerCost1 === lowerCost2 && !leaf1) {
-            const distance1 = CenterDistanceSquared(child1.aabb, boxD);
-            const distance2 = CenterDistanceSquared(child2.aabb, boxD);
-            lowerCost1 = distance1;
-            lowerCost2 = distance2;
-        }
-
-        if (lowerCost1 < lowerCost2 && !leaf1) {
+        if (
+            ShouldDescendLeft(
+                lowerCost1,
+                lowerCost2,
+                leaf1,
+                child1,
+                child2,
+                boxD,
+            )
+        ) {
             nodeIndex = child1Index;
             areaBase = area1;
             directCost = directCost1;
@@ -540,11 +558,7 @@ function ValidateRayCastInput(input) {
     }
 }
 
-function ValidateShapeCastInput(input) {
-    if (input === null || typeof input !== "object") {
-        throw new TypeError("Shape cast input must be an object.");
-    }
-    const proxy = input.proxy;
+function ValidateShapeCastProxy(proxy) {
     if (
         proxy === null ||
         typeof proxy !== "object" ||
@@ -568,12 +582,21 @@ function ValidateShapeCastInput(input) {
     for (let index = 0; index < proxy.count; index += 1) {
         ValidateVector(proxy.points[index], "Shape cast proxy point");
     }
+}
+
+function ValidateShapeCastInput(input) {
+    if (input === null || typeof input !== "object") {
+        throw new TypeError("Shape cast input must be an object.");
+    }
+    const proxy = input.proxy;
+    ValidateShapeCastProxy(proxy);
     ValidateVector(input.translation, "Shape cast translation");
     if (!Number.isFinite(input.maxFraction) || input.maxFraction < 0) {
         throw new RangeError(
             "Shape cast maximum fraction must be finite and non-negative.",
         );
     }
+    return proxy;
 }
 
 function ComputeShapeAabb(proxy, out) {
@@ -611,6 +634,28 @@ function SetSweptAabb(
     out.upperBound.y = Math.max(originAabb.upperBound.y, endUpperY);
 }
 
+function ValidateLeafSubtree(tree, node, nodeIndex, visitedProxies) {
+    if (
+        node.left !== NullIndex ||
+        node.right !== NullIndex ||
+        node.height !== 0 ||
+        node.proxyId >= tree.proxies.length
+    ) {
+        throw new TypeError("Dynamic tree leaf is invalid.");
+    }
+    const proxy = tree.proxies[node.proxyId];
+    if (
+        !proxy.active ||
+        proxy.nodeIndex !== nodeIndex ||
+        visitedProxies.has(node.proxyId)
+    ) {
+        throw new TypeError("Dynamic tree proxy mapping is invalid.");
+    }
+    ValidateAabb(node.aabb);
+    visitedProxies.add(node.proxyId);
+    return 0;
+}
+
 function ValidateSubtree(
     tree,
     nodeIndex,
@@ -634,25 +679,12 @@ function ValidateSubtree(
     visitedNodes.add(nodeIndex);
 
     if (IsLeaf(node)) {
-        if (
-            node.left !== NullIndex ||
-            node.right !== NullIndex ||
-            node.height !== 0 ||
-            node.proxyId >= tree.proxies.length
-        ) {
-            throw new TypeError("Dynamic tree leaf is invalid.");
-        }
-        const proxy = tree.proxies[node.proxyId];
-        if (
-            !proxy.active ||
-            proxy.nodeIndex !== nodeIndex ||
-            visitedProxies.has(node.proxyId)
-        ) {
-            throw new TypeError("Dynamic tree proxy mapping is invalid.");
-        }
-        ValidateAabb(node.aabb);
-        visitedProxies.add(node.proxyId);
-        return 0;
+        return ValidateLeafSubtree(
+            tree,
+            node,
+            nodeIndex,
+            visitedProxies,
+        );
     }
 
     if (
@@ -878,16 +910,7 @@ export function CreateDynamicTree2D() {
     }
 
     function RayCast(input, maskBits, callback, context) {
-        if (input === null || typeof input !== "object") {
-            throw new TypeError("Ray cast input must be an object.");
-        }
-        ValidateVector(input.origin, "Ray origin");
-        ValidateVector(input.translation, "Ray translation");
-        if (!Number.isFinite(input.maxFraction) || input.maxFraction < 0) {
-            throw new RangeError(
-                "Ray maximum fraction must be finite and non-negative.",
-            );
-        }
+        ValidateRayCastInput(input);
         if (typeof callback !== "function") {
             throw new TypeError("Ray cast callback must be a function.");
         }
@@ -969,39 +992,7 @@ export function CreateDynamicTree2D() {
     }
 
     function ShapeCast(input, maskBits, callback, context) {
-        if (input === null || typeof input !== "object") {
-            throw new TypeError("Shape cast input must be an object.");
-        }
-        const proxyInput = input.proxy;
-        if (
-            proxyInput === null ||
-            typeof proxyInput !== "object" ||
-            !Array.isArray(proxyInput.points)
-        ) {
-            throw new TypeError("Shape cast proxy must contain points.");
-        }
-        if (
-            !Number.isInteger(proxyInput.count) ||
-            proxyInput.count < 1 ||
-            proxyInput.count > 8 ||
-            proxyInput.count > proxyInput.points.length
-        ) {
-            throw new RangeError("Shape cast proxy point count is invalid.");
-        }
-        if (!Number.isFinite(proxyInput.radius) || proxyInput.radius < 0) {
-            throw new RangeError(
-                "Shape cast proxy radius must be finite and non-negative.",
-            );
-        }
-        for (let index = 0; index < proxyInput.count; index += 1) {
-            ValidateVector(proxyInput.points[index], "Shape cast proxy point");
-        }
-        ValidateVector(input.translation, "Shape cast translation");
-        if (!Number.isFinite(input.maxFraction) || input.maxFraction < 0) {
-            throw new RangeError(
-                "Shape cast maximum fraction must be finite and non-negative.",
-            );
-        }
+        const proxyInput = ValidateShapeCastInput(input);
         if (typeof callback !== "function") {
             throw new TypeError("Shape cast callback must be a function.");
         }

@@ -9,6 +9,15 @@ function ValidateNonNegativeNumber(value, message) {
     }
 }
 
+function ValidateOptionalBooleanSetting(settings, settingName, message) {
+    if (
+        settings[settingName] != null &&
+        typeof settings[settingName] !== "boolean"
+    ) {
+        throw new TypeError(message);
+    }
+}
+
 export function ValidatePhysicsBody2DSettings(settings) {
     if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
         throw new TypeError("Physics body settings must be an object.");
@@ -36,13 +45,14 @@ export function ValidatePhysicsBody2DSettings(settings) {
         "Physics body angular damping must be a non-negative finite number.",
     );
 
-    if (
-        settings.fixedRotation != null &&
-        typeof settings.fixedRotation !== "boolean"
-    ) {
-        throw new TypeError("Physics body fixed rotation setting must be a boolean.");
-    }
-    if (settings.allowSleep != null && typeof settings.allowSleep !== "boolean") {
-        throw new TypeError("Physics body sleep setting must be a boolean.");
-    }
+    ValidateOptionalBooleanSetting(
+        settings,
+        "fixedRotation",
+        "Physics body fixed rotation setting must be a boolean.",
+    );
+    ValidateOptionalBooleanSetting(
+        settings,
+        "allowSleep",
+        "Physics body sleep setting must be a boolean.",
+    );
 }

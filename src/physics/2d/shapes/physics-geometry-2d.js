@@ -501,6 +501,86 @@ function PointInCapsule(center1X, center1Y, center2X, center2Y, radius, pointX, 
     return strict ? distanceSquared < radiusSquared : distanceSquared <= radiusSquared;
 }
 
+function ClipCapsuleRectangleAxis(
+    origin,
+    translation,
+    minimum,
+    maximum,
+    axisX,
+    axisY,
+    best,
+    isFirstAxis,
+) {
+    if (translation === 0) {
+        if (origin < minimum || origin > maximum) {
+            best.rectanglePossible = false;
+        }
+        return;
+    }
+
+    let entry;
+    let exit;
+    let normalX;
+    let normalY;
+    if (translation > 0) {
+        entry = (minimum - origin) / translation;
+        exit = (maximum - origin) / translation;
+        normalX = -axisX;
+        normalY = -axisY;
+    } else {
+        entry = (maximum - origin) / translation;
+        exit = (minimum - origin) / translation;
+        normalX = axisX;
+        normalY = axisY;
+    }
+
+    if (isFirstAxis || entry > best.rectangleEntry) {
+        best.rectangleEntry = entry;
+        best.rectangleEntryNormalX = normalX;
+        best.rectangleEntryNormalY = normalY;
+    }
+    best.rectangleExit = Math.min(best.rectangleExit, exit);
+}
+
+function ConsiderCapsuleRectangleHit(input, best) {
+    if (best.rectanglePossible &&
+        best.rectangleEntry <= best.rectangleExit &&
+        best.rectangleEntry >= 0 &&
+        best.rectangleEntry <= input.maxFraction) {
+        best.fraction = best.rectangleEntry;
+        best.normalX = best.rectangleEntryNormalX;
+        best.normalY = best.rectangleEntryNormalY;
+        best.pointX = input.origin.x + best.rectangleEntry * input.translation.x;
+        best.pointY = input.origin.y + best.rectangleEntry * input.translation.y;
+    }
+}
+
+function ConsiderCapsuleEndCap(
+    centerX,
+    centerY,
+    radius,
+    input,
+    out,
+    directionX,
+    directionY,
+    isFirstEnd,
+    best,
+) {
+    if (!RayCastCircleValues(centerX, centerY, radius, input, out)) {
+        return;
+    }
+
+    const normalAlongAxis = out.normal.x * directionX + out.normal.y * directionY;
+    const facesEnd = isFirstEnd ? normalAlongAxis <= 0 : normalAlongAxis >= 0;
+    if (facesEnd && out.fraction < best.fraction) {
+        best.fraction = out.fraction;
+        best.normalX = out.normal.x;
+        best.normalY = out.normal.y;
+        best.pointX = out.point.x;
+        best.pointY = out.point.y;
+    }
+}
+
 function RayCastCapsule(geometry, input, out) {
     ClearCastOutput(out);
     const firstX = geometry.center1.x;
@@ -535,89 +615,45 @@ function RayCastCapsule(geometry, input, out) {
     const perpendicularTranslation =
         input.translation.x * perpendicularX + input.translation.y * perpendicularY;
 
-    let entry = Number.NEGATIVE_INFINITY;
-    let exit = Number.POSITIVE_INFINITY;
-    let entryNormalX = 0;
-    let entryNormalY = 0;
-    let rectanglePossible = true;
-    if (axialTranslation === 0) {
-        if (axialOrigin < 0 || axialOrigin > length) {
-            rectanglePossible = false;
-        }
-    } else if (axialTranslation > 0) {
-        entry = (0 - axialOrigin) / axialTranslation;
-        exit = (length - axialOrigin) / axialTranslation;
-        entryNormalX = -directionX;
-        entryNormalY = -directionY;
-    } else {
-        entry = (length - axialOrigin) / axialTranslation;
-        exit = (0 - axialOrigin) / axialTranslation;
-        entryNormalX = directionX;
-        entryNormalY = directionY;
-    }
+    const best = {
+        rectangleEntry: Number.NEGATIVE_INFINITY,
+        rectangleExit: Number.POSITIVE_INFINITY,
+        rectangleEntryNormalX: 0,
+        rectangleEntryNormalY: 0,
+        rectanglePossible: true,
+        fraction: Number.POSITIVE_INFINITY,
+        normalX: 0,
+        normalY: 0,
+        pointX: 0,
+        pointY: 0,
+    };
+    ClipCapsuleRectangleAxis(
+        axialOrigin, axialTranslation, 0, length, directionX, directionY, best, true,
+    );
+    ClipCapsuleRectangleAxis(
+        perpendicularOrigin,
+        perpendicularTranslation,
+        -geometry.radius,
+        geometry.radius,
+        perpendicularX,
+        perpendicularY,
+        best,
+        false,
+    );
+    ConsiderCapsuleRectangleHit(input, best);
+    ConsiderCapsuleEndCap(
+        firstX, firstY, geometry.radius, input, out, directionX, directionY, true, best,
+    );
+    ConsiderCapsuleEndCap(
+        secondX, secondY, geometry.radius, input, out, directionX, directionY, false, best,
+    );
 
-    if (perpendicularTranslation === 0) {
-        if (perpendicularOrigin < -geometry.radius || perpendicularOrigin > geometry.radius) {
-            rectanglePossible = false;
-        }
-    } else if (perpendicularTranslation > 0) {
-        const perpendicularEntry = (-geometry.radius - perpendicularOrigin) / perpendicularTranslation;
-        const perpendicularExit = (geometry.radius - perpendicularOrigin) / perpendicularTranslation;
-        if (perpendicularEntry > entry) {
-            entry = perpendicularEntry;
-            entryNormalX = -perpendicularX;
-            entryNormalY = -perpendicularY;
-        }
-        exit = Math.min(exit, perpendicularExit);
-    } else {
-        const perpendicularEntry = (geometry.radius - perpendicularOrigin) / perpendicularTranslation;
-        const perpendicularExit = (-geometry.radius - perpendicularOrigin) / perpendicularTranslation;
-        if (perpendicularEntry > entry) {
-            entry = perpendicularEntry;
-            entryNormalX = perpendicularX;
-            entryNormalY = perpendicularY;
-        }
-        exit = Math.min(exit, perpendicularExit);
-    }
-
-    let bestFraction = Number.POSITIVE_INFINITY;
-    let bestNormalX = 0;
-    let bestNormalY = 0;
-    let bestPointX = 0;
-    let bestPointY = 0;
-    if (rectanglePossible && entry <= exit && entry >= 0 && entry <= input.maxFraction) {
-        bestFraction = entry;
-        bestNormalX = entryNormalX;
-        bestNormalY = entryNormalY;
-        bestPointX = input.origin.x + entry * input.translation.x;
-        bestPointY = input.origin.y + entry * input.translation.y;
-    }
-
-    if (RayCastCircleValues(firstX, firstY, geometry.radius, input, out) &&
-        out.normal.x * directionX + out.normal.y * directionY <= 0 &&
-        out.fraction < bestFraction) {
-        bestFraction = out.fraction;
-        bestNormalX = out.normal.x;
-        bestNormalY = out.normal.y;
-        bestPointX = out.point.x;
-        bestPointY = out.point.y;
-    }
-    if (RayCastCircleValues(secondX, secondY, geometry.radius, input, out) &&
-        out.normal.x * directionX + out.normal.y * directionY >= 0 &&
-        out.fraction < bestFraction) {
-        bestFraction = out.fraction;
-        bestNormalX = out.normal.x;
-        bestNormalY = out.normal.y;
-        bestPointX = out.point.x;
-        bestPointY = out.point.y;
-    }
-
-    if (bestFraction !== Number.POSITIVE_INFINITY) {
-        out.normal.x = bestNormalX;
-        out.normal.y = bestNormalY;
-        out.point.x = bestPointX;
-        out.point.y = bestPointY;
-        out.fraction = bestFraction;
+    if (best.fraction !== Number.POSITIVE_INFINITY) {
+        out.normal.x = best.normalX;
+        out.normal.y = best.normalY;
+        out.point.x = best.pointX;
+        out.point.y = best.pointY;
+        out.fraction = best.fraction;
         out.hit = true;
     } else {
         ClearCastOutput(out);
@@ -709,18 +745,7 @@ function RayCastPolygonCore(geometry, input, out) {
     return out;
 }
 
-function RayCastRoundedPolygon(geometry, input, out) {
-    ClearCastOutput(out);
-    if (PointInShape2D(geometry, input.origin)) {
-        SetInitialOverlap(input, out);
-        return out;
-    }
-
-    let bestFraction = Number.POSITIVE_INFINITY;
-    let bestNormalX = 0;
-    let bestNormalY = 0;
-    let bestPointX = 0;
-    let bestPointY = 0;
+function FindBestRoundedPolygonEdgeHit(geometry, input, best) {
     for (let i = 0; i < geometry.count; i += 1) {
         const first = geometry.vertices[i];
         const second = geometry.vertices[(i + 1) % geometry.count];
@@ -731,7 +756,7 @@ function RayCastRoundedPolygon(geometry, input, out) {
             const offsetY = first.y + geometry.radius * normal.y;
             const fraction = (normal.x * (offsetX - input.origin.x) +
                 normal.y * (offsetY - input.origin.y)) / denominator;
-            if (fraction >= 0 && fraction <= input.maxFraction && fraction < bestFraction) {
+            if (fraction >= 0 && fraction <= input.maxFraction && fraction < best.fraction) {
                 const pointX = input.origin.x + fraction * input.translation.x;
                 const pointY = input.origin.y + fraction * input.translation.y;
                 const edgeX = second.x - first.x;
@@ -740,16 +765,18 @@ function RayCastRoundedPolygon(geometry, input, out) {
                 const alongEdge = (pointX - offsetX) * edgeX / edgeLength +
                     (pointY - offsetY) * edgeY / edgeLength;
                 if (alongEdge >= 0 && alongEdge <= edgeLength) {
-                    bestFraction = fraction;
-                    bestNormalX = normal.x;
-                    bestNormalY = normal.y;
-                    bestPointX = pointX;
-                    bestPointY = pointY;
+                    best.fraction = fraction;
+                    best.normalX = normal.x;
+                    best.normalY = normal.y;
+                    best.pointX = pointX;
+                    best.pointY = pointY;
                 }
             }
         }
     }
+}
 
+function FindBestRoundedPolygonVertexHit(geometry, input, out, best) {
     for (let i = 0; i < geometry.count; i += 1) {
         const vertex = geometry.vertices[i];
         const previousNormal = geometry.normals[(i + geometry.count - 1) % geometry.count];
@@ -759,21 +786,39 @@ function RayCastRoundedPolygon(geometry, input, out) {
         }
         const previousCrossHit = previousNormal.x * out.normal.y - previousNormal.y * out.normal.x;
         const hitCrossNormal = out.normal.x * normal.y - out.normal.y * normal.x;
-        if (previousCrossHit >= 0 && hitCrossNormal >= 0 && out.fraction < bestFraction) {
-            bestFraction = out.fraction;
-            bestNormalX = out.normal.x;
-            bestNormalY = out.normal.y;
-            bestPointX = out.point.x;
-            bestPointY = out.point.y;
+        if (previousCrossHit >= 0 && hitCrossNormal >= 0 && out.fraction < best.fraction) {
+            best.fraction = out.fraction;
+            best.normalX = out.normal.x;
+            best.normalY = out.normal.y;
+            best.pointX = out.point.x;
+            best.pointY = out.point.y;
         }
     }
+}
 
-    if (bestFraction !== Number.POSITIVE_INFINITY) {
-        out.normal.x = bestNormalX;
-        out.normal.y = bestNormalY;
-        out.point.x = bestPointX;
-        out.point.y = bestPointY;
-        out.fraction = bestFraction;
+function RayCastRoundedPolygon(geometry, input, out) {
+    ClearCastOutput(out);
+    if (PointInShape2D(geometry, input.origin)) {
+        SetInitialOverlap(input, out);
+        return out;
+    }
+
+    const best = {
+        fraction: Number.POSITIVE_INFINITY,
+        normalX: 0,
+        normalY: 0,
+        pointX: 0,
+        pointY: 0,
+    };
+    FindBestRoundedPolygonEdgeHit(geometry, input, best);
+    FindBestRoundedPolygonVertexHit(geometry, input, out, best);
+
+    if (best.fraction !== Number.POSITIVE_INFINITY) {
+        out.normal.x = best.normalX;
+        out.normal.y = best.normalY;
+        out.point.x = best.pointX;
+        out.point.y = best.pointY;
+        out.fraction = best.fraction;
         out.hit = true;
     } else {
         ClearCastOutput(out);
