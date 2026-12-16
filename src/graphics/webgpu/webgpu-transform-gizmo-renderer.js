@@ -205,6 +205,17 @@ export class WebGpuTransformGizmoRenderer {
         this._drawCenter =
             shapeParts.centerPart !== null && state.visibleAxes[3] === true;
 
+        const orientationElements = this._WriteFrameData(
+            viewMatrix,
+            projectionMatrix,
+            cameraPosition,
+            state,
+        );
+        this._UpdateDrawOrder(state, cameraPosition, orientationElements);
+        this._hasFrame = this._drawCount > 0 || this._drawCenter;
+    }
+
+    _WriteFrameData(viewMatrix, projectionMatrix, cameraPosition, state) {
         viewMatrix.WriteTo(this._frameData, VIEW_OFFSET);
         projectionMatrix.WriteTo(this._frameData, PROJECTION_OFFSET);
         state.origin.WriteTo(this._frameData, ORIGIN_LENGTH_OFFSET);
@@ -234,7 +245,10 @@ export class WebGpuTransformGizmoRenderer {
             }
         }
         this._device.queue.writeBuffer(this._frameBuffer, 0, this._frameData);
+        return orientationElements;
+    }
 
+    _UpdateDrawOrder(state, cameraPosition, orientationElements) {
         this._drawCount = 0;
         for (let axis = 0; axis < 3; axis += 1) {
             if (state.visibleAxes[axis]) {
@@ -268,7 +282,6 @@ export class WebGpuTransformGizmoRenderer {
             }
             this._drawOrder[previous + 1] = axis;
         }
-        this._hasFrame = this._drawCount > 0 || this._drawCenter;
     }
 
     ClearFrame() {

@@ -94,6 +94,22 @@ export class CameraControlSystem {
             );
         }
 
+        this._ApplyMovementInput(
+            scene,
+            cameraEntityId,
+            transform,
+            cameraController,
+            deltaTime,
+        );
+    }
+
+    _ApplyMovementInput(
+        scene,
+        cameraEntityId,
+        transform,
+        cameraController,
+        deltaTime,
+    ) {
         let forwardInput =
             (this._input.IsActionDown("moveForward") ? 1 : 0) -
             (this._input.IsActionDown("moveBackward") ? 1 : 0);

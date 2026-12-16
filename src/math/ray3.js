@@ -2,6 +2,13 @@ import { Vector3 } from "./vector3.js";
 
 const PARALLEL_EPSILON = 1e-8;
 
+function IsOutsideParallelBoundsAxis(bounds, axis, origin, direction) {
+    return (
+        direction === 0 &&
+        (origin < bounds.minimum[axis] || origin > bounds.maximum[axis])
+    );
+}
+
 export class Ray3 {
     constructor(origin = new Vector3(), direction = new Vector3(0, 0, -1)) {
         this.origin = origin;
@@ -46,11 +53,10 @@ export class Ray3 {
         let entry = -Infinity;
         let exit = Infinity;
 
-        if (directionX === 0) {
-            if (originX < bounds.minimum.x || originX > bounds.maximum.x) {
-                return null;
-            }
-        } else {
+        if (IsOutsideParallelBoundsAxis(bounds, "x", originX, directionX)) {
+            return null;
+        }
+        if (directionX !== 0) {
             let near = (bounds.minimum.x - originX) / directionX;
             let far = (bounds.maximum.x - originX) / directionX;
             if (near > far) {
@@ -65,11 +71,10 @@ export class Ray3 {
             }
         }
 
-        if (directionY === 0) {
-            if (originY < bounds.minimum.y || originY > bounds.maximum.y) {
-                return null;
-            }
-        } else {
+        if (IsOutsideParallelBoundsAxis(bounds, "y", originY, directionY)) {
+            return null;
+        }
+        if (directionY !== 0) {
             let near = (bounds.minimum.y - originY) / directionY;
             let far = (bounds.maximum.y - originY) / directionY;
             if (near > far) {
@@ -84,11 +89,10 @@ export class Ray3 {
             }
         }
 
-        if (directionZ === 0) {
-            if (originZ < bounds.minimum.z || originZ > bounds.maximum.z) {
-                return null;
-            }
-        } else {
+        if (IsOutsideParallelBoundsAxis(bounds, "z", originZ, directionZ)) {
+            return null;
+        }
+        if (directionZ !== 0) {
             let near = (bounds.minimum.z - originZ) / directionZ;
             let far = (bounds.maximum.z - originZ) / directionZ;
             if (near > far) {

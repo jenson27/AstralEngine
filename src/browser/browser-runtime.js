@@ -10,6 +10,40 @@ function RequireMethod(value, methodName, description) {
     }
 }
 
+function HasValidInputRuntimeModules(modules) {
+    return Boolean(
+        modules.inputSource &&
+            typeof modules.inputSource.Start === "function" &&
+            typeof modules.inputSource.Stop === "function" &&
+            modules.inputManager &&
+            typeof modules.inputManager.Update === "function",
+    );
+}
+
+function HasValidAssetRuntime(modules) {
+    return Boolean(
+        modules.assetRuntime?.catalog && modules.assetRuntime?.manager,
+    );
+}
+
+function HasValidSceneManager(modules) {
+    return Boolean(
+        modules.sceneManager &&
+            typeof modules.sceneManager.LoadScene === "function" &&
+            typeof modules.sceneManager.FixedUpdate === "function" &&
+            typeof modules.sceneManager.PrepareRender === "function" &&
+            typeof modules.sceneManager.Dispose === "function",
+    );
+}
+
+function HasValidAudioRuntime(modules) {
+    return (
+        modules.audioRuntime === undefined ||
+        modules.audioRuntime === null ||
+        typeof modules.audioRuntime.Dispose === "function"
+    );
+}
+
 async function RunCleanup(description, cleanup) {
     try {
         await cleanup();
@@ -347,28 +381,15 @@ export class BrowserRuntime {
     _AssignRuntimeModules(modules) {
         if (
             !modules ||
-            !modules.inputSource ||
-            typeof modules.inputSource.Start !== "function" ||
-            typeof modules.inputSource.Stop !== "function" ||
-            !modules.inputManager ||
-            typeof modules.inputManager.Update !== "function" ||
-            !modules.assetRuntime?.catalog ||
-            !modules.assetRuntime?.manager ||
-            !modules.sceneManager ||
-            typeof modules.sceneManager.LoadScene !== "function" ||
-            typeof modules.sceneManager.FixedUpdate !== "function" ||
-            typeof modules.sceneManager.PrepareRender !== "function" ||
-            typeof modules.sceneManager.Dispose !== "function"
+            !HasValidInputRuntimeModules(modules) ||
+            !HasValidAssetRuntime(modules) ||
+            !HasValidSceneManager(modules)
         ) {
             throw new TypeError(
                 "Runtime modules factory returned an invalid module set.",
             );
         }
-        if (
-            modules.audioRuntime !== undefined &&
-            modules.audioRuntime !== null &&
-            typeof modules.audioRuntime.Dispose !== "function"
-        ) {
+        if (!HasValidAudioRuntime(modules)) {
             throw new TypeError(
                 "Runtime modules audio runtime must provide Dispose().",
             );
