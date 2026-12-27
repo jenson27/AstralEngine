@@ -9,6 +9,7 @@ import { NeutrophilGame } from "../../src/games/neutrophil/game.js";
 import { Scene } from "../../src/core/scene/scene.js";
 import { SpriteActionRegistry } from "../../src/systems/sprite-action-registry.js";
 import { SpriteGameplayInputSystem } from "../../src/games/neutrophil/systems/sprite-gameplay-input-system.js";
+import { PlayerMovementInputSystem } from "../../src/games/neutrophil/systems/player-movement-input-system.js";
 
 test("registers version 1 scene and editor component metadata", () => {
     const sceneTypes = CreateSceneComponentRegistry();
@@ -65,12 +66,15 @@ test("registers version 1 scene and editor component metadata", () => {
             authoringCatalog.GetById(typeId).componentType,
         );
     }
-    assert.ok(
-        NeutrophilGame.CreateSystems({
-            input: { WasActionPressed() {} },
-            QueueSpriteAnimationEvent() {},
-        })[0].system instanceof SpriteGameplayInputSystem,
-    );
+    const systems = NeutrophilGame.CreateSystems({
+        input: {
+            IsActionDown: () => false,
+            WasActionPressed: () => false,
+        },
+        QueueSpriteAnimationEvent() {},
+    });
+    assert.ok(systems[0].system instanceof SpriteGameplayInputSystem);
+    assert.ok(systems[1].system instanceof PlayerMovementInputSystem);
 });
 
 test("attack impact changes HitPoints on a real scene entity", () => {

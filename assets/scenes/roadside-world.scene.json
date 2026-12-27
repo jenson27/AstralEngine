@@ -1,0 +1,498 @@
+{
+  "format": "astral-scene",
+  "version": 1,
+  "name": "Valley Trail",
+  "activeCameraEntityId": "20000000-0000-4000-8000-000000000023",
+  "assets": [
+    "builtin:capsule",
+    "builtin:cylinder",
+    "builtin:sphere",
+    "material:dirt",
+    "model:stylized-valley"
+  ],
+  "entities": [
+    {
+      "name": "Walkable Ground",
+      "id": "20000000-0000-4000-8000-000000000001",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              100,
+              1,
+              100
+            ]
+          }
+        },
+        {
+          "typeId": "physicsBody3D",
+          "version": 1,
+          "data": {
+            "bodyType": "static",
+            "mass": 1,
+            "linearVelocity": [
+              0,
+              0,
+              0
+            ],
+            "angularVelocity": [
+              0,
+              0,
+              0
+            ],
+            "ccdEnabled": false,
+            "allowSleep": true
+          }
+        },
+        {
+          "typeId": "colliderSet3D",
+          "version": 1,
+          "data": {
+            "shapes": [
+              {
+                "shape": "box",
+                "offset": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "friction": 0.7,
+                "restitution": 0,
+                "isTrigger": false,
+                "layer": 1,
+                "collisionMask": 4294967295,
+                "halfExtents": [
+                  50,
+                  0.05,
+                  50
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Player",
+      "id": "20000000-0000-4000-8000-000000000016",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [
+              0,
+              0.05,
+              2
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "typeId": "characterController3D",
+          "version": 1,
+          "data": {
+            "radius": 0.4,
+            "height": 2,
+            "skin": 0.02,
+            "stepHeight": 0.3,
+            "maxSlopeDegrees": 45,
+            "maxPushImpulse": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "Player Torso",
+      "id": "20000000-0000-4000-8000-000000000017",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [
+              0,
+              1.1,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              0.9,
+              0.9,
+              0.55
+            ]
+          }
+        },
+        {
+          "typeId": "parent",
+          "version": 1,
+          "data": {
+            "parentEntityId": "20000000-0000-4000-8000-000000000016"
+          }
+        },
+        {
+          "typeId": "meshRenderer",
+          "version": 1,
+          "data": {
+            "meshAssetId": "builtin:capsule",
+            "materialsBySlot": {
+              "default": "material:dirt"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Player Head",
+      "id": "20000000-0000-4000-8000-000000000018",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [
+              0,
+              1.67,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              0.48,
+              0.48,
+              0.48
+            ]
+          }
+        },
+        {
+          "typeId": "parent",
+          "version": 1,
+          "data": {
+            "parentEntityId": "20000000-0000-4000-8000-000000000016"
+          }
+        },
+        {
+          "typeId": "meshRenderer",
+          "version": 1,
+          "data": {
+            "meshAssetId": "builtin:sphere",
+            "materialsBySlot": {
+              "default": "material:dirt"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Player Left Arm",
+      "id": "20000000-0000-4000-8000-000000000019",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [
+              -0.4,
+              1.1,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              0.2,
+              0.72,
+              0.2
+            ]
+          }
+        },
+        {
+          "typeId": "parent",
+          "version": 1,
+          "data": {
+            "parentEntityId": "20000000-0000-4000-8000-000000000016"
+          }
+        },
+        {
+          "typeId": "meshRenderer",
+          "version": 1,
+          "data": {
+            "meshAssetId": "builtin:cylinder",
+            "materialsBySlot": {
+              "default": "material:dirt"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Player Right Arm",
+      "id": "20000000-0000-4000-8000-000000000020",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [
+              0.4,
+              1.1,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              0.2,
+              0.72,
+              0.2
+            ]
+          }
+        },
+        {
+          "typeId": "parent",
+          "version": 1,
+          "data": {
+            "parentEntityId": "20000000-0000-4000-8000-000000000016"
+          }
+        },
+        {
+          "typeId": "meshRenderer",
+          "version": 1,
+          "data": {
+            "meshAssetId": "builtin:cylinder",
+            "materialsBySlot": {
+              "default": "material:dirt"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Player Left Leg",
+      "id": "20000000-0000-4000-8000-000000000021",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [
+              -0.16,
+              0.45,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              0.28,
+              0.9,
+              0.28
+            ]
+          }
+        },
+        {
+          "typeId": "parent",
+          "version": 1,
+          "data": {
+            "parentEntityId": "20000000-0000-4000-8000-000000000016"
+          }
+        },
+        {
+          "typeId": "meshRenderer",
+          "version": 1,
+          "data": {
+            "meshAssetId": "builtin:cylinder",
+            "materialsBySlot": {
+              "default": "material:dirt"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Player Right Leg",
+      "id": "20000000-0000-4000-8000-000000000022",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [
+              0.16,
+              0.45,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              0.28,
+              0.9,
+              0.28
+            ]
+          }
+        },
+        {
+          "typeId": "parent",
+          "version": 1,
+          "data": {
+            "parentEntityId": "20000000-0000-4000-8000-000000000016"
+          }
+        },
+        {
+          "typeId": "meshRenderer",
+          "version": 1,
+          "data": {
+            "meshAssetId": "builtin:cylinder",
+            "materialsBySlot": {
+              "default": "material:dirt"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Player Camera",
+      "id": "20000000-0000-4000-8000-000000000023",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [
+              0,
+              6,
+              10
+            ],
+            "rotation": [
+              -0.47,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "typeId": "parent",
+          "version": 1,
+          "data": {
+            "parentEntityId": "20000000-0000-4000-8000-000000000016"
+          }
+        },
+        {
+          "typeId": "camera",
+          "version": 1,
+          "data": {
+            "projectionType": "perspective",
+            "fieldOfView": 1.0471975511965976,
+            "orthographicSize": 5,
+            "nearPlane": 0.1,
+            "farPlane": 100
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sunlight",
+      "id": "20000000-0000-4000-8000-000000000024",
+      "components": [
+        {
+          "typeId": "directionalLight",
+          "version": 1,
+          "data": {
+            "direction": [
+              0.4,
+              0.9,
+              0.3
+            ],
+            "color": [
+              1,
+              1,
+              1
+            ],
+            "intensity": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "Valley Environment",
+      "id": "20000000-0000-4000-8000-000000000025",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "typeId": "modelRenderer",
+          "version": 1,
+          "data": {
+            "modelAssetId": "model:stylized-valley"
+          }
+        }
+      ]
+    }
+  ]
+}

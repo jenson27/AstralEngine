@@ -4,6 +4,7 @@ import { AstralLogger } from "../../diagnostics/logger.js";
 import { SystemPhase } from "../../core/scene/system-scheduler.js";
 import { CreateComponentTypeMetadata } from "../../core/ecs/component-type-metadata.js";
 import { SpriteGameplayInputSystem } from "./systems/sprite-gameplay-input-system.js";
+import { PlayerMovementInputSystem } from "./systems/player-movement-input-system.js";
 
 const NeutrophilComponentMetadata = Object.freeze({
     PlayerControlled: CreateComponentTypeMetadata(
@@ -102,6 +103,10 @@ export const NeutrophilGame = Object.freeze({
                     input,
                     QueueSpriteAnimationEvent,
                 }),
+            },
+            {
+                phase: SystemPhase.FixedUpdate,
+                system: new PlayerMovementInputSystem({ input }),
             },
         ];
     },

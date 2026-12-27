@@ -260,6 +260,17 @@
             },
             "version": 1,
             "dependencies": []
+        },
+        {
+            "id": "model:stylized-valley",
+            "typeId": "model",
+            "loaderId": "gltf:glb",
+            "source": {
+                "kind": "glb",
+                "url": "/assets/models/stylized-valley.glb"
+            },
+            "version": 1,
+            "dependencies": []
         }
     ]
 }
