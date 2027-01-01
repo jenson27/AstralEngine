@@ -140,7 +140,6 @@ export function CreateBroadphase2D() {
     const candidatePairs = [];
     const pairRecordPool = [];
     const queryContext = { movedCollider: null };
-    const previousFatAabb = CreateAabb2D();
     let findingPairs = false;
 
     function ComputeAabb(collider) {
@@ -344,28 +343,8 @@ export function CreateBroadphase2D() {
             return;
         }
 
-        previousFatAabb.lowerBound.x = collider.fatAabb.lowerBound.x;
-        previousFatAabb.lowerBound.y = collider.fatAabb.lowerBound.y;
-        previousFatAabb.upperBound.x = collider.fatAabb.upperBound.x;
-        previousFatAabb.upperBound.y = collider.fatAabb.upperBound.y;
         ComputeFatAabb(collider);
-        collider.fatAabb.lowerBound.x = Math.min(
-            previousFatAabb.lowerBound.x,
-            collider.fatAabb.lowerBound.x,
-        );
-        collider.fatAabb.lowerBound.y = Math.min(
-            previousFatAabb.lowerBound.y,
-            collider.fatAabb.lowerBound.y,
-        );
-        collider.fatAabb.upperBound.x = Math.max(
-            previousFatAabb.upperBound.x,
-            collider.fatAabb.upperBound.x,
-        );
-        collider.fatAabb.upperBound.y = Math.max(
-            previousFatAabb.upperBound.y,
-            collider.fatAabb.upperBound.y,
-        );
-        treeByCollider.get(collider).EnlargeProxy(collider.proxyKey, collider.fatAabb);
+        treeByCollider.get(collider).MoveProxy(collider.proxyKey, collider.fatAabb);
         BufferMove(collider);
     }
 

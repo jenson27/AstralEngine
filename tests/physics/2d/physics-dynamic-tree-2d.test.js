@@ -19,30 +19,12 @@ function CloneAabb(aabb) {
     );
 }
 
-function UnionAabb(a, b) {
-    return MakeAabb(
-        Math.min(a.lowerBound.x, b.lowerBound.x),
-        Math.min(a.lowerBound.y, b.lowerBound.y),
-        Math.max(a.upperBound.x, b.upperBound.x),
-        Math.max(a.upperBound.y, b.upperBound.y),
-    );
-}
-
 function Overlaps(a, b) {
     return !(
         a.lowerBound.x > b.upperBound.x ||
         a.lowerBound.y > b.upperBound.y ||
         b.lowerBound.x > a.upperBound.x ||
         b.lowerBound.y > a.upperBound.y
-    );
-}
-
-function Contains(outer, inner) {
-    return (
-        outer.lowerBound.x <= inner.lowerBound.x &&
-        outer.lowerBound.y <= inner.lowerBound.y &&
-        outer.upperBound.x >= inner.upperBound.x &&
-        outer.upperBound.y >= inner.upperBound.y
     );
 }
 
@@ -285,15 +267,15 @@ test("ShapeCast searches a conservative swept shape AABB", () => {
     assert.deepEqual(found, new Set([proxyId]));
 });
 
-test("enlarges a proxy without shrinking its existing fat AABB", () => {
+test("sets the proxy to the supplied AABB on enlargement", () => {
     const tree = CreateDynamicTree2D();
     const proxyId = tree.CreateProxy(MakeAabb(0, 0, 4, 4), 1, null);
+    tree.CreateProxy(MakeAabb(10, 10, 11, 11), 1, null);
 
     tree.EnlargeProxy(proxyId, MakeAabb(2, 1, 6, 3));
 
-    const fatAabb = tree.GetFatAabb(proxyId);
-    assert.deepEqual(fatAabb, MakeAabb(0, 0, 6, 4));
-    assert.equal(Contains(fatAabb, MakeAabb(2, 1, 6, 3)), true);
+    assert.deepEqual(tree.GetFatAabb(proxyId), MakeAabb(2, 1, 6, 3));
+    assert.deepEqual(QuerySet(tree, MakeAabb(0, 0, 1, 1), 1), new Set());
     tree.Validate();
 });
 
@@ -345,14 +327,18 @@ test("matches brute-force query and ray results through random tree changes", ()
     tree.Validate();
     AssertRandomResults();
 
-    for (let index = 0; index < 16; index += 1) {
+    for (let index = 0; index < 32; index += 1) {
         const proxyId = proxyIds[Math.floor(random() * proxyIds.length)];
         const aabb = RandomAabb(random);
-        tree.EnlargeProxy(proxyId, aabb);
-        records.get(proxyId).aabb = UnionAabb(records.get(proxyId).aabb, aabb);
+        if (index % 2 === 0) {
+            tree.EnlargeProxy(proxyId, aabb);
+        } else {
+            tree.MoveProxy(proxyId, aabb);
+        }
+        records.get(proxyId).aabb = CloneAabb(aabb);
+        tree.Validate();
+        AssertRandomResults();
     }
-    tree.Validate();
-    AssertRandomResults();
 
     for (const proxyId of proxyIds.filter((_id, index) => index % 3 === 0)) {
         tree.DestroyProxy(proxyId);

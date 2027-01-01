@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { CreateBroadphase2D } from "../../../src/physics/2d/collision/physics-broadphase-2d.js";
+import { MakeBox2D } from "../../../src/physics/2d/shapes/physics-geometry-2d.js";
 import { CreateContactPipeline2D } from "../../../src/physics/2d/collision/physics-contact-pipeline-2d.js";
 
 function MakeAabb() {
@@ -325,4 +326,34 @@ test("swaps contact order to the primary shape-pair order", () => {
     assert.equal(pipeline.GetContacts().length, 1);
     assert.equal(pipeline.GetContacts()[0].colliderA, capsuleCollider);
     assert.equal(pipeline.GetContacts()[0].colliderB, circleCollider);
+});
+
+test("ends a touching contact after a refreshed circle moves away from a box", () => {
+    const broadphase = CreateBroadphase2D();
+    const pipeline = CreateContactPipeline2D();
+    const circle = MakeCollider(1, "dynamic", 0);
+    const box = MakeCollider(2, "static", 0.9, {
+        geometry: MakeBox2D(0.5, 0.5, { x: 0, y: 0 }, 0, 0),
+    });
+
+    broadphase.AddCollider(circle);
+    broadphase.AddCollider(box);
+    pipeline.UpdatePairs(broadphase);
+    pipeline.Collide();
+
+    const [contact] = pipeline.GetContacts();
+    assert.equal(contact.touching, true);
+
+    circle.body.transform.p.x = -10;
+    circle.body.center.x = -10;
+    broadphase.RefreshCollider(circle);
+    pipeline.UpdatePairs(broadphase);
+    pipeline.Collide();
+
+    assert.deepEqual(pipeline.GetContacts(), []);
+    const ended = pipeline.DrainEndedContacts();
+    assert.equal(ended.length, 1);
+    assert.equal(ended[0], contact);
+    assert.equal(ended[0].stoppedTouching, true);
+    assert.deepEqual(pipeline.DrainEndedContacts(), []);
 });

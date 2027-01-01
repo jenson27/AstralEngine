@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { AabbMarginFraction2D, MaxAabbMargin2D, SpeculativeDistance2D } from "../../../src/physics/2d/physics-constants-2d.js";
 import { CreateBroadphase2D } from "../../../src/physics/2d/collision/physics-broadphase-2d.js";
 
 function MakeAabb() {
@@ -8,6 +9,14 @@ function MakeAabb() {
         lowerBound: { x: 0, y: 0 },
         upperBound: { x: 0, y: 0 },
     };
+}
+
+function AssertAabbNear(actual, expected) {
+    for (const bound of ["lowerBound", "upperBound"]) {
+        for (const axis of ["x", "y"]) {
+            assert.ok(Math.abs(actual[bound][axis] - expected[bound][axis]) < 1e-12);
+        }
+    }
 }
 
 function MakeCollider(id, bodyType, x, layer = 0, collisionMask = 0xffffffff) {
@@ -181,26 +190,42 @@ test("keeps contained proxies still on refresh and removes their tree proxy", ()
     assert.throws(() => broadphase.RemoveCollider(dynamicCollider), RangeError);
 });
 
-test("enlarges collider and tree fat AABBs when refresh exits old bounds", () => {
+test("replaces collider and tree fat AABBs when refresh exits old bounds", () => {
     const broadphase = CreateBroadphase2D();
     const dynamicCollider = MakeCollider(1, "dynamic", 0);
-
     broadphase.AddCollider(dynamicCollider);
     const [, , dynamicTree] = broadphase.GetTrees();
-    const oldFatAabb = {
-        lowerBound: { ...dynamicCollider.fatAabb.lowerBound },
-        upperBound: { ...dynamicCollider.fatAabb.upperBound },
-    };
 
     dynamicCollider.body.transform.p.x = 1.2;
     broadphase.RefreshCollider(dynamicCollider);
 
-    assert.deepEqual(
-        dynamicCollider.fatAabb,
-        dynamicTree.GetFatAabb(dynamicCollider.proxyKey),
-    );
-    assert.ok(dynamicCollider.fatAabb.lowerBound.x <= oldFatAabb.lowerBound.x);
-    assert.ok(dynamicCollider.fatAabb.lowerBound.y <= oldFatAabb.lowerBound.y);
-    assert.ok(dynamicCollider.fatAabb.upperBound.x >= oldFatAabb.upperBound.x);
-    assert.ok(dynamicCollider.fatAabb.upperBound.y >= oldFatAabb.upperBound.y);
+    const halfSize = 0.5 + SpeculativeDistance2D;
+    const margin = Math.min(MaxAabbMargin2D, AabbMarginFraction2D * 0.5);
+    const expected = {
+        lowerBound: { x: 1.2 - halfSize - margin, y: -halfSize - margin },
+        upperBound: { x: 1.2 + halfSize + margin, y: halfSize + margin },
+    };
+    AssertAabbNear(dynamicCollider.fatAabb, expected);
+    assert.deepEqual(dynamicTree.GetFatAabb(dynamicCollider.proxyKey), dynamicCollider.fatAabb);
+});
+
+test("keeps a moving circle's fat AABB at its shape size plus margins", () => {
+    const broadphase = CreateBroadphase2D();
+    const collider = MakeCollider(1, "dynamic", 0);
+    broadphase.AddCollider(collider);
+    const [, , tree] = broadphase.GetTrees();
+
+    for (let step = 1; step <= 20; step += 1) {
+        collider.body.transform.p.y = step;
+        broadphase.RefreshCollider(collider);
+
+        const halfSize = 0.5 + SpeculativeDistance2D
+            + Math.min(MaxAabbMargin2D, AabbMarginFraction2D * 0.5);
+        const expected = {
+            lowerBound: { x: -halfSize, y: step - halfSize },
+            upperBound: { x: halfSize, y: step + halfSize },
+        };
+        AssertAabbNear(collider.fatAabb, expected);
+        assert.deepEqual(tree.GetFatAabb(collider.proxyKey), collider.fatAabb);
+    }
 });

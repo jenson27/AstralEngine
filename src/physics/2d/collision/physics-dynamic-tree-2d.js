@@ -850,7 +850,7 @@ export function CreateDynamicTree2D() {
         ValidateProxyId(tree.proxies, proxyId);
         ValidateAabb(aabb);
         const leaf = tree.nodes[tree.proxies[proxyId].nodeIndex];
-        AabbUnion2D(leaf.aabb, aabb, leaf.aabb);
+        CopyAabb(aabb, leaf.aabb);
         let parentIndex = leaf.parent;
         while (parentIndex !== NullIndex) {
             UpdateNodeBounds(tree, parentIndex);
