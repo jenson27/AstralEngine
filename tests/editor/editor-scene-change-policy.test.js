@@ -105,6 +105,8 @@ test("GetPlayModeBlockMessage returns each action message only in play mode", ()
         [SceneAction.Open, "Stop play mode to open another scene."],
         [SceneAction.Close, "Stop play mode to close this scene."],
         [SceneAction.Switch, "Stop play mode to switch scenes."],
+        [SceneAction.SavePrefab, "Stop play mode to save a prefab."],
+        [SceneAction.PlacePrefab, "Stop play mode to place a prefab."],
     ]);
     let isPlayModeActive = false;
     const policy = CreatePolicy({

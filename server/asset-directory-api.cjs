@@ -70,6 +70,9 @@ function IsPathWithinRoot(rootPath, candidatePath) {
 
 function GetAssetFileType(fileName) {
     const lowerFileName = fileName.toLowerCase();
+    if (lowerFileName.endsWith(".prefab.json")) {
+        return "prefab";
+    }
     if (
         lowerFileName.endsWith(".scene.json") ||
         lowerFileName.endsWith(".editor-scene.json")

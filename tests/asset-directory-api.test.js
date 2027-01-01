@@ -66,8 +66,9 @@ async function RequestAssetDirectory(
 test("lists V1 asset metadata and classifies files", async (context) => {
     const assetRoot = await CreateAssetRoot(context);
     await fs.mkdir(path.join(assetRoot, "meshes"));
-    await fs.writeFile(path.join(assetRoot, "config.json"), "{}");
-    await fs.writeFile(path.join(assetRoot, "main.scene.json"), "{}");
+    await fs.writeFile(path.join(assetRoot, "x.json"), "{}");
+    await fs.writeFile(path.join(assetRoot, "a.scene.json"), "{}");
+    await fs.writeFile(path.join(assetRoot, "crate.prefab.json"), "{}");
     await fs.writeFile(path.join(assetRoot, "portrait.PNG"), "image");
     await fs.writeFile(path.join(assetRoot, "meshes", "creature.glb"), "mesh");
 
@@ -85,9 +86,10 @@ test("lists V1 asset metadata and classifies files", async (context) => {
         ]),
         [
             ["meshes", "directory", "folder", null],
-            ["config.json", "file", "data", 2],
-            ["main.scene.json", "file", "scene", 2],
+            ["a.scene.json", "file", "scene", 2],
+            ["crate.prefab.json", "file", "prefab", 2],
             ["portrait.PNG", "file", "image", 5],
+            ["x.json", "file", "data", 2],
         ],
     );
 

@@ -6,9 +6,12 @@ import {
 } from "./asset-browser-model.js";
 
 export class AssetBrowserDetailsView {
-    constructor(rootElement, { getCatalogAssetIds }) {
+    constructor(rootElement, { getCatalogAssetIds, prefabActions = null }) {
         this._root = rootElement;
         this._getCatalogAssetIds = getCatalogAssetIds;
+        this._prefabActions = prefabActions;
+        this._onClick = (event) => this._HandleClick(event);
+        this._root.addEventListener("click", this._onClick);
     }
 
     Render({ entries, selectedRelativePath }) {
@@ -49,11 +52,40 @@ export class AssetBrowserDetailsView {
         );
         heading.textContent = entry.name;
         const detailsBody = CreateElement("div", "asset-browser-details-body");
-        detailsBody.append(
-            this._CreatePreview(entry),
-            this._CreateMetadata(entry),
-        );
+        const metadata = this._CreateMetadata(entry);
+        detailsBody.append(this._CreatePreview(entry), metadata);
+        if (entry.type === "prefab" && this._prefabActions !== null) {
+            const button = CreateElement(
+                "button",
+                "asset-browser-place-prefab",
+            );
+            button.type = "button";
+            button.textContent = "Place in Active Scene";
+            button.dataset.assetPath = entry.relativePath;
+            const blockMessage = this._prefabActions.getBlockMessage();
+            button.disabled = blockMessage !== null;
+            button.title = blockMessage ?? "";
+            detailsBody.append(button);
+        }
         this._root.append(heading, detailsBody);
+    }
+
+    _HandleClick(event) {
+        const button = event.target.closest("[data-asset-path]");
+        if (
+            !button ||
+            !this._root.contains(button) ||
+            button.className !== "asset-browser-place-prefab" ||
+            button.disabled
+        ) {
+            return;
+        }
+
+        this._prefabActions.onPlace(button.dataset.assetPath);
+    }
+
+    Dispose() {
+        this._root.removeEventListener("click", this._onClick);
     }
 
     _CreatePreview(entry) {

@@ -1,20 +1,27 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AngularVelocity } from "../../src/components/angular-velocity.js";
+import { ModelRenderer } from "../../src/components/graphics/model-renderer.js";
 import { Parent } from "../../src/components/parent.js";
 import { Transform } from "../../src/components/transform.js";
+import { AssetHandle } from "../../src/core/assets/asset-handle.js";
 import { CreateComponentTypeMetadata } from "../../src/core/ecs/component-type-metadata.js";
 import { CreateSceneComponentRegistry } from "../../src/components/register-scene-components.js";
 import { SceneLoader } from "../../src/core/scene/scene-loader.js";
 import { SystemPhase } from "../../src/core/scene/system-scheduler.js";
 import { EditorCommandHistory } from "../../src/editor/state/editor-command-history.js";
 import { EditorSelection } from "../../src/editor/state/editor-selection.js";
+import { Material } from "../../src/graphics/material.js";
+import { ModelAsset } from "../../src/graphics/model-asset.js";
+import { CreateCubeMesh } from "../../src/graphics/primitives/cube.js";
 import {
     CreateEditorComponentAuthoringCatalog,
     EditorComponentAuthoringCatalog,
 } from "../../src/editor/component-authoring/catalog.js";
 import { EditorSceneAuthoringController } from "../../src/editor/scene/scene-authoring-controller.js";
+import { EcsDocumentAdapter } from "../../src/serialization/adapters/ecs-document-adapter.js";
 import { RadiansToDegrees } from "../../src/editor/panels/inspector/component-value-utils.js";
+import { Matrix4 } from "../../src/math/matrix4.js";
 import { Quaternion } from "../../src/math/quaternion.js";
 import { Vector3 } from "../../src/math/vector3.js";
 import { TransformHierarchySystem } from "../../src/systems/transform-hierarchy-system.js";
@@ -99,29 +106,115 @@ function CreateHarness(
     context,
     componentCatalog = CreateEditorComponentAuthoringCatalog(),
     systems = [],
+    options = {},
 ) {
-    const scene = new SceneLoader(
-        CreateSceneComponentRegistry(),
-    ).LoadData(CreateSceneDocument(), { systems });
+    const {
+        componentRegistry = CreateSceneComponentRegistry(),
+        acquireAssetHandle = async () => {
+            throw new Error("Asset acquisition is not used by this test.");
+        },
+        getAssetMetadata = null,
+        assetTracker = null,
+    } = options;
+    const scene = new SceneLoader(componentRegistry).LoadData(
+        CreateSceneDocument(),
+        { systems },
+    );
     const history = new EditorCommandHistory();
     const selection = new EditorSelection();
     const sceneManager = {
         ActiveScene: scene,
-        AcquireAssetHandle: async () => {
-            throw new Error("Asset acquisition is not used by this test.");
-        },
+        AcquireAssetHandle: acquireAssetHandle,
     };
     const controller = new EditorSceneAuthoringController({
         sceneManager,
         selection,
         history,
         componentCatalog,
+        componentRegistry,
+        getAssetMetadata,
+        assetTracker,
     });
 
     selection.Select(scene, ROOT_ENTITY_ID);
     context.after(() => scene.Dispose());
 
-    return { scene, history, selection, sceneManager, controller };
+    return {
+        scene,
+        history,
+        selection,
+        sceneManager,
+        controller,
+        componentCatalog,
+        componentRegistry,
+    };
+}
+
+function CreateModelHandle(assetId = "model:prefab-test") {
+    const handle = new AssetHandle(assetId);
+    handle._Replace(
+        new ModelAsset([
+            {
+                mesh: CreateCubeMesh(1),
+                material: new Material(null),
+                transform: Matrix4.Identity(),
+            },
+        ]),
+    );
+    return handle;
+}
+
+function CreatePrefabData(scene, componentRegistry, modelHandle = null) {
+    if (modelHandle) {
+        scene.EntityManager.AddComponent(
+            CHILD_ENTITY_ID,
+            ModelRenderer,
+            new ModelRenderer(modelHandle),
+        );
+    }
+
+    const adapter = new EcsDocumentAdapter(componentRegistry);
+    const prefabData = adapter.SerializePrefab(
+        scene,
+        ROOT_ENTITY_ID,
+        { ResolveAssetId: (handle) => handle.AssetId },
+    );
+    return { prefabData, adapter };
+}
+
+function MapPrefabEntityIds(serializedPrefab, sourcePrefab) {
+    const sourceIdByPlacedId = new Map(
+        serializedPrefab.entities.map((entity, index) => [
+            entity.id,
+            sourcePrefab.entities[index].id,
+        ]),
+    );
+    serializedPrefab.rootEntityId = sourceIdByPlacedId.get(
+        serializedPrefab.rootEntityId,
+    );
+
+    for (const entity of serializedPrefab.entities) {
+        const placedId = entity.id;
+        entity.id = sourceIdByPlacedId.get(placedId);
+        const parent = entity.components.find(
+            ({ typeId }) => typeId === "parent",
+        );
+        if (parent) {
+            parent.data.parentEntityId = sourceIdByPlacedId.get(
+                parent.data.parentEntityId,
+            );
+        }
+    }
+
+    return serializedPrefab;
+}
+
+function GetPlacedChildId(scene, rootId) {
+    return scene.EntityManager.GetEntityIds().find(
+        (entityId) =>
+            scene.EntityManager.GetComponent(entityId, Parent)
+                ?.ParentEntityId === rootId,
+    );
 }
 
 function CreateDeferred() {
@@ -131,6 +224,279 @@ function CreateDeferred() {
     });
     return { promise, resolve };
 }
+
+test("places a prefab with its hierarchy, state, assets, and history", async (context) => {
+    const modelHandle = CreateModelHandle();
+    const harness = CreateHarness(context, undefined, [], {
+        acquireAssetHandle: async (assetId) => {
+            assert.equal(assetId, modelHandle.AssetId);
+            return modelHandle;
+        },
+        getAssetMetadata: () => ({
+            GetRequired: () => ({ typeId: "model" }),
+        }),
+    });
+    const { scene, history, selection, controller, componentRegistry } =
+        harness;
+    const { prefabData, adapter } = CreatePrefabData(
+        scene,
+        componentRegistry,
+        modelHandle,
+    );
+
+    const rootId = await controller.PlacePrefab(scene, prefabData);
+    scene.FixedUpdate(1 / 60, 1 / 60);
+    const childId = GetPlacedChildId(scene, rootId);
+
+    assert.notEqual(rootId, ROOT_ENTITY_ID);
+    assert.equal(scene.EntityManager.GetEntityName(rootId), "Root");
+    assert.equal(scene.EntityManager.GetEntityName(childId), "Child");
+    assert.equal(
+        scene.EntityManager.GetComponent(childId, Parent).ParentEntityId,
+        rootId,
+    );
+    assert.equal(scene.EntityManager.IsEntityActive(rootId), false);
+    assert.equal(
+        scene.EntityManager.IsComponentEnabled(rootId, AngularVelocity),
+        false,
+    );
+    assert.strictEqual(
+        scene.EntityManager.GetComponent(childId, ModelRenderer).ModelHandle,
+        modelHandle,
+    );
+    assert.deepEqual(selection.Current, { scene, entityId: rootId });
+    assert.equal(history.UndoLabel, "Place Root");
+    assert.deepEqual(history.GetRetainedAssetIds(), [modelHandle.AssetId]);
+
+    const placedPrefab = adapter.SerializePrefab(
+        scene,
+        rootId,
+        { ResolveAssetId: (handle) => handle.AssetId },
+    );
+    assert.deepEqual(
+        MapPrefabEntityIds(placedPrefab, prefabData),
+        prefabData,
+    );
+});
+
+test("places the same prefab twice with separate entity IDs", async (context) => {
+    const modelHandle = CreateModelHandle();
+    const harness = CreateHarness(context, undefined, [], {
+        acquireAssetHandle: async () => modelHandle,
+    });
+    const { scene, controller, componentRegistry } = harness;
+    const { prefabData } = CreatePrefabData(
+        scene,
+        componentRegistry,
+        modelHandle,
+    );
+
+    const firstRootId = await controller.PlacePrefab(scene, prefabData);
+    scene.FixedUpdate(1 / 60, 1 / 60);
+    const firstChildId = GetPlacedChildId(scene, firstRootId);
+    const secondRootId = await controller.PlacePrefab(scene, prefabData);
+    scene.FixedUpdate(1 / 60, 2 / 60);
+    const secondChildId = GetPlacedChildId(scene, secondRootId);
+
+    assert.notEqual(firstRootId, secondRootId);
+    assert.notEqual(firstChildId, secondChildId);
+    assert.equal(scene.EntityManager.GetEntityName(firstRootId), "Root");
+    assert.equal(scene.EntityManager.GetEntityName(secondRootId), "Root");
+    assert.equal(scene.EntityManager.GetEntityName(firstChildId), "Child");
+    assert.equal(scene.EntityManager.GetEntityName(secondChildId), "Child");
+});
+
+test("undoes and redoes prefab placement with the same IDs", async (context) => {
+    const { scene, history, selection, controller, componentRegistry } =
+        CreateHarness(context);
+    const { prefabData } = CreatePrefabData(scene, componentRegistry);
+
+    const rootId = await controller.PlacePrefab(scene, prefabData);
+    scene.FixedUpdate(1 / 60, 1 / 60);
+    const childId = GetPlacedChildId(scene, rootId);
+    await history.Undo();
+    scene.FixedUpdate(1 / 60, 2 / 60);
+
+    assert.equal(scene.EntityManager.GetEntityIds().includes(rootId), false);
+    assert.equal(scene.EntityManager.GetEntityIds().includes(childId), false);
+    assert.equal(selection.Current, null);
+
+    await history.Redo();
+    scene.FixedUpdate(1 / 60, 3 / 60);
+
+    assert.equal(scene.EntityManager.GetEntityName(rootId), "Root");
+    assert.equal(scene.EntityManager.GetEntityName(childId), "Child");
+    assert.equal(
+        scene.EntityManager.GetComponent(childId, Parent).ParentEntityId,
+        rootId,
+    );
+    assert.equal(selection.Current.entityId, rootId);
+});
+
+test("keeps the scene and history unchanged when prefab data is invalid", async (context) => {
+    const { scene, history, controller, componentRegistry } =
+        CreateHarness(context);
+    const { prefabData } = CreatePrefabData(scene, componentRegistry);
+    const entityCount = scene.EntityManager.GetEntityIds().length;
+
+    await assert.rejects(
+        controller.PlacePrefab(scene, { ...prefabData, version: 2 }),
+        /Unsupported prefab format or version/,
+    );
+
+    assert.equal(scene.EntityManager.GetEntityIds().length, entityCount);
+    assert.equal(history.CanUndo, false);
+    assert.equal(controller.IsBusy, false);
+});
+
+test("keeps the scene and history unchanged when prefab asset loading fails", async (context) => {
+    const harness = CreateHarness(context, undefined, [], {
+        acquireAssetHandle: async () => {
+            throw new Error("Asset load failed.");
+        },
+    });
+    const { scene, history, controller, componentRegistry } = harness;
+    const { prefabData } = CreatePrefabData(
+        scene,
+        componentRegistry,
+        CreateModelHandle(),
+    );
+    const entityCount = scene.EntityManager.GetEntityIds().length;
+
+    await assert.rejects(
+        controller.PlacePrefab(scene, prefabData),
+        /Asset load failed/,
+    );
+
+    assert.equal(scene.EntityManager.GetEntityIds().length, entityCount);
+    assert.equal(history.CanUndo, false);
+    assert.equal(controller.IsBusy, false);
+});
+
+test("keeps the scene and history unchanged when a prefab component fails to build", async (context) => {
+    const { scene, history, controller, componentRegistry } =
+        CreateHarness(context);
+    const { prefabData } = CreatePrefabData(scene, componentRegistry);
+    const invalidPrefab = structuredClone(prefabData);
+    invalidPrefab.entities[0].components.find(
+        ({ typeId }) => typeId === "transform",
+    ).data.scale = [1, 2];
+    const entityCount = scene.EntityManager.GetEntityIds().length;
+
+    await assert.rejects(
+        controller.PlacePrefab(scene, invalidPrefab),
+        (error) =>
+            error.message ===
+                'Failed to load component "transform" for prefab entity "Root".' &&
+            error.cause instanceof Error,
+    );
+
+    assert.equal(scene.EntityManager.GetEntityIds().length, entityCount);
+    assert.equal(history.CanUndo, false);
+    assert.equal(controller.IsBusy, false);
+});
+
+test("rejects prefab placement if the active scene changes while loading assets", async (context) => {
+    const deferred = CreateDeferred();
+    const harness = CreateHarness(context, undefined, [], {
+        acquireAssetHandle: () => deferred.promise,
+    });
+    const { scene, history, controller, sceneManager, componentRegistry } =
+        harness;
+    const { prefabData } = CreatePrefabData(
+        scene,
+        componentRegistry,
+        CreateModelHandle(),
+    );
+    const entityCount = scene.EntityManager.GetEntityIds().length;
+    const placement = controller.PlacePrefab(scene, prefabData);
+
+    assert.equal(controller.IsBusy, true);
+    sceneManager.ActiveScene = null;
+    deferred.resolve(CreateModelHandle());
+
+    await assert.rejects(
+        placement,
+        /Scene changed before the prefab was placed/,
+    );
+    sceneManager.ActiveScene = scene;
+
+    assert.equal(scene.EntityManager.GetEntityIds().length, entityCount);
+    assert.equal(history.CanUndo, false);
+    assert.equal(controller.IsBusy, false);
+});
+
+test("rejects prefab asset handles with the wrong metadata type", async (context) => {
+    const harness = CreateHarness(context, undefined, [], {
+        acquireAssetHandle: async () => CreateModelHandle(),
+        getAssetMetadata: () => ({
+            GetRequired: () => ({ typeId: "mesh" }),
+        }),
+    });
+    const { scene, history, controller, componentRegistry } = harness;
+    const { prefabData } = CreatePrefabData(
+        scene,
+        componentRegistry,
+        CreateModelHandle(),
+    );
+    const entityCount = scene.EntityManager.GetEntityIds().length;
+
+    await assert.rejects(
+        controller.PlacePrefab(scene, prefabData),
+        (error) =>
+            error.message ===
+                'Failed to load component "modelRenderer" for prefab entity "Child".' &&
+            error.cause instanceof TypeError &&
+            error.cause.message ===
+                'Asset "model:prefab-test" must have type "model".',
+    );
+
+    assert.equal(scene.EntityManager.GetEntityIds().length, entityCount);
+    assert.equal(history.CanUndo, false);
+    assert.equal(controller.IsBusy, false);
+});
+
+test("requires a component registry to place a prefab", async (context) => {
+    const harness = CreateHarness(context);
+    const {
+        scene,
+        history,
+        selection,
+        sceneManager,
+        componentCatalog,
+        componentRegistry,
+    } = harness;
+    const controller = new EditorSceneAuthoringController({
+        sceneManager,
+        selection,
+        history,
+        componentCatalog,
+        componentRegistry: null,
+    });
+    const { prefabData } = CreatePrefabData(scene, componentRegistry);
+
+    await assert.rejects(
+        controller.PlacePrefab(scene, prefabData),
+        {
+            message: "Prefab placement requires a component registry.",
+        },
+    );
+    assert.throws(
+        () =>
+            new EditorSceneAuthoringController({
+                sceneManager,
+                selection,
+                history,
+                componentCatalog,
+                componentRegistry: {},
+            }),
+        {
+            name: "TypeError",
+            message:
+                "Editor scene authoring requires scene, selection, history, and component services.",
+        },
+    );
+});
 
 test("moves transforms live and stays busy during a drag", (context) => {
     const { scene, controller } = CreateHarness(context);

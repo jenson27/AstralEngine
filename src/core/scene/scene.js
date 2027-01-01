@@ -63,6 +63,10 @@ export class Scene {
         return this._commandBuffer;
     }
 
+    get HasPendingParentChanges() {
+        return this._hierarchy.HasPendingChanges;
+    }
+
     get ActiveCameraEntityId() {
         return this._activeCameraEntityId;
     }

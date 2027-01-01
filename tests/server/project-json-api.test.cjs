@@ -5,9 +5,100 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 const {
+    CreateProjectJson,
+    NormalizeProjectJsonPath,
+    ReadProjectJson,
     SaveProjectJson,
     SaveProjectAssetTransaction,
 } = require("../../server/project-json-api.cjs");
+
+test("creates, reads, and does not overwrite prefab JSON files", async (context) => {
+    const assetRoot = await fs.mkdtemp(
+        path.join(os.tmpdir(), "astral-project-prefab-"),
+    );
+    context.after(() => fs.rm(assetRoot, { recursive: true, force: true }));
+
+    const prefabPath = "prefabs/crate.prefab.json";
+    const content = JSON.stringify({ name: "crate" });
+    const created = await CreateProjectJson(assetRoot, {
+        path: prefabPath,
+        content,
+    });
+
+    assert.equal(created.path, prefabPath);
+    assert.equal(
+        created.hash,
+        crypto.createHash("sha256").update(content).digest("hex"),
+    );
+    assert.deepEqual(await ReadProjectJson(assetRoot, prefabPath), {
+        path: prefabPath,
+        content,
+        hash: created.hash,
+    });
+    await assert.rejects(
+        CreateProjectJson(assetRoot, { path: prefabPath, content }),
+        (error) => error.statusCode === 409,
+    );
+});
+
+test("creates nested prefab folders", async (context) => {
+    const assetRoot = await fs.mkdtemp(
+        path.join(os.tmpdir(), "astral-project-prefab-"),
+    );
+    context.after(() => fs.rm(assetRoot, { recursive: true, force: true }));
+
+    const prefabPath = "prefabs/props/crate.prefab.json";
+    const content = JSON.stringify({ name: "crate" });
+    const created = await CreateProjectJson(assetRoot, {
+        path: prefabPath,
+        content,
+    });
+
+    assert.equal(created.path, prefabPath);
+    assert.equal(
+        await fs.readFile(
+            path.join(assetRoot, "prefabs", "props", "crate.prefab.json"),
+            "utf8",
+        ),
+        content,
+    );
+});
+
+test("rejects unsupported prefab paths and traversal", async (context) => {
+    const assetRoot = await fs.mkdtemp(
+        path.join(os.tmpdir(), "astral-project-prefab-"),
+    );
+    context.after(() => fs.rm(assetRoot, { recursive: true, force: true }));
+
+    for (const prefabPath of [
+        "prefabs/crate.json",
+        "models/crate.prefab.json",
+        "crate.prefab.json",
+        "prefabs/../scenes/x.prefab.json",
+    ]) {
+        await assert.rejects(
+            CreateProjectJson(assetRoot, {
+                path: prefabPath,
+                content: "{}",
+            }),
+            (error) =>
+                error.statusCode === 403 &&
+                error.message ===
+                    "Only scene, animation, prefab, physics collider, and physics layer settings JSON can be saved.",
+        );
+    }
+});
+
+test("keeps scene and animation JSON paths allowed", () => {
+    assert.equal(
+        NormalizeProjectJsonPath("scenes/main.scene.json"),
+        "scenes/main.scene.json",
+    );
+    assert.equal(
+        NormalizeProjectJsonPath("animations/walk.json"),
+        "animations/walk.json",
+    );
+});
 
 test("concurrent saves with one expected hash allow one writer", async (context) => {
     const assetRoot = await fs.mkdtemp(

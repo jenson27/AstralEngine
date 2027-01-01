@@ -20,7 +20,8 @@
 
 .asset-browser-toolbar button,
 .asset-browser-toolbar input,
-.asset-browser-toolbar select {
+.asset-browser-toolbar select,
+.asset-browser-place-prefab {
     min-width: 0;
     border: 1px solid #414956;
     border-radius: 0.25rem;
@@ -34,6 +35,17 @@
     grid-column: 1 / -1;
     justify-self: start;
     cursor: pointer;
+}
+
+.asset-browser-place-prefab {
+    grid-column: 1 / -1;
+    justify-self: start;
+    cursor: pointer;
+}
+
+.asset-browser-place-prefab:disabled {
+    color: #788394;
+    cursor: default;
 }
 
 .asset-browser-toolbar button:disabled {
@@ -59,7 +71,8 @@
 .asset-browser-toolbar input:focus-visible,
 .asset-browser-toolbar select:focus-visible,
 .asset-browser-breadcrumb:focus-visible,
-.asset-browser-entry:focus-visible {
+.asset-browser-entry:focus-visible,
+.asset-browser-place-prefab:focus-visible {
     outline: 1px solid #72b7ff;
     outline-offset: 1px;
 }

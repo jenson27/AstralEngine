@@ -23,6 +23,7 @@ export function RegisterEditorPanels(editorShell) {
                 getAssetMetadata: context.getAssetMetadata,
                 onOpenScene: context.openScene,
                 onOpenSpriteAnimation: context.openSpriteAnimation,
+                prefabPlacement: context.prefabController ?? null,
             }),
     });
     editorShell.RegisterPanel("console", {

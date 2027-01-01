@@ -32,17 +32,21 @@ function NormalizeProjectJsonPath(relativePath) {
         segments[0] === "physics" &&
         segments[1] === "colliders" &&
         segments[2].endsWith(".physics-collider.json");
+    const isPrefabFile =
+        segments[0] === "prefabs" &&
+        relativePath.toLowerCase().endsWith(".prefab.json");
     if (
         segments.length < 2 ||
         segments.some((segment) => segment === "" || segment === "." || segment === "..") ||
         (!isPhysicsLayerSettings &&
             !isPhysicsColliderAsset &&
+            !isPrefabFile &&
             !["animations", "scenes"].includes(segments[0])) ||
         path.extname(relativePath).toLowerCase() !== ".json"
     ) {
         throw CreateApiError(
             403,
-            "Only scene, animation, physics collider, and physics layer settings JSON can be saved.",
+            "Only scene, animation, prefab, physics collider, and physics layer settings JSON can be saved.",
         );
     }
 

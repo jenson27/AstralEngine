@@ -466,3 +466,164 @@ test("panel filters GLB files and shows their name, type, path, and size", async
         ["GLB model", "Unregistered", "—", "models/character.glb", "4.0 KiB (4,096 bytes)"],
     );
 });
+
+test("shows the placement button only for prefab entries with placement actions", async (context) => {
+    InstallFakeDom(context);
+    const entries = [
+        { name: "crate.prefab.json", relativePath: "prefabs/crate.prefab.json", kind: "file", type: "json", sizeBytes: 10 },
+        { name: "grass.png", relativePath: "grass.png", kind: "file", type: "image", sizeBytes: 10 },
+    ];
+    const assetCatalog = {
+        GetAssetIdsBySourcePath(path) {
+            return path === "/assets/prefabs/crate.prefab.json" ? ["prefab:crate"] : [];
+        },
+        GetRequired(id) { return { id, typeId: "prefab" }; },
+    };
+    const prefabPlacement = {
+        GetPlaceBlockMessage: () => null,
+        PlacePrefab: async () => ({ ok: true, message: "Placed Crate in Level." }),
+        Subscribe: () => () => {},
+    };
+    const root = new FakeElement();
+    const panel = new AssetBrowserPanel(root, {
+        fetcher: async () => CreateAssetResponse(entries),
+        getAssetMetadata: () => assetCatalog,
+        prefabPlacement,
+    });
+    context.after(() => panel.Dispose());
+    const { details, entryList, typeSelect } = GetPanelElements(root);
+    typeSelect.value = "all";
+    await panel.Refresh();
+
+    entryList.Dispatch("click", { target: entryList.children[0].children[0] });
+    const button = FindByClass(details, "asset-browser-place-prefab");
+    assert.equal(button.textContent, "Place in Active Scene");
+    assert.equal(button.dataset.assetPath, "prefabs/crate.prefab.json");
+
+    entryList.Dispatch("click", { target: entryList.children[1].children[0] });
+    assert.equal(FindByClass(details, "asset-browser-place-prefab"), null);
+
+    const noActionsRoot = new FakeElement();
+    const noActionsPanel = new AssetBrowserPanel(noActionsRoot, {
+        fetcher: async () => CreateAssetResponse(entries),
+        getAssetMetadata: () => assetCatalog,
+    });
+    context.after(() => noActionsPanel.Dispose());
+    const noActions = GetPanelElements(noActionsRoot);
+    noActions.typeSelect.value = "all";
+    await noActionsPanel.Refresh();
+    noActions.entryList.Dispatch("click", {
+        target: noActions.entryList.children[0].children[0],
+    });
+    assert.equal(
+        FindByClass(noActions.details, "asset-browser-place-prefab"),
+        null,
+    );
+    assert.throws(
+        () => new AssetBrowserPanel(new FakeElement(), { prefabPlacement: {} }),
+        TypeError,
+    );
+});
+
+test("updates the placement button from policy notifications and unsubscribes on dispose", async (context) => {
+    InstallFakeDom(context);
+    const entry = {
+        name: "crate.prefab.json",
+        relativePath: "prefabs/crate.prefab.json",
+        kind: "file",
+        type: "prefab",
+        sizeBytes: 10,
+    };
+    let blockMessage = "Stop play mode to place a prefab.";
+    let listener = null;
+    let unsubscribed = false;
+    const opened = [];
+    const prefabPlacement = {
+        GetPlaceBlockMessage: () => blockMessage,
+        PlacePrefab: async () => ({ ok: true, message: "Placed Crate in Level." }),
+        Subscribe(callback) {
+            listener = callback;
+            return () => { unsubscribed = true; };
+        },
+    };
+    const root = new FakeElement();
+    const panel = new AssetBrowserPanel(root, {
+        fetcher: async () => CreateAssetResponse([entry]),
+        prefabPlacement,
+        onOpenScene: (...args) => opened.push(args),
+        onOpenSpriteAnimation: (...args) => opened.push(args),
+    });
+    const { details, entryList, typeSelect } = GetPanelElements(root);
+    typeSelect.value = "all";
+    await panel.Refresh();
+    const entryButton = entryList.children[0].children[0];
+    entryList.Dispatch("click", { target: entryButton });
+
+    let placeButton = FindByClass(details, "asset-browser-place-prefab");
+    assert.equal(placeButton.disabled, true);
+    assert.equal(placeButton.title, "Stop play mode to place a prefab.");
+
+    blockMessage = null;
+    listener();
+    placeButton = FindByClass(details, "asset-browser-place-prefab");
+    assert.equal(placeButton.disabled, false);
+    assert.equal(placeButton.title, "");
+
+    entryList.Dispatch("dblclick", { target: entryButton });
+    assert.deepEqual(opened, []);
+
+    panel.Dispose();
+    assert.equal(unsubscribed, true);
+});
+
+test("placing a prefab shows its result message and status state", async (context) => {
+    InstallFakeDom(context);
+    const entry = {
+        name: "crate.prefab.json",
+        relativePath: "prefabs/crate.prefab.json",
+        kind: "file",
+        type: "prefab",
+        sizeBytes: 10,
+    };
+    const results = [
+        { ok: true, message: "Placed Crate in Level." },
+        { ok: false, message: "Could not place prefab: Invalid data." },
+    ];
+    const placedPaths = [];
+    const root = new FakeElement();
+    const panel = new AssetBrowserPanel(root, {
+        fetcher: async () => CreateAssetResponse([entry]),
+        prefabPlacement: {
+            GetPlaceBlockMessage: () => null,
+            async PlacePrefab(path) {
+                placedPaths.push(path);
+                return results.shift();
+            },
+            Subscribe: () => () => {},
+        },
+    });
+    context.after(() => panel.Dispose());
+    const { details, entryList, status, typeSelect } = GetPanelElements(root);
+    typeSelect.value = "all";
+    await panel.Refresh();
+    entryList.Dispatch("click", { target: entryList.children[0].children[0] });
+
+    details.Dispatch("click", {
+        target: FindByClass(details, "asset-browser-place-prefab"),
+    });
+    assert.equal(status.textContent, "Placing prefab…");
+    await Promise.resolve();
+    assert.equal(status.textContent, "Placed Crate in Level.");
+    assert.equal(status.dataset.state, "");
+
+    details.Dispatch("click", {
+        target: FindByClass(details, "asset-browser-place-prefab"),
+    });
+    await Promise.resolve();
+    assert.equal(status.textContent, "Could not place prefab: Invalid data.");
+    assert.equal(status.dataset.state, "error");
+    assert.deepEqual(placedPaths, [
+        "prefabs/crate.prefab.json",
+        "prefabs/crate.prefab.json",
+    ]);
+});

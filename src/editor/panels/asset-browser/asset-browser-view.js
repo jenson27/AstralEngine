@@ -25,6 +25,7 @@ export class AssetBrowserView {
             onRetryDirectory,
             getCatalogAssetIds,
             getCatalogAssetDescriptor = () => null,
+            prefabActions = null,
         },
     ) {
         this._rootElement = rootElement;
@@ -41,6 +42,7 @@ export class AssetBrowserView {
         };
         this._getCatalogAssetIds = getCatalogAssetIds;
         this._getCatalogAssetDescriptor = getCatalogAssetDescriptor;
+        this._prefabActions = prefabActions;
         this._CreateView();
         this._CreateSubViews();
         this._BindEvents();
@@ -131,6 +133,7 @@ export class AssetBrowserView {
         });
         this._detailsView = new AssetBrowserDetailsView(this._details, {
             getCatalogAssetIds: this._getCatalogAssetIds,
+            prefabActions: this._prefabActions,
         });
     }
 
@@ -211,6 +214,7 @@ export class AssetBrowserView {
     Dispose() {
         this._directoryTreeView.Dispose();
         this._entryListView.Dispose();
+        this._detailsView.Dispose();
         this._refreshButton.removeEventListener(
             "click",
             this._onRefreshClick,

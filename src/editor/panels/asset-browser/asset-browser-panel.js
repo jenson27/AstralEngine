@@ -14,6 +14,7 @@ export class AssetBrowserPanel {
             getAssetMetadata = () => null,
             onOpenScene = () => {},
             onOpenSpriteAnimation = () => {},
+            prefabPlacement = null,
         } = {},
     ) {
         if (!(rootElement instanceof HTMLElement)) {
@@ -32,10 +33,22 @@ export class AssetBrowserPanel {
         if (typeof onOpenSpriteAnimation !== "function") {
             throw new TypeError("AssetBrowserPanel sprite animation opener must be a function.");
         }
+        if (
+            prefabPlacement !== null &&
+            (!prefabPlacement ||
+                typeof prefabPlacement.GetPlaceBlockMessage !== "function" ||
+                typeof prefabPlacement.PlacePrefab !== "function" ||
+                typeof prefabPlacement.Subscribe !== "function")
+        ) {
+            throw new TypeError(
+                "AssetBrowserPanel requires prefab placement actions.",
+            );
+        }
 
         this._logger = logger;
         this._eventTarget = eventTarget;
         this._getAssetMetadata = getAssetMetadata;
+        this._prefabPlacement = prefabPlacement;
         this._refreshRevision = 0;
         this._statusMessage = "";
         this._statusState = "";
@@ -54,6 +67,13 @@ export class AssetBrowserPanel {
             getCatalogAssetIds: (path) => this._GetCatalogAssetIds(path),
             getCatalogAssetDescriptor: (path) =>
                 this._GetCatalogAssetDescriptor(path),
+            prefabActions: prefabPlacement
+                ? {
+                      getBlockMessage: () =>
+                          prefabPlacement.GetPlaceBlockMessage(),
+                      onPlace: (path) => void this._PlacePrefab(path),
+                  }
+                : null,
         });
         this._onProjectAssetsChanged = () => void this.Refresh();
         this._eventTarget?.addEventListener(
@@ -75,6 +95,8 @@ export class AssetBrowserPanel {
                 this._Render();
             },
         });
+        this._unsubscribePrefabPlacement =
+            prefabPlacement?.Subscribe(() => this._RenderSelection()) ?? null;
         this._Render();
     }
 
@@ -93,6 +115,8 @@ export class AssetBrowserPanel {
             PROJECT_ASSETS_CHANGED_EVENT,
             this._onProjectAssetsChanged,
         );
+        this._unsubscribePrefabPlacement?.();
+        this._unsubscribePrefabPlacement = null;
         this._directoryState.Dispose();
         this._view.Dispose();
     }
@@ -164,6 +188,22 @@ export class AssetBrowserPanel {
         this._directoryState.SelectFile(path);
     }
 
+    async _PlacePrefab(path) {
+        this._statusMessage = "Placing prefab…";
+        this._statusState = "";
+        this._view.SetStatus(this._statusMessage, this._statusState);
+
+        const result = await this._prefabPlacement.PlacePrefab(path);
+        if (this._isDisposed) {
+            return;
+        }
+
+        this._statusMessage = result.message;
+        this._statusState = result.ok ? "" : "error";
+        this._view.SetStatus(this._statusMessage, this._statusState);
+        this._RenderSelection();
+    }
+
     _SelectGridDirectory(path) {
         this._directoryState.SelectGridDirectory(path);
     }
@@ -212,7 +252,12 @@ export class AssetBrowserPanel {
         return assetIds
             .map((assetId) => catalog.GetRequired(assetId))
             .find((descriptor) =>
-                ["scene", "sprite-animation", "physics-collider"].includes(descriptor.typeId),
+                [
+                    "scene",
+                    "prefab",
+                    "sprite-animation",
+                    "physics-collider",
+                ].includes(descriptor.typeId),
             ) ?? null;
     }
 

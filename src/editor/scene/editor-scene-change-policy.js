@@ -4,6 +4,8 @@ export const SceneAction = Object.freeze({
     Open: "open",
     Create: "create",
     Save: "save",
+    SavePrefab: "save-prefab",
+    PlacePrefab: "place-prefab",
 });
 
 export class EditorSceneChangePolicy {
@@ -45,6 +47,10 @@ export class EditorSceneChangePolicy {
         switch (action) {
             case SceneAction.Save:
                 return "Stop play mode to save the scene.";
+            case SceneAction.SavePrefab:
+                return "Stop play mode to save a prefab.";
+            case SceneAction.PlacePrefab:
+                return "Stop play mode to place a prefab.";
             case SceneAction.Create:
                 return "Stop play mode to create a scene.";
             case SceneAction.Open:

@@ -40,6 +40,7 @@ import { EditorSnapControls } from "./ui/editor-snap-controls.js";
 import { EditorTransformToolControls } from "./ui/editor-transform-tool-controls.js";
 import { EditorEntityNameResolver } from "./scene/editor-entity-name-resolver.js";
 import { EditorSceneDocumentController } from "./scene/editor-scene-document-controller.js";
+import { EditorPrefabController } from "./prefabs/editor-prefab-controller.js";
 import { EditorDocumentWorkspace } from "./documents/editor-document-workspace.js";
 import { ProjectJsonFileStore } from "./documents/project-json-file-store.js";
 import { PhysicsLayerSettingsController } from "./documents/physics-layer-settings-controller.js";
@@ -90,6 +91,7 @@ let editorSnapControls = null;
 let editorTransformToolControls = null;
 let editorEntityNameResolver = null;
 let editorSceneDocumentController = null;
+let editorPrefabController = null;
 let disposeProjectMenuAutoClose = null;
 let spriteAnimationWorkspace = null;
 let spriteAnimationEditorPanel = null;
@@ -144,6 +146,8 @@ function DisposeEditor() {
     editorPlayModeController = null;
     editorSceneDocumentController?.Dispose();
     editorSceneDocumentController = null;
+    editorPrefabController?.Dispose();
+    editorPrefabController = null;
     disposeProjectMenuAutoClose?.();
     disposeProjectMenuAutoClose = null;
     editorEntityNameResolver?.Dispose();
@@ -186,6 +190,7 @@ async function MountRunningApplication(runningApplication) {
         selection: editorSelection,
         history: editorCommandHistory,
         componentCatalog: editorComponentCatalog,
+        componentRegistry: sceneComponentRegistry,
         getAssetMetadata: runningApplication.GetAssetMetadata,
         assetTracker: editorSceneAssetTracker,
     });
@@ -352,6 +357,19 @@ async function MountRunningApplication(runningApplication) {
     });
     disposeProjectMenuAutoClose = MountProjectMenuAutoClose(root);
     editorSceneDocumentController.Mount();
+    editorPrefabController = new EditorPrefabController({
+        rootElement: root,
+        sceneManager: runningApplication.SceneManager,
+        selection: editorSelection,
+        documentAdapter: editorDocumentAdapter,
+        fileStore,
+        authoring: editorSceneAuthoringController,
+        sceneChangePolicy: editorSceneChangePolicy,
+        showStatus: (message) =>
+            editorDocumentWorkspace?.ShowStatusMessage(message),
+        logger: AstralLogger,
+    });
+    editorPrefabController.Mount();
     spriteAnimationEditorPanel = new SpriteAnimationEditorPanel({
         rootElement: root.querySelector("#editor-sprite-animation-workspace"),
         workspace: spriteAnimationWorkspace,
@@ -375,6 +393,7 @@ async function MountRunningApplication(runningApplication) {
         onPhysicsColliderSaved: () =>
             runningApplication.NotifyManifestReloadMayProceed(),
         sceneAuthoringController: editorSceneAuthoringController,
+        prefabController: editorPrefabController,
         logger: AstralLogger,
         sceneManager: runningApplication.SceneManager,
         gpuTiming: runningApplication.GpuTiming,

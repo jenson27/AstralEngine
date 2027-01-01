@@ -442,7 +442,9 @@ test("queues parent changes until fixed update and supports detaching", () => {
     );
     scene.Initialize();
 
+    assert.equal(scene.HasPendingParentChanges, false);
     assert.equal(scene.SetParent(childEntityId, secondParentId), true);
+    assert.equal(scene.HasPendingParentChanges, true);
     assert.equal(
         scene.EntityManager.GetComponent(childEntityId, Parent).ParentEntityId,
         firstParentId,
@@ -450,6 +452,7 @@ test("queues parent changes until fixed update and supports detaching", () => {
 
     scene.FixedUpdate(1 / 60, 1 / 60);
 
+    assert.equal(scene.HasPendingParentChanges, false);
     assert.equal(
         scene.EntityManager.GetComponent(childEntityId, Parent).ParentEntityId,
         secondParentId,

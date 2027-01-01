@@ -40,13 +40,14 @@
 - [Graphics](graphics/GRAPHICS_README.md) - Mesh data, materials, loaders, and the WebGPU renderer
 - [Scene Grid](graphics/SCENE_GRID_README.md) - Editor viewport grid rendering and controls
 - [GLB Assets](graphics/GLB_ASSETS_README.md) - Supported static GLB content and manifest setup
-- [Serialization](serialization/SERIALIZATION_README.md) - Versioned records, JSON rules, and scene documents
+- [Serialization](serialization/SERIALIZATION_README.md) - Versioned records, JSON rules, and scene and prefab documents
 
 ## Editor
 
 - [Editor Panels](editor/PANELS_README.md) - Panel registration, lifecycle, and built-in editor views
 - [Inspector](editor/INSPECTOR_README.md) - Selected entity editing, component authoring, and undo/redo
-- [Asset Browser](editor/ASSET_BROWSER_README.md) - Browses asset files and displays catalog metadata
+- [Asset Browser](editor/ASSET_BROWSER_README.md) - Browses asset files, displays catalog metadata, and places prefabs in the active scene
+- [Prefabs](editor/PREFABS_README.md) - Saves entity subtrees and places unlinked copies in the active scene
 - [Sprite Animation Editor](editor/SPRITE_ANIMATION_EDITOR_README.md) - Creates sprite animation assets and edits clips, frames, and timing
 - [Editor Camera](editor/EDITOR_CAMERA_README.md) - Edit-mode viewport camera, focus model, controls, and limitations
 - [Viewport Selection](editor/VIEWPORT_SELECTION_README.md) - Click-to-select behavior, pickable objects, hit testing, and limitations

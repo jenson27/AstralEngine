@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+    ASSET_FILE_TYPE_OPTIONS,
     FilterAssetEntries,
     FormatAssetFileSize,
     GetAssetFileTypeLabel,
@@ -12,6 +13,7 @@ test("filters by case-insensitive name and type while keeping folders visible", 
         { name: "textures", kind: "directory", type: "folder" },
         { name: "Grass.PNG", kind: "file", type: "image" },
         { name: "Enemy.glb", kind: "file", type: "glb" },
+        { name: "Character.prefab.json", kind: "file", type: "prefab" },
     ];
 
     assert.deepEqual(
@@ -25,12 +27,28 @@ test("filters by case-insensitive name and type while keeping folders visible", 
         FilterAssetEntries(entries, { typeFilter: "glb" }),
         [entries[0], entries[2]],
     );
+    assert.deepEqual(
+        FilterAssetEntries(entries, { typeFilter: "prefab" }),
+        [entries[0], entries[3]],
+    );
 });
 
 test("formats supported and unknown file types", () => {
     assert.equal(GetAssetFileTypeLabel("model"), "3D model");
     assert.equal(GetAssetFileTypeLabel("glb"), "GLB model");
+    assert.equal(GetAssetFileTypeLabel("prefab"), "Prefab");
     assert.equal(GetAssetFileTypeLabel("unknown"), "Other");
+});
+
+test("offers prefabs after scenes in the type filter", () => {
+    const sceneIndex = ASSET_FILE_TYPE_OPTIONS.findIndex(
+        (option) => option.value === "scene",
+    );
+
+    assert.deepEqual(ASSET_FILE_TYPE_OPTIONS[sceneIndex + 1], {
+        value: "prefab",
+        label: "Prefabs",
+    });
 });
 
 test("formats file sizes", () => {

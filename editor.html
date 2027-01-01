@@ -31,6 +31,7 @@
             <div class="editor-menu-items" role="menu">
               <button id="editor-save-scene" type="button" role="menuitem" disabled>Save</button>
               <button id="editor-save-scene-as" type="button" role="menuitem" disabled>Save As…</button>
+              <button id="editor-save-prefab" type="button" role="menuitem" disabled>Save as Prefab</button>
             </div>
           </details>
         </div>
@@ -197,6 +198,18 @@
       <div class="editor-project-dialog-actions">
         <button type="button" data-scene-save-action="cancel">Cancel</button>
         <button type="button" data-scene-save-action="save">Save</button>
+      </div>
+    </dialog>
+    <dialog id="editor-save-prefab-dialog" class="editor-project-dialog" aria-labelledby="editor-save-prefab-title">
+      <h2 id="editor-save-prefab-title">Save as Prefab</h2>
+      <label class="editor-project-field">
+        Project path
+        <input data-role="prefab-save-path" type="text" autocomplete="off" spellcheck="false" />
+      </label>
+      <p data-role="prefab-save-message" aria-live="polite"></p>
+      <div class="editor-project-dialog-actions">
+        <button type="button" data-prefab-save-action="cancel">Cancel</button>
+        <button type="button" data-prefab-save-action="save">Save</button>
       </div>
     </dialog>
     <dialog id="editor-create-animation-dialog" class="editor-project-dialog" aria-labelledby="editor-create-animation-title">

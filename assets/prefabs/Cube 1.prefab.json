@@ -1,0 +1,61 @@
+{
+  "format": "astral-prefab",
+  "version": 1,
+  "rootEntityId": "82ca44b3-f3b9-44d6-a26b-e33f75fa291e",
+  "assets": [
+    "builtin:cube",
+    "material:dirt",
+    "material:grass",
+    "material:grass-top"
+  ],
+  "entities": [
+    {
+      "name": "Cube 1",
+      "id": "82ca44b3-f3b9-44d6-a26b-e33f75fa291e",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [
+              -0.8,
+              0,
+              0
+            ],
+            "rotation": [
+              0.6487280533406179,
+              -3.107576782539513,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "typeId": "angularVelocity",
+          "version": 1,
+          "data": {
+            "x": 0.6,
+            "y": 1,
+            "z": 0
+          }
+        },
+        {
+          "typeId": "meshRenderer",
+          "version": 1,
+          "data": {
+            "meshAssetId": "builtin:cube",
+            "materialsBySlot": {
+              "side": "material:grass",
+              "top": "material:grass-top",
+              "bottom": "material:dirt"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

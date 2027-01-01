@@ -3,6 +3,7 @@ import test from "node:test";
 import { AngularVelocity } from "../../src/components/angular-velocity.js";
 import { Camera } from "../../src/components/graphics/camera.js";
 import { MeshRenderer } from "../../src/components/graphics/mesh-renderer.js";
+import { Parent } from "../../src/components/parent.js";
 import { Transform } from "../../src/components/transform.js";
 import { CreateSceneComponentRegistry } from "../../src/components/register-scene-components.js";
 import { AssetHandle } from "../../src/core/assets/asset-handle.js";
@@ -10,11 +11,21 @@ import { Scene } from "../../src/core/scene/scene.js";
 import { CreateCubeMesh } from "../../src/graphics/primitives/cube.js";
 import { Material } from "../../src/graphics/material.js";
 import { EcsDocumentAdapter } from "../../src/serialization/adapters/ecs-document-adapter.js";
+import { ValidatePrefabDocument } from "../../src/serialization/prefab-document.js";
 
 const entityIds = {
     camera: "10203040-aaaa-4aaa-8aaa-102030405060",
     first: "20304050-bbbb-4bbb-9bbb-203040506070",
     inactive: "30405060-cccc-4ccc-accc-304050607080",
+};
+
+const prefabEntityIds = {
+    outer: "60708090-1111-4111-8111-607080901112",
+    root: "70809010-2222-4222-8222-708090102223",
+    child: "80901020-3333-4333-8333-809010203334",
+    grandchild: "90102030-4444-4444-8444-901020304445",
+    unrelated: "a0102030-5555-4555-8555-a01020305556",
+    unknown: "b0102030-6666-4666-8666-b01020306667",
 };
 
 function CreateLoadedHandle(assetId, asset) {
@@ -218,4 +229,162 @@ test("rejects a component registry without serialization", () => {
         () => new EcsDocumentAdapter({}),
         /requires a component serializer/,
     );
+});
+
+test("serializes a prefab subtree in pre-order without an active camera", () => {
+    const scene = new Scene("prefab-scene");
+    const rootTransform = new Transform();
+    rootTransform.position.Set(2, 3, 4);
+    const mesh = CreateCubeMesh();
+    const material = new Material({ bitmap: {} });
+    const meshHandle = CreateLoadedHandle("builtin:cube", mesh);
+    const materialHandle = CreateLoadedHandle("material:grass", material);
+    const materialsBySlot = Object.fromEntries(
+        mesh.Submeshes.map(({ materialSlot }) => [materialSlot, materialHandle]),
+    );
+
+    scene.EntityManager.CreateEntity(prefabEntityIds.outer, "Outer");
+    scene.EntityManager.AddComponent(
+        prefabEntityIds.outer,
+        Transform,
+        new Transform(),
+    );
+    scene.EntityManager.CreateEntity(prefabEntityIds.root, "Root");
+    scene.EntityManager.AddComponent(
+        prefabEntityIds.root,
+        Transform,
+        rootTransform,
+    );
+    scene.EntityManager.AddComponent(
+        prefabEntityIds.root,
+        Parent,
+        new Parent(prefabEntityIds.outer),
+    );
+    scene.EntityManager.AddComponent(
+        prefabEntityIds.root,
+        MeshRenderer,
+        new MeshRenderer(meshHandle, materialsBySlot),
+    );
+    scene.EntityManager.CreateEntity(prefabEntityIds.child, "Child");
+    scene.EntityManager.AddComponent(
+        prefabEntityIds.child,
+        Transform,
+        new Transform(),
+    );
+    scene.EntityManager.AddComponent(
+        prefabEntityIds.child,
+        Parent,
+        new Parent(prefabEntityIds.root),
+    );
+    scene.EntityManager.AddComponent(
+        prefabEntityIds.child,
+        MeshRenderer,
+        new MeshRenderer(meshHandle, materialsBySlot),
+    );
+    scene.EntityManager.SetEntityActive(prefabEntityIds.child, false);
+    scene.EntityManager.CreateEntity(
+        prefabEntityIds.grandchild,
+        "Grandchild",
+    );
+    scene.EntityManager.AddComponent(
+        prefabEntityIds.grandchild,
+        Transform,
+        new Transform(),
+    );
+    scene.EntityManager.AddComponent(
+        prefabEntityIds.grandchild,
+        Parent,
+        new Parent(prefabEntityIds.child),
+    );
+    scene.EntityManager.AddComponent(
+        prefabEntityIds.grandchild,
+        AngularVelocity,
+        new AngularVelocity(0, 1, 0),
+    );
+    scene.EntityManager.SetComponentEnabled(
+        prefabEntityIds.grandchild,
+        AngularVelocity,
+        false,
+    );
+    scene.EntityManager.CreateEntity(
+        prefabEntityIds.unrelated,
+        "Unrelated",
+    );
+    scene.EntityManager.AddComponent(
+        prefabEntityIds.unrelated,
+        Transform,
+        new Transform(),
+    );
+
+    try {
+        const adapter = new EcsDocumentAdapter(
+            CreateSceneComponentRegistry(),
+        );
+        const document = adapter.SerializePrefab(
+            scene,
+            prefabEntityIds.root,
+            { ResolveAssetId: (handle) => handle.AssetId },
+        );
+
+        assert.deepEqual(
+            document.entities.map(({ id }) => id),
+            [
+                prefabEntityIds.root,
+                prefabEntityIds.child,
+                prefabEntityIds.grandchild,
+            ],
+        );
+        assert.equal(
+            document.entities[0].components.some(
+                ({ typeId }) => typeId === "parent",
+            ),
+            false,
+        );
+        assert.equal(
+            document.entities[1].components.some(
+                ({ typeId }) => typeId === "parent",
+            ),
+            true,
+        );
+        assert.equal(
+            document.entities[2].components.some(
+                ({ typeId }) => typeId === "parent",
+            ),
+            true,
+        );
+        assert.deepEqual(
+            document.entities[0].components.find(
+                ({ typeId }) => typeId === "transform",
+            ).data.position,
+            [2, 3, 4],
+        );
+        assert.equal(document.entities[1].active, false);
+        assert.equal(
+            document.entities[2].components.find(
+                ({ typeId }) => typeId === "angularVelocity",
+            ).enabled,
+            false,
+        );
+        assert.deepEqual(document.assets, [
+            "builtin:cube",
+            "material:grass",
+        ]);
+        assert.deepEqual(
+            ValidatePrefabDocument(document),
+            new Set([
+                prefabEntityIds.root,
+                prefabEntityIds.child,
+                prefabEntityIds.grandchild,
+            ]),
+        );
+        assert.throws(
+            () => adapter.SerializePrefab(scene, prefabEntityIds.unknown),
+            {
+                name: "RangeError",
+                message: `Entity ${prefabEntityIds.unknown} does not exist.`,
+            },
+        );
+    } finally {
+        scene.Dispose();
+    }
 });

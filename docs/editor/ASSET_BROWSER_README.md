@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`AssetBrowserPanel` provides a read-only browser for files and folders under the project `assets/` directory. The `/api/assets` handler lists disk entries, and `AssetCatalog` supplies catalog metadata for project files. The browser does not modify files or list built-in engine assets. See [Asset Registry](../core/ASSET_REGISTRY_README.md) and [Editor Panels](PANELS_README.md) for context.
+`AssetBrowserPanel` provides a browser for files and folders under the project `assets/` directory. The `/api/assets` handler lists disk entries, and `AssetCatalog` supplies catalog metadata for project files. The browser does not edit files or list built-in engine assets. It can place a prefab in the active scene. See [Asset Registry](../core/ASSET_REGISTRY_README.md), [Editor Panels](PANELS_README.md), and [Prefabs](PREFABS_README.md) for context.
 
 ## Main parts and responsibilities
 
@@ -16,6 +16,8 @@
 | `AssetBrowserDirectoryState._RefreshPaths()` | Refreshes expanded folders in parallel by depth, with parents before children |
 | `AssetBrowserDirectoryState.Dispose()` | Invalidates pending results when the panel closes |
 | `AssetBrowserPanel._GetCatalogAssetIds()` | Finds catalog IDs that refer to a project file |
+| `AssetBrowserPanel({ prefabPlacement })` | Connects optional prefab placement actions to the details pane |
+| `AssetBrowserDetailsView` | Shows the Place in Active Scene button for a selected prefab |
 | `AssetBrowserView.Render()` / `RenderBreadcrumbs()` / `RenderDetails()` | Renders browser state, selection, paths, and file details |
 | `AssetBrowserView` scene-entry handlers | Opens scene files through the editor callback |
 | `EditorSceneWorkspace` | Opens and activates scene documents |
@@ -51,7 +53,7 @@
 - `name` - File or folder name
 - `relativePath` - Path relative to `assets/`, using `/` separators
 - `kind` - `file` or `directory`
-- `type` - File type inferred from its extension; directories use `folder`
+- `type` - File type inferred from its extension; `.prefab.json` files use `prefab`; directories use `folder`
 - `sizeBytes` - File size in bytes; directories use `null`
 
 ## Dock and layout
@@ -77,9 +79,19 @@
 - The tree disclosure button expands or collapses a folder
 - Name search matches file and folder names in the selected folder without case sensitivity
 - The type filter applies to files; folders remain visible
-- Supported categories include images, audio, GLB models, other 3D models, scenes, data, shaders, and other files
+- Supported categories include images, audio, GLB models, other 3D models, scenes, prefabs, data, shaders, and other files
 - `.glb` files use the `glb` type; other supported model formats use `model`
 - `.scene.json` and `.editor-scene.json` files use the `scene` type
+
+## Prefab placement
+
+| Item | Behaviour |
+| --- | --- |
+| `ASSET_FILE_TYPE_OPTIONS` | Includes the `prefab` type with the `Prefabs` filter label |
+| `prefabPlacement` option | Accepts an object with `GetPlaceBlockMessage()`, `PlacePrefab(path)`, and `Subscribe(listener)` |
+| Place in Active Scene button | Appears in the details pane for a selected prefab when `prefabPlacement` is supplied; its disabled state and title use the current block message |
+
+The button places an unlinked copy at the root of the active scene. See [Prefabs](PREFABS_README.md) for save, placement, and limit details.
 
 ## Refresh and errors
 
@@ -117,7 +129,7 @@
 
 ## Current scope
 
-- The browser is read-only; it does not create, edit, move, delete, or import files
+- The browser does not create, edit, move, delete, or import files. Place in Active Scene adds prefab entities to the active scene
 - Search covers only the selected folder
 - The browser does not watch the file system
 - Only image files receive visual previews
@@ -129,6 +141,11 @@
 - `src/editor/panels/asset-browser/asset-browser-directory-state.js`
 - `src/editor/panels/asset-browser/asset-browser-view.js`
 - `src/editor/panels/asset-browser/asset-browser-model.js`
+- `src/editor/panels/asset-browser/asset-browser-details-view.js`
+- `src/editor/prefabs/editor-prefab-controller.js`
+- `src/editor/scene/scene-authoring-controller.js`
+- `src/serialization/prefab-document.js`
+- `server/project-json-api.cjs`
 - `src/editor/shared/asset-file-url.js`
 - `src/editor/scene/editor-scene-workspace.js`
 - `src/editor/documents/editor-document-workspace.js`

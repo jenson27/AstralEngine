@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The serialization layer converts registered JavaScript objects to versioned records and validates JSON-compatible values. `ComponentRegistry` applies those codecs to ECS components, and `EcsDocumentAdapter` creates a scene document from a live scene. It does not write files or fetch scene data; `SceneLoader` handles loading. See [Scene Management](../core/SCENE_MANAGEMENT_README.md).
+The serialization layer converts registered JavaScript objects to versioned records and validates JSON-compatible values. `ComponentRegistry` applies those codecs to ECS components, and `EcsDocumentAdapter` creates scene and prefab documents from a live scene. It does not write files or fetch scene data; `SceneLoader` handles loading. See [Scene Management](../core/SCENE_MANAGEMENT_README.md).
 
 ## Main parts and responsibilities
 
@@ -12,6 +12,9 @@ The serialization layer converts registered JavaScript objects to versioned reco
 | `ComponentRegistry` | Restricts the type registry to registered scene components |
 | `SerializationContext` | Provides named services to serializers and deserializers |
 | `EcsDocumentAdapter` | Serializes a live scene into a version 1 scene object |
+| `EcsDocumentAdapter.SerializePrefab()` | Serializes an entity subtree into a version 1 prefab document |
+| `ValidatePrefabDocument()` | Validates prefab fields, entities, parent links, and asset references |
+| `CreatePrefabInstance()` | Creates new entity UUIDs and rewrites prefab parent links |
 | `JsonFormat` | Parses JSON and encodes only values that JSON can represent without loss |
 | `CreateSceneComponentRegistry()` | Registers the engine's built-in scene component codecs |
 | `RegisterCoreComponents()` / `RegisterPhysicsComponents()` / `RegisterGraphicsComponents()` | Register the core, physics, and graphics codecs, called in that order |
@@ -70,6 +73,16 @@ The serialization layer converts registered JavaScript objects to versioned reco
 - Parent relationships serialize through the `parent` component's `parentEntityId`
 - `SceneLoader` validates the document's format, component records, camera, asset references, and parent graph when loading
 
+## Prefab document
+
+`EcsDocumentAdapter.SerializePrefab(scene, rootEntityId, context)` serializes the selected root and its descendants in pre-order. It uses the scene entity record shape, removes the root’s `parent` component, and collects the sorted asset IDs referenced by the subtree. It keeps inactive entities and disabled component records.
+
+The document has `format: "astral-prefab"`, `version: 1`, `rootEntityId`, `assets`, and `entities`. It does not contain a scene name or active camera ID.
+
+`ValidatePrefabDocument(data)` checks the format and version, asset list, non-empty entity list, entity records, root UUID, parent relationships, and asset references. It requires the root record to exist and have no parent. Every other entity must be a descendant of that root. It returns the set of source entity UUIDs.
+
+`CreatePrefabInstance(data)` validates the document, clones its entity records, gives every entity a new unique UUID, and rewrites parent UUIDs to the new IDs. It returns the new `rootEntityId` and `entities`.
+
 ## Built-in component records
 
 `CreateSceneComponentRegistry()` registers these version 1 component IDs:
@@ -119,6 +132,8 @@ The serialization layer converts registered JavaScript objects to versioned reco
 - `src/serialization/serialization-context.js`
 - `src/serialization/json-format.js`
 - `src/serialization/adapters/ecs-document-adapter.js`
+- `src/serialization/prefab-document.js`
+- `src/editor/scene/scene-authoring-controller.js`
 - `src/core/ecs/component-registry.js`
 - `src/components/register-scene-components.js`
 - `src/components/registrations/core-component-registrations.js`

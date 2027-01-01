@@ -1,6 +1,7 @@
 import { Parent } from "../../components/parent.js";
 import { Transform } from "../../components/transform.js";
 import { Vector3 } from "../../math/vector3.js";
+import { CreatePrefabInstance } from "../../serialization/prefab-document.js";
 import { EditorTransformDragSession } from "./editor-transform-drag-session.js";
 import {
     ComputeParentWorldInto,
@@ -13,6 +14,7 @@ export class EditorSceneAuthoringController {
         selection,
         history,
         componentCatalog,
+        componentRegistry = null,
         getAssetMetadata = null,
         assetTracker = null,
     }) {
@@ -22,6 +24,8 @@ export class EditorSceneAuthoringController {
             !history ||
             !componentCatalog ||
             typeof componentCatalog.GetAssetIdsForComponent !== "function" ||
+            (componentRegistry !== null &&
+                typeof componentRegistry.DeserializeComponent !== "function") ||
             (getAssetMetadata !== null && typeof getAssetMetadata !== "function") ||
             (assetTracker !== null && typeof assetTracker.Refresh !== "function")
         ) {
@@ -34,6 +38,7 @@ export class EditorSceneAuthoringController {
         this._selection = selection;
         this._history = history;
         this._componentCatalog = componentCatalog;
+        this._componentRegistry = componentRegistry;
         this._getAssetMetadata = getAssetMetadata;
         this._assetTracker = assetTracker;
         this._pendingOperations = 0;
@@ -197,6 +202,135 @@ export class EditorSceneAuthoringController {
                     component,
                 ),
             });
+        } finally {
+            this._pendingOperations -= 1;
+            this._assetTracker?.Refresh();
+        }
+    }
+
+    async PlacePrefab(scene, prefabData) {
+        this._PrepareEdit(scene);
+        if (!this._componentRegistry) {
+            throw new Error("Prefab placement requires a component registry.");
+        }
+
+        const instance = CreatePrefabInstance(prefabData);
+        this._pendingOperations += 1;
+        try {
+            const acquiredHandles = await Promise.all(
+                prefabData.assets.map((assetId) =>
+                    this._sceneManager.AcquireAssetHandle(assetId),
+                ),
+            );
+            const assetHandlesById = new Map(
+                prefabData.assets.map((assetId, index) => [
+                    assetId,
+                    acquiredHandles[index],
+                ]),
+            );
+
+            if (scene !== this._sceneManager.ActiveScene) {
+                throw new Error("Scene changed before the prefab was placed.");
+            }
+
+            const services = {
+                ResolveAssetHandle: (assetId, expectedTypeId) => {
+                    if (!assetHandlesById.has(assetId)) {
+                        throw new Error(
+                            `Prefab asset "${assetId}" is not listed in prefab assets.`,
+                        );
+                    }
+
+                    const metadata = this._getAssetMetadata?.();
+                    if (typeof metadata?.GetRequired === "function") {
+                        const descriptor = metadata.GetRequired(assetId);
+                        if (descriptor.typeId !== expectedTypeId) {
+                            throw new TypeError(
+                                `Asset "${assetId}" must have type "${expectedTypeId}".`,
+                            );
+                        }
+                    }
+
+                    return assetHandlesById.get(assetId);
+                },
+            };
+            const snapshots = instance.entities.map((entity) => {
+                const parentRecord = entity.components.find(
+                    ({ typeId }) => typeId === "parent",
+                );
+                const components = [];
+                for (const record of entity.components) {
+                    if (record.typeId === "parent") {
+                        continue;
+                    }
+
+                    try {
+                        const { componentType, component } =
+                            this._componentRegistry.DeserializeComponent(
+                                record,
+                                services,
+                            );
+                        components.push({
+                            componentType,
+                            component,
+                            isEnabled: record.enabled !== false,
+                        });
+                    } catch (error) {
+                        throw new Error(
+                            `Failed to load component "${record.typeId}" for prefab entity "${entity.name ?? "Entity"}".`,
+                            { cause: error },
+                        );
+                    }
+                }
+
+                return {
+                    entityId: entity.id,
+                    name: entity.name ?? "Entity",
+                    isActive: entity.active !== false,
+                    parentEntityId:
+                        parentRecord?.data?.parentEntityId ?? null,
+                    components,
+                };
+            });
+            const rootSnapshot = snapshots.find(
+                ({ entityId }) => entityId === instance.rootEntityId,
+            );
+            const subtreeEntityIds = new Set(
+                snapshots.map(({ entityId }) => entityId),
+            );
+
+            this._RestoreEntitySubtree(scene, snapshots);
+            this._history.RecordApplied({
+                scene,
+                label: `Place ${rootSnapshot.name}`,
+                undo: () => {
+                    this._RequireNoPendingDestruction(scene, snapshots);
+                    if (!scene.DestroyEntity(instance.rootEntityId)) {
+                        throw new Error(
+                            "This entity hierarchy is already being deleted.",
+                        );
+                    }
+                    this._ClearSubtreeSelection(scene, subtreeEntityIds);
+                },
+                redo: () => {
+                    this._RequireNoPendingDestruction(scene, snapshots);
+                    this._RestoreEntitySubtree(scene, snapshots);
+                    this._selection.Select(scene, instance.rootEntityId);
+                },
+                retainedAssetIds: snapshots.flatMap((snapshot) =>
+                    snapshot.components.flatMap(
+                        ({ componentType, component }) =>
+                            this._GetComponentAssetIds(
+                                scene,
+                                snapshot.entityId,
+                                componentType,
+                                component,
+                            ),
+                    ),
+                ),
+            });
+            this._selection.Select(scene, instance.rootEntityId);
+            return instance.rootEntityId;
         } finally {
             this._pendingOperations -= 1;
             this._assetTracker?.Refresh();
