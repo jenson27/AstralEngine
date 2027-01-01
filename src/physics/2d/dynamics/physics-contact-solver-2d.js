@@ -99,20 +99,23 @@ function PrepareContactConstraintPoints2D(constraint, manifold, warmStartScale) 
         point.totalNormalImpulse = 0;
         point.restitutionImpulse = 0;
         point.relativeVelocity = GetRelativeNormalVelocity(constraint, point);
+        manifoldPoint.normalVelocity = point.relativeVelocity;
     }
 }
 
 export function PrepareContactConstraints2D(
     contacts,
-    bodies,
+    awakeBodies,
     pool,
     contactSoftness,
     staticSoftness,
     enableWarmStarting,
+    preparation,
 ) {
     EnsureContactConstraintPool2D(pool, contacts.length);
     const warmStartScale = enableWarmStarting ? 1 : 0;
     let constraintCount = 0;
+    preparation.anyRestitution = false;
 
     for (let contactIndex = 0; contactIndex < contacts.length; contactIndex += 1) {
         const contact = contacts[contactIndex];
@@ -120,8 +123,8 @@ export function PrepareContactConstraints2D(
             continue;
         }
 
-        const bodyA = GetAwakeBody(contact.bodyA, bodies);
-        const bodyB = GetAwakeBody(contact.bodyB, bodies);
+        const bodyA = GetAwakeBody(contact.bodyA, awakeBodies);
+        const bodyB = GetAwakeBody(contact.bodyB, awakeBodies);
         if (bodyA?.bodyType !== "dynamic" && bodyB?.bodyType !== "dynamic") {
             continue;
         }
@@ -134,6 +137,9 @@ export function PrepareContactConstraints2D(
         constraint.normal.y = manifold.normal.y;
         constraint.friction = contact.friction;
         constraint.restitution = contact.restitution;
+        if (constraint.restitution > 0) {
+            preparation.anyRestitution = true;
+        }
         constraint.softness = bodyA === null || bodyB === null ? staticSoftness : contactSoftness;
         constraint.pointCount = manifold.pointCount;
         constraint.inverseMassA = bodyA === null ? 0 : bodyA.inverseMass;
@@ -149,13 +155,13 @@ export function PrepareContactConstraints2D(
     return constraintCount;
 }
 
-function GetAwakeBody(body, bodies) {
+function GetAwakeBody(body, awakeBodies) {
     if (
         body === null ||
         body === undefined ||
         body.isAwake === false ||
         body.bodyType === "static" ||
-        bodies.indexOf(body) < 0
+        !awakeBodies.has(body)
     ) {
         return null;
     }
@@ -221,7 +227,6 @@ export function SolveContactConstraints2D(
     pool,
     constraintCount,
     inverseH,
-    contactSpeed,
 ) {
     for (let constraintIndex = 0; constraintIndex < constraintCount; constraintIndex += 1) {
         const constraint = pool[constraintIndex];
@@ -229,14 +234,7 @@ export function SolveContactConstraints2D(
         for (let pointIndex = 0; pointIndex < constraint.pointCount; pointIndex += 1) {
             const point = constraint.points[pointIndex];
             const separation = GetCurrentSeparation(constraint, point);
-            const velocityBias = separation > 0
-                ? separation * inverseH
-                : Math.max(
-                    constraint.softness.massScale *
-                        constraint.softness.biasRate *
-                        separation,
-                    -contactSpeed,
-                );
+            const velocityBias = separation > 0 ? separation * inverseH : 0;
             const relativeVelocity = GetRelativeNormalVelocity(constraint, point);
             const impulse = Math.max(
                 -point.normalMass * (relativeVelocity + velocityBias),

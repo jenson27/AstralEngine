@@ -377,3 +377,46 @@ test("sleep time advances only when body motion is below its threshold", () => {
     solver.Step([body], [], settings, deltaTime);
     assert.equal(body.sleepTime, 0);
 });
+
+test("a falling circle records its normal velocity before solving", () => {
+    const solver = CreateSolver2D();
+    const ground = CreateStaticGround();
+    const deltaTime = 1 / 60;
+    const body = CreateBody({
+        center: { x: 0, y: 0.5 + 2 * deltaTime },
+        transform: { p: { x: 0, y: 0.5 + 2 * deltaTime }, q: { c: 1, s: 0 } },
+        linearVelocity: { x: 0, y: -2 },
+    });
+    const settings = {
+        ...DefaultWorldSettings2D,
+        gravity: { x: 0, y: 0 },
+        enableSleep: false,
+    };
+    solver.Step([body], [], settings, deltaTime);
+    const contact = CreateGroundContact(ground, body, 0);
+    UpdateCircleGroundManifold(contact, 0, 0.5);
+    assert.ok(Math.abs(body.center.y - 0.5) < 1e-12);
+    const expected = (body.linearVelocity.x - ground.linearVelocity.x) * contact.manifold.normal.x +
+        (body.linearVelocity.y - ground.linearVelocity.y) * contact.manifold.normal.y;
+
+    solver.Step([body], [contact], settings, deltaTime);
+
+    assert.equal(contact.manifold.points[0].normalVelocity, expected);
+});
+
+test("a freely spinning body keeps a unit rotation", () => {
+    const solver = CreateSolver2D();
+    const body = CreateBody({ angularVelocity: 10 });
+    const settings = {
+        ...DefaultWorldSettings2D,
+        gravity: { x: 0, y: 0 },
+        enableSleep: false,
+    };
+
+    for (let step = 0; step < 20000; step += 1) {
+        solver.Step([body], [], settings, 1 / 60);
+    }
+
+    const { c, s } = body.transform.q;
+    assert.ok(Math.abs(c * c + s * s - 1) <= 1e-14);
+});
