@@ -1,6 +1,10 @@
+// Portions ported from Box2D v3.2.0 (https://github.com/erincatto/box2d).
+// Copyright (c) Erin Catto. MIT License. See THIRD_PARTY_NOTICES.md.
+
 import { ReadVector2Array } from "../../math/vector-input.js";
 import {
     DefaultFriction2D,
+    LinearSlop2D,
     MaxPolygonVertices2D,
 } from "./physics-constants-2d.js";
 import { ComputeHull2D } from "./shapes/physics-hull-2d.js";
@@ -50,7 +54,9 @@ function ValidateRadius(shape, index, positive) {
 }
 
 function ValidateDifferentPoints(pointA, pointB, message) {
-    if (pointA[0] === pointB[0] && pointA[1] === pointB[1]) {
+    const x = pointA[0] - pointB[0];
+    const y = pointA[1] - pointB[1];
+    if (x * x + y * y <= LinearSlop2D * LinearSlop2D) {
         throw new RangeError(message);
     }
 }
@@ -131,7 +137,7 @@ function ValidateShapeFields(shape, index) {
         ValidateDifferentPoints(
             center1,
             center2,
-            `Collider shape ${index} capsule centers must be different points.`,
+            `Collider shape ${index} capsule centers must be more than ${LinearSlop2D} m apart.`,
         );
         ValidateRadius(shape, index, true);
         return;
@@ -160,7 +166,7 @@ function ValidateShapeFields(shape, index) {
         ValidateRadius(shape, index, false);
         if (ComputeHull2D(vertices).count === 0) {
             throw new RangeError(
-                "Polygon collider vertices must form a valid convex hull.",
+                `Collider shape ${index} polygon vertices must form a valid convex hull.`,
             );
         }
         return;
@@ -171,7 +177,7 @@ function ValidateShapeFields(shape, index) {
     ValidateDifferentPoints(
         point1,
         point2,
-        `Collider shape ${index} segment points must be different.`,
+        `Collider shape ${index} segment points must be more than ${LinearSlop2D} m apart.`,
     );
 }
 

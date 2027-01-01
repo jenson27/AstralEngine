@@ -424,3 +424,19 @@ test("editor catalog registers 2D physics and blocks 2D and 3D conflicts", async
         assert.equal(addableIds().includes("characterController3D"), false);
     }
 });
+
+test("Collider Set 2D rejects collinear polygon edits without changing shapes", async () => {
+    const component = new ColliderSet2D([{
+        shape: "polygon", vertices: [[0, 0], [1, 0], [0, 1]], radius: 0,
+    }]);
+    const before = component.shapes;
+
+    await assert.rejects(
+        ApplyCollider(component, "colliderSet2D.shapes.0.vertices.2.1", "0"),
+        {
+            name: "RangeError",
+            message: "Collider shape 0 polygon vertices must form a valid convex hull.",
+        },
+    );
+    assert.strictEqual(component.shapes, before);
+});

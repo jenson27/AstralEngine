@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { ColliderSet2D } from "../../../src/components/collider-set-2d.js";
 import { ValidatePhysicsBody2DSettings } from "../../../src/physics/2d/physics-body-rules-2d.js";
 import {
     NormalizeColliderShape2D,
@@ -68,7 +69,7 @@ test("validates supported collider shapes and their dimensions", () => {
     );
     assert.throws(
         () => ValidateColliderShape2D({ shape: "capsule", center1: [1, 1], center2: [1, 1], radius: 1 }, 0),
-        /Collider shape 0 capsule centers must be different points\./,
+        /Collider shape 0 capsule centers must be more than 0.005 m apart\./,
     );
     assert.throws(
         () => ValidateColliderShape2D({ shape: "box", halfExtents: [1, 0], radius: 0 }, 0),
@@ -80,7 +81,7 @@ test("validates supported collider shapes and their dimensions", () => {
     );
     assert.throws(
         () => ValidateColliderShape2D({ shape: "segment", point1: [0, 0], point2: [0, 0] }, 0),
-        /Collider shape 0 segment points must be different\./,
+        /Collider shape 0 segment points must be more than 0.005 m apart\./,
     );
 });
 
@@ -162,4 +163,42 @@ test("normalizes every collider type without adding unrelated shape fields", () 
     assert.deepEqual(NormalizeColliderShape2D({
         shape: "segment", point1: [0, 0], point2: [1, 0],
     }).point2, [1, 0]);
+});
+
+test("capsule centers must be farther apart than the linear slop", () => {
+    const create = (distance) => new ColliderSet2D([{
+        shape: "capsule", center1: [0, 0], center2: [distance, 0], radius: 1,
+    }]);
+
+    for (const distance of [0.004, 0.005]) {
+        assert.throws(() => create(distance), {
+            name: "RangeError",
+            message: "Collider shape 0 capsule centers must be more than 0.005 m apart.",
+        });
+    }
+    assert.doesNotThrow(() => create(0.006));
+});
+
+test("segment points must be farther apart than the linear slop", () => {
+    const create = (distance) => new ColliderSet2D([{
+        shape: "segment", point1: [0, 0], point2: [distance, 0],
+    }]);
+
+    for (const distance of [0.004, 0.005]) {
+        assert.throws(() => create(distance), {
+            name: "RangeError",
+            message: "Collider shape 0 segment points must be more than 0.005 m apart.",
+        });
+    }
+    assert.doesNotThrow(() => create(0.006));
+});
+
+test("invalid polygon hulls identify the collider shape", () => {
+    assert.throws(() => new ColliderSet2D([
+        { shape: "circle", radius: 1 },
+        { shape: "polygon", vertices: [[0, 0], [1, 0], [2, 0]], radius: 0 },
+    ]), {
+        name: "RangeError",
+        message: "Collider shape 1 polygon vertices must form a valid convex hull.",
+    });
 });
