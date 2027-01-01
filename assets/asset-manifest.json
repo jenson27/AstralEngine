@@ -184,6 +184,54 @@
             "dependencies": []
         },
         {
+            "id": "model:box-animated",
+            "typeId": "model",
+            "loaderId": "gltf:glb",
+            "source": {
+                "kind": "glb",
+                "url": "/assets/models/BoxAnimated.glb",
+                "importScale": 1
+            },
+            "version": 1,
+            "dependencies": []
+        },
+        {
+            "id": "model:interpolation-test",
+            "typeId": "model",
+            "loaderId": "gltf:glb",
+            "source": {
+                "kind": "glb",
+                "url": "/assets/models/InterpolationTest.glb",
+                "importScale": 0.2
+            },
+            "version": 1,
+            "dependencies": []
+        },
+        {
+            "id": "model:rigged-simple",
+            "typeId": "model",
+            "loaderId": "gltf:glb",
+            "source": {
+                "kind": "glb",
+                "url": "/assets/models/RiggedSimple.glb",
+                "importScale": 0.15
+            },
+            "version": 1,
+            "dependencies": []
+        },
+        {
+            "id": "model:fox",
+            "typeId": "model",
+            "loaderId": "gltf:glb",
+            "source": {
+                "kind": "glb",
+                "url": "/assets/models/Fox.glb",
+                "importScale": 0.02
+            },
+            "version": 1,
+            "dependencies": []
+        },
+        {
             "id": "model:monokuma",
             "typeId": "model",
             "loaderId": "gltf:glb",

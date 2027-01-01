@@ -5,6 +5,7 @@ import { Camera } from "../components/graphics/camera.js";
 import { DirectionalLight } from "../components/graphics/directional-light.js";
 import { MeshRenderer } from "../components/graphics/mesh-renderer.js";
 import { ModelRenderer } from "../components/graphics/model-renderer.js";
+import { ModelAnimator } from "../components/graphics/model-animator.js";
 import { SpriteRenderer } from "../components/graphics/sprite-renderer.js";
 import { SpriteAnimator } from "../components/graphics/sprite-animator.js";
 import {
@@ -43,6 +44,16 @@ function AppendModelRenderItems(scene, entityManager, renderItems, profiler) {
             entityId,
             ModelRenderer,
         );
+        const modelAnimator = entityManager.GetComponent(
+            entityId,
+            ModelAnimator,
+        );
+        const pose =
+            modelAnimator &&
+            entityManager.IsComponentEnabled(entityId, ModelAnimator)
+                ? modelAnimator.Pose
+                : null;
+        const model = modelRenderer.Model;
 
         const profilerScope =
             profiler?.BeginScope(
@@ -50,17 +61,30 @@ function AppendModelRenderItems(scene, entityManager, renderItems, profiler) {
                 "asset",
             ) ?? null;
         try {
-            for (const primitive of modelRenderer.Model.Primitives) {
-                const modelMatrix = new Matrix4();
-                transform.WorldMatrix.MultiplyInto(
-                    primitive.transform,
-                    modelMatrix,
-                );
-                renderItems.push({
+            for (const primitive of model.Primitives) {
+                const isSkinned = primitive.skinIndex !== null;
+                let modelMatrix = transform.WorldMatrix;
+                if (!isSkinned) {
+                    modelMatrix = new Matrix4();
+                    transform.WorldMatrix.MultiplyInto(
+                        pose === null
+                            ? primitive.transform
+                            : pose.GetNodeMatrix(primitive.nodeIndex),
+                        modelMatrix,
+                    );
+                }
+
+                const renderItem = {
                     mesh: primitive.mesh,
                     materialsBySlot: { default: primitive.material },
                     modelMatrix,
-                });
+                };
+                if (isSkinned) {
+                    renderItem.jointMatrices = (
+                        pose ?? model.RestPose
+                    ).GetJointMatrices(primitive.skinIndex);
+                }
+                renderItems.push(renderItem);
             }
         } finally {
             profiler?.EndScope(profilerScope);

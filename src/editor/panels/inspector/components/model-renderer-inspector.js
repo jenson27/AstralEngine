@@ -47,6 +47,7 @@ function RestoreInput({ component, input }) {
 export const ModelRendererInspector = {
     title: "Model Renderer",
     fieldPrefix: "modelRenderer.",
+    refreshOnChange: [MODEL_FIELD_ID],
     render: Render,
     prepareApply: PrepareApply,
     capture: ({ component }) => component.ModelHandle,

@@ -85,6 +85,25 @@ export class WebGpuResourceCache {
         const colors = mesh.GetColors();
         const indices = mesh.GetIndices();
         const vertexData = new Float32Array(mesh.VertexCount * 14);
+        let skinnedVertexData = null;
+
+        if (mesh.IsSkinned) {
+            const joints = mesh.GetJoints();
+            const weights = mesh.GetWeights();
+            const interleaved = new ArrayBuffer(mesh.VertexCount * 24);
+            const jointValues = new Uint16Array(interleaved);
+            const weightValues = new Float32Array(interleaved);
+
+            for (let index = 0; index < mesh.VertexCount; index += 1) {
+                for (let component = 0; component < 4; component += 1) {
+                    jointValues[index * 12 + component] =
+                        joints[index * 4 + component];
+                    weightValues[index * 6 + component + 2] =
+                        weights[index * 4 + component];
+                }
+            }
+            skinnedVertexData = new Uint8Array(interleaved);
+        }
 
         for (let index = 0; index < mesh.VertexCount; index += 1) {
             vertexData.set(
@@ -102,6 +121,8 @@ export class WebGpuResourceCache {
 
         let vertexBuffer = null;
         let vertexMemoryToken = null;
+        let skinnedVertexBuffer = null;
+        let skinnedVertexMemoryToken = null;
         let indexBuffer = null;
         let indexMemoryToken = null;
         try {
@@ -115,6 +136,23 @@ export class WebGpuResourceCache {
                 "GPUBuffer",
                 vertexData.byteLength,
             );
+
+            if (skinnedVertexData) {
+                skinnedVertexBuffer = this._device.createBuffer({
+                    size: skinnedVertexData.byteLength,
+                    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+                });
+                this._device.queue.writeBuffer(
+                    skinnedVertexBuffer,
+                    0,
+                    skinnedVertexData,
+                );
+                skinnedVertexMemoryToken = this._trackGpuResource(
+                    "Mesh skin vertex buffer",
+                    "GPUBuffer",
+                    skinnedVertexData.byteLength,
+                );
+            }
 
             if (indices) {
                 indexBuffer = this._device.createBuffer({
@@ -130,6 +168,10 @@ export class WebGpuResourceCache {
             }
         } catch (error) {
             this._destroyGpuResource(indexBuffer, indexMemoryToken);
+            this._destroyGpuResource(
+                skinnedVertexBuffer,
+                skinnedVertexMemoryToken,
+            );
             this._destroyGpuResource(vertexBuffer, vertexMemoryToken);
             throw error;
         }
@@ -137,6 +179,8 @@ export class WebGpuResourceCache {
         return {
             vertexBuffer,
             memoryToken: vertexMemoryToken,
+            skinnedVertexBuffer,
+            skinnedVertexMemoryToken,
             indexBuffer,
             indexMemoryToken,
             indexFormat: indices instanceof Uint16Array ? "uint16" : "uint32",
@@ -399,6 +443,10 @@ export class WebGpuResourceCache {
                     meshResource.memoryToken,
                 );
                 this._destroyGpuResource(
+                    meshResource.skinnedVertexBuffer,
+                    meshResource.skinnedVertexMemoryToken,
+                );
+                this._destroyGpuResource(
                     meshResource.indexBuffer,
                     meshResource.indexMemoryToken,
                 );
@@ -459,6 +507,10 @@ export class WebGpuResourceCache {
             this._destroyGpuResource(
                 meshResource.vertexBuffer,
                 meshResource.memoryToken,
+            );
+            this._destroyGpuResource(
+                meshResource.skinnedVertexBuffer,
+                meshResource.skinnedVertexMemoryToken,
             );
             this._destroyGpuResource(
                 meshResource.indexBuffer,

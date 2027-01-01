@@ -17,6 +17,7 @@ const COMPONENT_COUNTS = Object.freeze({
     VEC2: 2,
     VEC3: 3,
     VEC4: 4,
+    MAT4: 16,
 });
 
 function ReadComponent(dataView, componentType, byteOffset) {
@@ -165,8 +166,6 @@ function ReadAccessorLayout(document, buffers, accessorIndex, label) {
             values,
             label,
         );
-    } else if (accessor.bufferView === undefined) {
-        throw new Error(`${label} accessor has no bufferView or sparse values.`);
     }
 
     if (!values.every(Number.isFinite)) {
@@ -403,4 +402,71 @@ export function ReadIndices(document, buffers, accessorIndex, vertexCount) {
         indices[index] = values[index];
     }
     return vertexCount <= 0x10000 ? Uint16Array.from(indices) : indices;
+}
+
+export function ReadAnimationTimes(document, buffers, accessorIndex) {
+    const { accessor, values } = ReadAccessorLayout(document, buffers, accessorIndex, "Animation input");
+    if (accessor.type !== "SCALAR" || accessor.componentType !== 5126 || accessor.normalized) {
+        throw new TypeError("Animation input must use scalar floats.");
+    }
+    return Float32Array.from(values);
+}
+
+export function ReadAnimationValues(document, buffers, accessorIndex, path) {
+    const { accessor, values } = ReadAccessorLayout(document, buffers, accessorIndex, "Animation output");
+    const rotation = path === "rotation";
+    const validFormat = accessor.componentType === 5126
+        ? !accessor.normalized
+        : rotation && [5120, 5121, 5122, 5123].includes(accessor.componentType) && accessor.normalized === true;
+    if (accessor.type !== (rotation ? "VEC4" : "VEC3") || !validFormat) {
+        throw new TypeError("Animation output uses an unsupported type or component format.");
+    }
+    return Float32Array.from(values);
+}
+
+export function ReadMatrices(document, buffers, accessorIndex) {
+    const { accessor, values } = ReadAccessorLayout(
+        document,
+        buffers,
+        accessorIndex,
+        "Inverse bind matrices",
+    );
+    if (accessor.type !== "MAT4" || accessor.componentType !== 5126 || accessor.normalized) {
+        throw new TypeError("Inverse bind matrices must use MAT4 floats.");
+    }
+    return Float32Array.from(values);
+}
+
+export function ReadJoints(document, buffers, accessorIndex, vertexCount) {
+    const { accessor, values } = ReadAccessorLayout(
+        document,
+        buffers,
+        accessorIndex,
+        "JOINTS_0",
+    );
+    if (
+        accessor.type !== "VEC4" ||
+        accessor.count !== vertexCount ||
+        ![5121, 5123].includes(accessor.componentType) ||
+        accessor.normalized
+    ) {
+        throw new TypeError("JOINTS_0 must use unnormalized unsigned byte or short VEC4 values matching POSITION.");
+    }
+    return Uint16Array.from(values);
+}
+
+export function ReadWeights(document, buffers, accessorIndex, vertexCount) {
+    const { accessor, values } = ReadAccessorLayout(
+        document,
+        buffers,
+        accessorIndex,
+        "WEIGHTS_0",
+    );
+    const validFormat = accessor.componentType === 5126
+        ? !accessor.normalized
+        : [5121, 5123].includes(accessor.componentType) && accessor.normalized === true;
+    if (accessor.type !== "VEC4" || accessor.count !== vertexCount || !validFormat) {
+        throw new TypeError("WEIGHTS_0 must use float or normalized unsigned byte or short VEC4 values matching POSITION.");
+    }
+    return Float32Array.from(values);
 }

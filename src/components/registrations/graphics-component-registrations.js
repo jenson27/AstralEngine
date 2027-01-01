@@ -11,6 +11,7 @@ export function RegisterGraphicsComponents(
     const DirectionalLight =
         sceneComponentMetadata.DirectionalLight.componentType;
     const MeshRenderer = sceneComponentMetadata.MeshRenderer.componentType;
+    const ModelAnimator = sceneComponentMetadata.ModelAnimator.componentType;
     const ModelRenderer = sceneComponentMetadata.ModelRenderer.componentType;
     const SpriteRenderer = sceneComponentMetadata.SpriteRenderer.componentType;
     const SpriteAnimator = sceneComponentMetadata.SpriteAnimator.componentType;
@@ -182,6 +183,24 @@ export function RegisterGraphicsComponents(
                 }
 
                 return { modelAssetId };
+            },
+        },
+    );
+
+    registry.Register(
+        sceneComponentMetadata.ModelAnimator,
+        (data) => new ModelAnimator(data),
+        {
+            Version: 1,
+            Serialize: (modelAnimator) => {
+                const data = {
+                    loop: modelAnimator.Loop,
+                    speed: modelAnimator.Speed,
+                };
+                if (modelAnimator.InitialClip !== null) {
+                    data.initialClip = modelAnimator.InitialClip;
+                }
+                return data;
             },
         },
     );

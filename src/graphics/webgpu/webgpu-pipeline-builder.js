@@ -5,10 +5,14 @@ export async function CreateWebGpuPipeline({
     frameUniformSize,
     transformUniformSize,
     shaderCode,
+    skinnedShaderCode,
     mipmapShaderCode,
 }) {
     const shaderModule = device.createShaderModule({
         code: shaderCode,
+    });
+    const skinnedShaderModule = device.createShaderModule({
+        code: skinnedShaderCode,
     });
 
     const frameBindGroupLayout = device.createBindGroupLayout({
@@ -81,6 +85,20 @@ export async function CreateWebGpuPipeline({
         ],
     });
 
+    const skinnedBindGroupLayout = device.createBindGroupLayout({
+        entries: [
+            {
+                binding: 0,
+                visibility: GPUShaderStage.VERTEX,
+                buffer: {
+                    type: "read-only-storage",
+                    hasDynamicOffset: true,
+                    minBindingSize: 64,
+                },
+            },
+        ],
+    });
+
     const pipelineLayout = device.createPipelineLayout({
         bindGroupLayouts: [
             frameBindGroupLayout,
@@ -141,6 +159,81 @@ export async function CreateWebGpuPipeline({
             depthCompare: "less",
         },
     });
+    const skinnedPipelineLayout = device.createPipelineLayout({
+        bindGroupLayouts: [
+            frameBindGroupLayout,
+            transformBindGroupLayout,
+            materialBindGroupLayout,
+            skinnedBindGroupLayout,
+        ],
+    });
+    const skinnedPipeline = await device.createRenderPipelineAsync({
+        layout: skinnedPipelineLayout,
+        vertex: {
+            module: skinnedShaderModule,
+            entryPoint: "SkinnedVertexMain",
+            buffers: [
+                {
+                    arrayStride: 56,
+                    attributes: [
+                        {
+                            format: "float32x3",
+                            offset: 0,
+                            shaderLocation: 0,
+                        },
+                        {
+                            format: "float32x3",
+                            offset: 12,
+                            shaderLocation: 1,
+                        },
+                        {
+                            format: "float32x2",
+                            offset: 24,
+                            shaderLocation: 2,
+                        },
+                        {
+                            format: "float32x2",
+                            offset: 32,
+                            shaderLocation: 3,
+                        },
+                        {
+                            format: "float32x4",
+                            offset: 40,
+                            shaderLocation: 4,
+                        },
+                    ],
+                },
+                {
+                    arrayStride: 24,
+                    attributes: [
+                        {
+                            format: "uint16x4",
+                            offset: 0,
+                            shaderLocation: 5,
+                        },
+                        {
+                            format: "float32x4",
+                            offset: 8,
+                            shaderLocation: 6,
+                        },
+                    ],
+                },
+            ],
+        },
+        fragment: {
+            module: skinnedShaderModule,
+            entryPoint: "FragmentMain",
+            targets: [{ format }],
+        },
+        primitive: {
+            topology: "triangle-list",
+        },
+        depthStencil: {
+            format: depthFormat,
+            depthWriteEnabled: true,
+            depthCompare: "less",
+        },
+    });
 
     const mipmapShaderModule = device.createShaderModule({
         code: mipmapShaderCode,
@@ -178,10 +271,12 @@ export async function CreateWebGpuPipeline({
 
     return {
         pipeline,
+        skinnedPipeline,
         mipmapPipeline,
         linearMipmapPipeline,
         frameBindGroupLayout,
         transformBindGroupLayout,
         materialBindGroupLayout,
+        skinnedBindGroupLayout,
     };
 }

@@ -6,9 +6,11 @@ import { Vector3 } from "../../../math/vector3.js";
 import {
     ReadColors,
     ReadIndices,
+    ReadJoints,
     ReadNormals,
     ReadPositions,
     ReadUvs,
+    ReadWeights,
 } from "./gltf-accessor-reader.js";
 import { RequireIndex, RequireObject } from "./glb-container-reader.js";
 
@@ -47,17 +49,20 @@ function ReadNodeTransform(node, nodeIndex) {
         ) {
             throw new Error(`Node ${nodeIndex} matrix must be an affine transform.`);
         }
-        return Matrix4.FromArray(values);
+        return { translation: null, rotation: null, scale: null, matrix: Matrix4.FromArray(values) };
     }
 
     const translation = ValidateVector(node.translation, 3, [0, 0, 0], `Node ${nodeIndex} translation`);
     const rotation = ValidateVector(node.rotation, 4, [0, 0, 0, 1], `Node ${nodeIndex} rotation`);
     const scale = ValidateVector(node.scale, 3, [1, 1, 1], `Node ${nodeIndex} scale`);
-    const quaternionLength = Math.hypot(...rotation);
-    if (quaternionLength === 0) {
+    if (Math.hypot(...rotation) === 0) {
         throw new RangeError(`Node ${nodeIndex} rotation quaternion cannot be zero.`);
     }
-    return Matrix4.FromQuaternionTRS(
+    return { translation, rotation, scale, matrix: null };
+}
+
+function GetLocalMatrix({ translation, rotation, scale, matrix }) {
+    return matrix ?? Matrix4.FromQuaternionTRS(
         Vector3.FromArray(translation),
         Quaternion.FromArray(rotation),
         Vector3.FromArray(scale),
@@ -253,9 +258,11 @@ function ValidateMeshPrimitive(primitive, meshIndex, primitiveIndex) {
     if (primitive.targets?.length) {
         throw new Error(`Mesh ${meshIndex} primitive ${primitiveIndex} uses morph targets, which are not supported.`);
     }
-    if (primitive.attributes?.JOINTS_0 !== undefined || primitive.attributes?.JOINTS_1 !== undefined ||
-        primitive.attributes?.WEIGHTS_0 !== undefined || primitive.attributes?.WEIGHTS_1 !== undefined) {
-        throw new Error(`Mesh ${meshIndex} primitive ${primitiveIndex} has skinning attributes, which are not supported.`);
+    if (primitive.attributes?.JOINTS_1 !== undefined || primitive.attributes?.WEIGHTS_1 !== undefined) {
+        throw new TypeError(`Mesh ${meshIndex} primitive ${primitiveIndex} uses unsupported JOINTS_1 or WEIGHTS_1 attributes.`);
+    }
+    if ((primitive.attributes?.JOINTS_0 === undefined) !== (primitive.attributes?.WEIGHTS_0 === undefined)) {
+        throw new TypeError(`Mesh ${meshIndex} primitive ${primitiveIndex} must define both JOINTS_0 and WEIGHTS_0.`);
     }
     if (primitive.extensions?.KHR_draco_mesh_compression) {
         throw new Error(`Mesh ${meshIndex} primitive ${primitiveIndex} uses unsupported Draco compression.`);
@@ -314,12 +321,44 @@ function GetOrCreatePrimitiveMesh(context, meshIndex, primitiveIndex, primitive)
     const uvs = ReadUvs(context.document, context.buffers, attributes.TEXCOORD_0, vertexCount, 0);
     const texCoord1 = ReadUvs(context.document, context.buffers, attributes.TEXCOORD_1, vertexCount, 1);
     const colors = ReadColors(context.document, context.buffers, attributes.COLOR_0, vertexCount);
-    const mesh = new Mesh(positions, uvs, null, indices, { normals, texCoord1, colors });
+    let joints = null;
+    let weights = null;
+    try {
+        joints = attributes.JOINTS_0 === undefined
+            ? null
+            : ReadJoints(context.document, context.buffers, attributes.JOINTS_0, vertexCount);
+        weights = attributes.WEIGHTS_0 === undefined
+            ? null
+            : ReadWeights(context.document, context.buffers, attributes.WEIGHTS_0, vertexCount);
+    } catch (error) {
+        const ErrorType = error instanceof RangeError ? RangeError : TypeError;
+        throw new ErrorType(`Mesh ${meshIndex} primitive ${primitiveIndex}: ${error.message}`, { cause: error });
+    }
+    if (weights !== null) {
+        for (let vertexIndex = 0; vertexIndex < vertexCount; vertexIndex += 1) {
+            const offset = vertexIndex * 4;
+            for (let componentIndex = 0; componentIndex < 4; componentIndex += 1) {
+                if (weights[offset + componentIndex] < 0) {
+                    throw new RangeError(`Mesh ${meshIndex} primitive ${primitiveIndex} vertex ${vertexIndex} has a negative skin weight.`);
+                }
+            }
+            const sum = weights[offset] + weights[offset + 1] + weights[offset + 2] + weights[offset + 3];
+            if (sum === 0) {
+                throw new RangeError(`Mesh ${meshIndex} primitive ${primitiveIndex} vertex ${vertexIndex} has a zero skin weight sum.`);
+            }
+            if (sum !== 1) {
+                for (let componentIndex = 0; componentIndex < 4; componentIndex += 1) {
+                    weights[offset + componentIndex] /= sum;
+                }
+            }
+        }
+    }
+    const mesh = new Mesh(positions, uvs, null, indices, { normals, texCoord1, colors, joints, weights });
     cachedMeshes[primitiveIndex] = mesh;
     return mesh;
 }
 
-async function AppendMeshPrimitives(context, nodeIndex, meshIndex, worldTransform) {
+async function AppendMeshPrimitives(context, nodeIndex, meshIndex, skinIndex, worldTransform, poseNodeIndex) {
     const meshes = context.document.meshes ?? [];
     if (!Array.isArray(meshes)) {
         throw new TypeError("GLB meshes must be an array.");
@@ -335,9 +374,25 @@ async function AppendMeshPrimitives(context, nodeIndex, meshIndex, worldTransfor
     for (let primitiveIndex = 0; primitiveIndex < meshDefinition.primitives.length; primitiveIndex += 1) {
         const primitive = RequireObject(meshDefinition.primitives[primitiveIndex], `Mesh ${definitionIndex} primitive ${primitiveIndex}`);
         ValidateMeshPrimitive(primitive, definitionIndex, primitiveIndex);
-        const mesh = GetOrCreatePrimitiveMesh(context, definitionIndex, primitiveIndex, primitive);
-        const material = await context.resolveMaterial(primitive.material);
         const attributes = primitive.attributes;
+        const hasSkinAttributes = attributes.JOINTS_0 !== undefined;
+        if (hasSkinAttributes !== (skinIndex !== null)) {
+            throw new TypeError(`Mesh ${definitionIndex} primitive ${primitiveIndex} and node ${nodeIndex} must both define skin data or neither must define it.`);
+        }
+        const mesh = GetOrCreatePrimitiveMesh(context, definitionIndex, primitiveIndex, primitive);
+        if (skinIndex !== null) {
+            const skin = context.skins[skinIndex];
+            if (!Array.isArray(skin?.joints) || skin.joints.length === 0) {
+                throw new TypeError(`Node ${nodeIndex} skin ${skinIndex} must define a non-empty joints array.`);
+            }
+            const joints = mesh.GetJoints();
+            for (let jointValueIndex = 0; jointValueIndex < joints.length; jointValueIndex += 1) {
+                if (joints[jointValueIndex] >= skin.joints.length) {
+                    throw new RangeError(`Mesh ${definitionIndex} primitive ${primitiveIndex} node ${nodeIndex} has a joint index outside skin ${skinIndex}.`);
+                }
+            }
+        }
+        const material = await context.resolveMaterial(primitive.material);
         if (material.BaseColorTexture !== null &&
             attributes[`TEXCOORD_${material.BaseColorTexCoord}`] === undefined) {
             throw new Error(`Mesh ${definitionIndex} primitive ${primitiveIndex} is missing TEXCOORD_${material.BaseColorTexCoord} required by material "${material.Name}".`);
@@ -346,11 +401,11 @@ async function AppendMeshPrimitives(context, nodeIndex, meshIndex, worldTransfor
             attributes[`TEXCOORD_${material.MetallicRoughnessTexCoord}`] === undefined) {
             throw new Error(`Mesh ${definitionIndex} primitive ${primitiveIndex} is missing TEXCOORD_${material.MetallicRoughnessTexCoord} required by material "${material.Name}".`);
         }
-        context.primitives.push({ mesh, material, transform: worldTransform });
+        context.primitives.push({ mesh, material, transform: worldTransform, nodeIndex: poseNodeIndex, skinIndex });
     }
 }
 
-async function VisitNode(context, nodeIndex, parentTransform) {
+async function VisitNode(context, nodeIndex, parentTransform, parentIndex = -1) {
     const index = RequireIndex(nodeIndex, context.nodes.length, "Node");
     if (context.activeNodes.has(index)) {
         throw new Error(`GLB node hierarchy contains a cycle at node ${index}.`);
@@ -361,11 +416,16 @@ async function VisitNode(context, nodeIndex, parentTransform) {
     context.activeNodes.add(index);
     context.visitedNodes.add(index);
     const node = RequireObject(context.nodes[index], `Node ${index}`);
-    const worldTransform = parentTransform.Multiply(
-        ReadNodeTransform(node, index),
-    );
-    if (node.skin !== undefined) {
-        throw new Error(`Node ${index} uses skinning, which is not supported.`);
+    const transform = ReadNodeTransform(node, index);
+    const poseNodeIndex = context.sceneNodes.length;
+    context.gltfNodeMap.set(index, poseNodeIndex);
+    context.sceneNodes.push({ name: node.name ?? null, parentIndex, ...transform });
+    const worldTransform = parentTransform.Multiply(GetLocalMatrix(transform));
+    const skinIndex = node.skin === undefined
+        ? null
+        : RequireIndex(node.skin, context.skins.length, `Node ${index} skin`);
+    if (skinIndex !== null && node.mesh === undefined) {
+        throw new TypeError(`Node ${index} skin ${skinIndex} must reference a mesh.`);
     }
     if (node.camera !== undefined) {
         context.onWarning("Skipping GLB camera node.", { nodeIndex: index });
@@ -374,25 +434,26 @@ async function VisitNode(context, nodeIndex, parentTransform) {
         context.onWarning("Skipping GLB punctual light node; use scene-owned lights instead.", { nodeIndex: index });
     }
     if (node.mesh !== undefined) {
-        await AppendMeshPrimitives(context, index, node.mesh, worldTransform);
+        await AppendMeshPrimitives(context, index, node.mesh, skinIndex, worldTransform, poseNodeIndex);
     }
     if (node.children !== undefined && !Array.isArray(node.children)) {
         throw new TypeError(`Node ${index} children must be an array.`);
     }
     for (const childIndex of node.children ?? []) {
-        await VisitNode(context, childIndex, worldTransform);
+        await VisitNode(context, childIndex, worldTransform, poseNodeIndex);
     }
     context.activeNodes.delete(index);
 }
 
-function ValidateAnimations(document, onWarning) {
+function ValidateAnimations(document) {
     if (document.animations !== undefined && !Array.isArray(document.animations)) {
         throw new TypeError("GLB animations must be an array.");
     }
-    if (document.animations?.length) {
-        onWarning("Skipping GLB animations; this loader creates static meshes only.", {
-            animationCount: document.animations.length,
-        });
+}
+
+function ValidateSkins(document) {
+    if (document.skins !== undefined && !Array.isArray(document.skins)) {
+        throw new TypeError("GLB skins must be an array.");
     }
 }
 
@@ -428,7 +489,8 @@ function ValidateSceneDefinitions(document) {
 }
 
 export function ValidateGlbDocument(document, onWarning = () => {}) {
-    ValidateAnimations(document, onWarning);
+    ValidateAnimations(document);
+    ValidateSkins(document);
     ValidateExtensions(document, onWarning);
     ValidateSceneDefinitions(document);
 }
@@ -452,6 +514,9 @@ export async function BuildGlbScene({ document, buffers, loadImage, onWarning = 
         loadImage,
         onWarning,
         nodes: document.nodes,
+        skins: document.skins ?? [],
+        sceneNodes: [],
+        gltfNodeMap: new Map(),
         primitives: [],
         meshesByIndex: new Map(),
         visitedNodes: new Set(),
@@ -470,5 +535,5 @@ export async function BuildGlbScene({ document, buffers, loadImage, onWarning = 
     if (context.primitives.length === 0) {
         throw new Error("GLB selected scene contains no renderable mesh primitives.");
     }
-    return context.primitives;
+    return { primitives: context.primitives, nodes: context.sceneNodes, rootTransform: importRoot, gltfNodeMap: context.gltfNodeMap };
 }

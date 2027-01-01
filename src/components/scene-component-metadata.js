@@ -6,6 +6,7 @@ import { Camera } from "./graphics/camera.js";
 import { CameraController } from "./graphics/camera-controller.js";
 import { DirectionalLight } from "./graphics/directional-light.js";
 import { MeshRenderer } from "./graphics/mesh-renderer.js";
+import { ModelAnimator } from "./graphics/model-animator.js";
 import { ModelRenderer } from "./graphics/model-renderer.js";
 import { SpriteAnimator } from "./graphics/sprite-animator.js";
 import { SpriteRenderer } from "./graphics/sprite-renderer.js";
@@ -63,6 +64,11 @@ export const SceneComponentMetadata = Object.freeze({
         "meshRenderer",
         MeshRenderer,
         [Transform],
+    ),
+    ModelAnimator: CreateComponentTypeMetadata(
+        "modelAnimator",
+        ModelAnimator,
+        [Transform, ModelRenderer],
     ),
     ModelRenderer: CreateComponentTypeMetadata(
         "modelRenderer",

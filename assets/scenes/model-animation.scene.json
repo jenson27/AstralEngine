@@ -1,0 +1,159 @@
+{
+  "format": "astral-scene",
+  "version": 1,
+  "name": "Model Animation",
+  "activeCameraEntityId": "a1100000-0000-4000-8000-000000000001",
+  "assets": [
+    "model:box-animated",
+    "model:interpolation-test",
+    "model:rigged-simple",
+    "model:fox"
+  ],
+  "entities": [
+    {
+      "name": "Camera",
+      "id": "a1100000-0000-4000-8000-000000000001",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [0, 2, 12],
+            "rotation": [-14.0362434679, 0, 0],
+            "scale": [1, 1, 1]
+          }
+        },
+        {
+          "typeId": "camera",
+          "version": 1,
+          "data": {
+            "projectionType": "perspective",
+            "fieldOfView": 1.0471975511965976,
+            "orthographicSize": 5,
+            "nearPlane": 0.1,
+            "farPlane": 100
+          }
+        },
+        {
+          "typeId": "directionalLight",
+          "version": 1,
+          "data": {
+            "direction": [0.20177330892212733, 0.5548765995358501, 0.8070932356885093],
+            "color": [1, 1, 1],
+            "intensity": 8
+          }
+        },
+        {
+          "typeId": "cameraController",
+          "version": 1,
+          "data": {
+            "movementSpeed": 4,
+            "runMultiplier": 2,
+            "lookSensitivity": 0.002,
+            "maxPitchRadians": 1.5533430342749532
+          }
+        }
+      ]
+    },
+    {
+      "name": "BoxAnimated",
+      "id": "a1100000-0000-4000-8000-000000000002",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [-2, 0, 0],
+            "rotation": [0, 0, 0],
+            "scale": [1, 1, 1]
+          }
+        },
+        {
+          "typeId": "modelRenderer",
+          "version": 1,
+          "data": { "modelAssetId": "model:box-animated" }
+        },
+        {
+          "typeId": "modelAnimator",
+          "version": 1,
+          "data": { "initialClip": "animation-0" }
+        }
+      ]
+    },
+    {
+      "name": "InterpolationTest",
+      "id": "a1100000-0000-4000-8000-000000000003",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [2, 0, 0],
+            "rotation": [0, 0, 0],
+            "scale": [1, 1, 1]
+          }
+        },
+        {
+          "typeId": "modelRenderer",
+          "version": 1,
+          "data": { "modelAssetId": "model:interpolation-test" }
+        },
+        {
+          "typeId": "modelAnimator",
+          "version": 1,
+          "data": { "initialClip": "Step Translation" }
+        }
+      ]
+    },
+    {
+      "name": "RiggedSimple",
+      "id": "a1100000-0000-4000-8000-000000000004",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [-4, 0, 0],
+            "rotation": [0, 0, 0],
+            "scale": [1, 1, 1]
+          }
+        },
+        {
+          "typeId": "modelRenderer",
+          "version": 1,
+          "data": { "modelAssetId": "model:rigged-simple" }
+        },
+        {
+          "typeId": "modelAnimator",
+          "version": 1,
+          "data": { "initialClip": "animation-0" }
+        }
+      ]
+    },
+    {
+      "name": "Fox",
+      "id": "a1100000-0000-4000-8000-000000000005",
+      "components": [
+        {
+          "typeId": "transform",
+          "version": 1,
+          "data": {
+            "position": [4, 0, 0],
+            "rotation": [0, 0, 0],
+            "scale": [1, 1, 1]
+          }
+        },
+        {
+          "typeId": "modelRenderer",
+          "version": 1,
+          "data": { "modelAssetId": "model:fox" }
+        },
+        {
+          "typeId": "modelAnimator",
+          "version": 1,
+          "data": { "initialClip": "Walk" }
+        }
+      ]
+    }
+  ]
+}

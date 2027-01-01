@@ -6,6 +6,7 @@ import { CharacterController3D } from "../../components/character-controller-3d.
 import { CameraController } from "../../components/graphics/camera-controller.js";
 import { Camera } from "../../components/graphics/camera.js";
 import { DirectionalLight } from "../../components/graphics/directional-light.js";
+import { ModelAnimator } from "../../components/graphics/model-animator.js";
 import { PhysicsBody2D } from "../../components/physics-body-2d.js";
 import { PhysicsBody3D } from "../../components/physics-body-3d.js";
 import { SpriteRenderer } from "../../components/graphics/sprite-renderer.js";
@@ -25,6 +26,7 @@ import { CameraControllerInspector } from "../panels/inspector/components/camera
 import { CameraInspector } from "../panels/inspector/components/camera-inspector.js";
 import { DirectionalLightInspector } from "../panels/inspector/components/directional-light-inspector.js";
 import { MeshRendererInspector } from "../panels/inspector/components/mesh-renderer-inspector.js";
+import { ModelAnimatorInspector } from "../panels/inspector/components/model-animator-inspector.js";
 import { ModelRendererInspector } from "../panels/inspector/components/model-renderer-inspector.js";
 import { SpriteAnimatorInspector } from "../panels/inspector/components/sprite-animator-inspector.js";
 import { SpriteRendererInspector } from "../panels/inspector/components/sprite-renderer-inspector.js";
@@ -36,6 +38,7 @@ import {
     CreateMeshRenderer,
     RenderMeshRendererAddFields,
 } from "./mesh-renderer-authoring.js";
+import { CreateModelAnimator } from "./model-animator-authoring.js";
 import {
     CreateModelRenderer,
     RenderModelRendererAddFields,
@@ -418,6 +421,11 @@ export function CreateEditorComponentAuthoringCatalog() {
         create: CreateSpriteAnimator,
         renderAddFields: RenderSpriteAnimatorAddFields,
         inspector: SpriteAnimatorInspector,
+    });
+    catalog.Register(SceneComponentMetadata.ModelAnimator, {
+        title: "Model Animator",
+        create: CreateModelAnimator,
+        inspector: ModelAnimatorInspector,
     });
     catalog.Register(SceneComponentMetadata.AudioSource, {
         title: "Audio Source",

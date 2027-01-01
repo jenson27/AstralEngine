@@ -8,6 +8,9 @@ import { PhysicsSystem2D } from "../systems/physics-system-2d.js";
 import { PhysicsSystem3D } from "../systems/physics-system-3d.js";
 import { CharacterControllerSystem3D } from "../systems/character-controller-system-3d.js";
 import { TransformSnapshotSystem } from "../systems/transform-snapshot-system.js";
+import { ModelAnimationSnapshotSystem } from "../systems/model-animation-snapshot-system.js";
+import { ModelAnimationSystem } from "../systems/model-animation-system.js";
+import { ModelPoseSystem } from "../systems/model-pose-system.js";
 import { CameraControlSystem } from "../systems/camera-control-system.js";
 import { TransformHierarchySystem } from "../systems/transform-hierarchy-system.js";
 import { RenderSystem } from "../systems/render-system.js";
@@ -44,6 +47,7 @@ function CreateSystemRegistrations({
     physicsSystem,
     physicsSystem2D,
     characterControllerSystem,
+    modelAnimationSystem,
     audioSystem,
     gameSystems,
     spriteAnimationEvents,
@@ -59,6 +63,7 @@ function CreateSystemRegistrations({
     }
 
     const transformSnapshotSystem = new TransformSnapshotSystem();
+    const modelAnimationSnapshotSystem = new ModelAnimationSnapshotSystem();
     const angularVelocitySystem = new AngularVelocitySystem();
     const cameraControlSystem = new CameraControlSystem({ input: inputManager });
     const querySyncSystem = physicsSystem.CreateQuerySyncSystem();
@@ -70,6 +75,10 @@ function CreateSystemRegistrations({
         {
             phase: SystemPhase.FixedUpdate,
             system: transformSnapshotSystem,
+        },
+        {
+            phase: SystemPhase.FixedUpdate,
+            system: modelAnimationSnapshotSystem,
         },
         {
             phase: SystemPhase.FixedUpdate,
@@ -111,11 +120,19 @@ function CreateSystemRegistrations({
         },
         {
             phase: SystemPhase.FixedUpdate,
+            system: GateSimulation(modelAnimationSystem),
+        },
+        {
+            phase: SystemPhase.FixedUpdate,
             system: GateSimulation(audioSystem),
         },
         {
             phase: SystemPhase.PrepareRender,
             system: new TransformHierarchySystem(),
+        },
+        {
+            phase: SystemPhase.PrepareRender,
+            system: new ModelPoseSystem(),
         },
         {
             phase: SystemPhase.PrepareRender,
@@ -129,8 +146,9 @@ function CreateSystemRegistrations({
 /**
  * Creates the browser SceneManager and wires the per-scene fixed-update schedule.
  *
- * `game.CreateSystems({ input, physics, physics2D, audio })` receives the frozen
- * game-facing interfaces. Queries on `physics` (`Raycast`, `Overlap`, `ShapeCast`)
+ * `game.CreateSystems({ input, physics, physics2D, audio, modelAnimation })`
+ * receives the frozen game-facing interfaces. Queries on `physics`
+ * (`Raycast`, `Overlap`, `ShapeCast`)
  * reflect the initialized scene before step 1, refresh after `gameSystems` via
  * `PhysicsQuerySyncSystem3D` so `CharacterControllerSystem3D` sees same-step static
  * and kinematic transform changes, and refresh again after `PhysicsSystem3D` solves
@@ -177,11 +195,13 @@ export function CreateBrowserSceneManager({
                 mixer: audioMixer,
                 input: inputManager,
             });
+            const modelAnimationSystem = new ModelAnimationSystem();
             const gameSystems = game.CreateSystems({
                 input: inputManager,
                 physics: physicsSystem.API,
                 physics2D: physicsSystem2D.API,
                 audio: audioSystem.API,
+                modelAnimation: modelAnimationSystem.API,
                 QueueSpriteAnimationEvent: (entityId, eventName, payload) =>
                     spriteAnimationEvents.Enqueue(
                         entityId,
@@ -205,6 +225,7 @@ export function CreateBrowserSceneManager({
                     physicsSystem,
                     physicsSystem2D,
                     characterControllerSystem,
+                    modelAnimationSystem,
                     audioSystem,
                     gameSystems,
                     spriteAnimationEvents,

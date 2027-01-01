@@ -491,17 +491,28 @@ test("reports a missing GLB file with its HTTP status", async () => {
     );
 });
 
-test("skips unsupported animation data while loading static content", async () => {
-    const updatedGlb = BuildGlb({ animations: [{ samplers: [], channels: [] }] });
-    const manager = CreateManager(
-        new GlbModelLoader(
-            async () => ({ ok: true, arrayBuffer: async () => updatedGlb }),
-            async () => ({ width: 1, height: 1, close() {} }),
-        ),
-    );
-    const lease = await manager.Acquire("model:test");
-    assert.equal(lease.Asset.Primitives.length, 1);
-    await lease.Release();
+test("warns when an animation has no valid channels and still loads the model", async () => {
+    const { AstralLogger } = await import("../src/diagnostics/logger.js");
+    const warnings = [];
+    const remove = AstralLogger.AddSink((entry) => {
+        if (entry.level === "WARN") warnings.push(entry.message);
+    });
+    try {
+        const updatedGlb = BuildGlb({ animations: [{ samplers: [], channels: [] }] });
+        const manager = CreateManager(
+            new GlbModelLoader(
+                async () => ({ ok: true, arrayBuffer: async () => updatedGlb }),
+                async () => ({ width: 1, height: 1, close() {} }),
+            ),
+        );
+        const lease = await manager.Acquire("model:test");
+        assert.equal(lease.Asset.Primitives.length, 1);
+        assert.deepEqual(lease.Asset.ClipNames, []);
+        assert.ok(warnings.some((message) => /no valid channels/i.test(message)));
+        await lease.Release();
+    } finally {
+        remove();
+    }
 });
 
 test("test GLB fixture uses binary chunks rather than a text file", () => {

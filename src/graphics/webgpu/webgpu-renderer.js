@@ -14,6 +14,7 @@ import { Matrix4 } from "../../math/matrix4.js";
 import { Vector3 } from "../../math/vector3.js";
 
 const shaderUrl = new URL("../shaders/triangle.wgsl", import.meta.url);
+const skinnedShaderUrl = new URL("../shaders/skinned-vertex.wgsl", import.meta.url);
 const mipmapShaderUrl = new URL("../shaders/mipmap.wgsl", import.meta.url);
 const EMPTY_RESOURCE_SET = new Set();
 
@@ -73,6 +74,7 @@ export class WebGPURenderer {
         this._device = null;
         this._format = null;
         this._pipeline = null;
+        this._skinnedPipeline = null;
         this._gpuResourceCache = null;
         this._spriteRenderer = null;
         this._sceneGridRenderer = null;
@@ -82,6 +84,7 @@ export class WebGPURenderer {
         this._frameBindGroupLayout = null;
         this._transformBindGroupLayout = null;
         this._materialBindGroupLayout = null;
+        this._skinnedBindGroupLayout = null;
         this._textureSampler = null;
         this._linearTextureSampler = null;
         this._frameBuffer = null;
@@ -92,6 +95,15 @@ export class WebGPURenderer {
         this._transformBuffer = null;
         this._transformBufferMemoryToken = null;
         this._transformBindGroup = null;
+        this._jointBuffer = null;
+        this._jointBufferMemoryToken = null;
+        this._jointBindGroup = null;
+        this._jointBufferCapacity = 0;
+        this._jointBindingSize = 0;
+        this._jointFrameStride = 0;
+        this._jointFrameUsedSize = 0;
+        this._jointData = new Float32Array(0);
+        this._jointDynamicOffsets = new Uint32Array(1);
         this._matrixBlockSize = 32 * Float32Array.BYTES_PER_ELEMENT;
         this._uniformStride = 0;
         this._drawCapacity = 0;
@@ -126,8 +138,9 @@ export class WebGPURenderer {
     }
 
     async _CreateMainPipeline(signal) {
-        const [shaderCode, mipmapShaderCode] = await Promise.all([
+        const [shaderCode, skinnedShaderCode, mipmapShaderCode] = await Promise.all([
             LoadShaderCode(shaderUrl, "triangle", signal),
+            LoadShaderCode(skinnedShaderUrl, "skinned vertex", signal),
             LoadShaderCode(mipmapShaderUrl, "mipmap", signal),
         ]);
         ThrowIfAborted(signal);
@@ -139,16 +152,20 @@ export class WebGPURenderer {
             frameUniformSize: this._frameUniformBlockSize,
             transformUniformSize: this._matrixBlockSize,
             shaderCode,
+            skinnedShaderCode: `${shaderCode}\n${skinnedShaderCode}`,
             mipmapShaderCode,
         });
         ThrowIfAborted(signal);
         this._pipeline = pipelineResources.pipeline;
+        this._skinnedPipeline = pipelineResources.skinnedPipeline;
         this._frameBindGroupLayout =
             pipelineResources.frameBindGroupLayout;
         this._transformBindGroupLayout =
             pipelineResources.transformBindGroupLayout;
         this._materialBindGroupLayout =
             pipelineResources.materialBindGroupLayout;
+        this._skinnedBindGroupLayout =
+            pipelineResources.skinnedBindGroupLayout;
         return pipelineResources;
     }
 
@@ -338,6 +355,7 @@ export class WebGPURenderer {
         this._RequireMatrix(viewMatrix, "View matrix");
         this._RequireMatrix(projectionMatrix, "Projection matrix");
         const frameLighting = this._ReadFrameLighting(lighting);
+        const hasJointFrame = this._PrepareJointFrame(renderItems);
         this._EnsureTransformCapacity(renderItems.length);
         this._drawItems.length = 0;
         const activeResources = {
@@ -350,8 +368,13 @@ export class WebGPURenderer {
 
         this._WriteFrameData(viewMatrix, projectionMatrix, frameLighting);
 
-        this._BuildDrawItems(renderItems, floatsPerDraw, activeResources);
+        this._BuildDrawItems(
+            renderItems,
+            floatsPerDraw,
+            activeResources,
+        );
         this._WriteFrameBuffers(renderItems.length, floatsPerDraw);
+        this._WriteJointBuffer(hasJointFrame);
         this._SetSpriteRenderItems(
             spriteRenderItems,
             viewMatrix,
@@ -437,7 +460,136 @@ export class WebGPURenderer {
         };
     }
 
+    _PrepareJointFrame(renderItems) {
+        let skinnedCount = 0;
+        let bindingSize = 0;
+
+        for (const renderItem of renderItems) {
+            if (!renderItem || typeof renderItem !== "object") {
+                continue;
+            }
+
+            if (renderItem.mesh?.IsSkinned) {
+                if (
+                    !(renderItem.jointMatrices instanceof Float32Array) ||
+                    renderItem.jointMatrices.length === 0 ||
+                    renderItem.jointMatrices.length % 16 !== 0
+                ) {
+                    throw new TypeError(
+                        "Skinned render items require joint matrices with sixteen floats per joint.",
+                    );
+                }
+                skinnedCount += 1;
+                bindingSize = Math.max(
+                    bindingSize,
+                    renderItem.jointMatrices.byteLength,
+                );
+            } else if (Object.hasOwn(renderItem, "jointMatrices")) {
+                throw new TypeError(
+                    "Static render items must not contain joint matrices.",
+                );
+            }
+        }
+
+        if (skinnedCount === 0) {
+            this._jointFrameStride = 0;
+            this._jointFrameUsedSize = 0;
+            return false;
+        }
+
+        const alignment =
+            this._device.limits.minStorageBufferOffsetAlignment;
+        const stride = Math.ceil(bindingSize / alignment) * alignment;
+        const usedSize = (skinnedCount - 1) * stride + bindingSize;
+        if (
+            bindingSize > this._device.limits.maxStorageBufferBindingSize
+        ) {
+            throw new RangeError(
+                "Joint matrix block exceeds the device storage binding limit.",
+            );
+        }
+        if (
+            alignment > this._device.limits.maxBufferSize ||
+            usedSize > this._device.limits.maxBufferSize
+        ) {
+            throw new RangeError(
+                "Joint matrix data exceeds the device buffer size limit.",
+            );
+        }
+        this._EnsureJointCapacity(usedSize, alignment);
+
+        if (this._jointBindingSize !== bindingSize) {
+            this._jointBindGroup = this._device.createBindGroup({
+                layout: this._skinnedBindGroupLayout,
+                entries: [
+                    {
+                        binding: 0,
+                        resource: {
+                            buffer: this._jointBuffer,
+                            offset: 0,
+                            size: bindingSize,
+                        },
+                    },
+                ],
+            });
+            this._jointBindingSize = bindingSize;
+        }
+
+        this._jointFrameStride = stride;
+        this._jointFrameUsedSize = usedSize;
+        return true;
+    }
+
+    _EnsureJointCapacity(requiredSize, alignment) {
+        if (requiredSize <= this._jointBufferCapacity) {
+            return;
+        }
+
+        let capacity = Math.max(alignment, this._jointBufferCapacity);
+        while (capacity < requiredSize) {
+            capacity = Math.min(
+                capacity * 2,
+                this._device.limits.maxBufferSize,
+            );
+        }
+
+        this._DestroyTrackedResource(
+            this._jointBuffer,
+            this._jointBufferMemoryToken,
+        );
+        this._jointBuffer = this._device.createBuffer({
+            size: capacity,
+            usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        });
+        this._jointBufferMemoryToken = this._TrackGpuResource(
+            "Joint storage buffer",
+            "GPUBuffer",
+            capacity,
+        );
+        this._jointBufferCapacity = capacity;
+        this._jointData = new Float32Array(
+            capacity / Float32Array.BYTES_PER_ELEMENT,
+        );
+        this._jointBindGroup = null;
+        this._jointBindingSize = 0;
+    }
+
+    _WriteJointBuffer(hasJointFrame) {
+        if (!hasJointFrame) {
+            return;
+        }
+
+        this._device.queue.writeBuffer(
+            this._jointBuffer,
+            0,
+            this._jointData.buffer,
+            0,
+            this._jointFrameUsedSize,
+        );
+    }
+
     _BuildDrawItems(renderItems, floatsPerDraw, activeResources) {
+        let skinnedIndex = 0;
         for (let index = 0; index < renderItems.length; index += 1) {
             const renderItem = renderItems[index];
 
@@ -452,6 +604,16 @@ export class WebGPURenderer {
             const meshResource =
                 this._gpuResourceCache.GetMeshResource(mesh);
             const transformOffset = index * this._uniformStride;
+            const jointOffset = mesh.IsSkinned
+                ? skinnedIndex * this._jointFrameStride
+                : 0;
+            if (mesh.IsSkinned) {
+                this._jointData.set(
+                    renderItem.jointMatrices,
+                    jointOffset / Float32Array.BYTES_PER_ELEMENT,
+                );
+                skinnedIndex += 1;
+            }
 
             for (const submesh of meshResource.submeshes) {
                 const material =
@@ -471,7 +633,9 @@ export class WebGPURenderer {
 
                 activeResources.materials.add(material);
                 this._drawItems.push({
+                    isSkinned: mesh.IsSkinned,
                     vertexBuffer: meshResource.vertexBuffer,
+                    skinnedVertexBuffer: meshResource.skinnedVertexBuffer,
                     indexBuffer: meshResource.indexBuffer,
                     indexFormat: meshResource.indexFormat,
                     firstVertex: submesh.firstVertex,
@@ -479,6 +643,7 @@ export class WebGPURenderer {
                     firstIndex: submesh.firstIndex,
                     indexCount: submesh.indexCount,
                     transformOffset,
+                    jointOffset,
                     materialBindGroup:
                         this._gpuResourceCache.GetMaterialBindGroup(material),
                 });
@@ -723,15 +888,35 @@ export class WebGPURenderer {
     }
 
     _DrawMeshes(renderPass) {
-        renderPass.setPipeline(this._pipeline);
+        let currentPipeline = this._drawItems[0]?.isSkinned
+            ? this._skinnedPipeline
+            : this._pipeline;
+        renderPass.setPipeline(currentPipeline);
         renderPass.setBindGroup(0, this._frameBindGroup);
 
         for (const drawItem of this._drawItems) {
+            const pipeline = drawItem.isSkinned
+                ? this._skinnedPipeline
+                : this._pipeline;
+            if (pipeline !== currentPipeline) {
+                renderPass.setPipeline(pipeline);
+                currentPipeline = pipeline;
+            }
+
             renderPass.setBindGroup(1, this._transformBindGroup, [
                 drawItem.transformOffset,
             ]);
             renderPass.setBindGroup(2, drawItem.materialBindGroup);
             renderPass.setVertexBuffer(0, drawItem.vertexBuffer);
+            if (drawItem.isSkinned) {
+                this._jointDynamicOffsets[0] = drawItem.jointOffset;
+                renderPass.setBindGroup(
+                    3,
+                    this._jointBindGroup,
+                    this._jointDynamicOffsets,
+                );
+                renderPass.setVertexBuffer(1, drawItem.skinnedVertexBuffer);
+            }
             if (drawItem.indexBuffer) {
                 renderPass.setIndexBuffer(
                     drawItem.indexBuffer,
@@ -787,6 +972,10 @@ export class WebGPURenderer {
             this._transformBufferMemoryToken,
         );
         this._DestroyTrackedResource(
+            this._jointBuffer,
+            this._jointBufferMemoryToken,
+        );
+        this._DestroyTrackedResource(
             this._depthTexture,
             this._depthTextureMemoryToken,
         );
@@ -796,9 +985,11 @@ export class WebGPURenderer {
         this._device = null;
         this._format = null;
         this._pipeline = null;
+        this._skinnedPipeline = null;
         this._frameBindGroupLayout = null;
         this._transformBindGroupLayout = null;
         this._materialBindGroupLayout = null;
+        this._skinnedBindGroupLayout = null;
         this._textureSampler = null;
         this._linearTextureSampler = null;
         this._frameBuffer = null;
@@ -808,6 +999,15 @@ export class WebGPURenderer {
         this._transformBuffer = null;
         this._transformBufferMemoryToken = null;
         this._transformBindGroup = null;
+        this._jointBuffer = null;
+        this._jointBufferMemoryToken = null;
+        this._jointBindGroup = null;
+        this._jointBufferCapacity = 0;
+        this._jointBindingSize = 0;
+        this._jointFrameStride = 0;
+        this._jointFrameUsedSize = 0;
+        this._jointData = new Float32Array(0);
+        this._jointDynamicOffsets = new Uint32Array(1);
         this._uniformStride = 0;
         this._drawCapacity = 0;
         this._matrixData = new Float32Array(0);

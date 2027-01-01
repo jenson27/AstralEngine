@@ -3,6 +3,7 @@ import { ProfileAsyncScope } from "../../diagnostics/profiling/profiler.js";
 import { ModelAsset } from "../model-asset.js";
 import { ReadBuffers, ReadGlbContainer } from "./glb/glb-container-reader.js";
 import { GlbImageDecoder } from "./glb/glb-image-decoder.js";
+import { ReadGlbAnimations, ReadGlbSkins } from "./glb/gltf-animation-reader.js";
 import {
     BuildGlbScene,
     ValidateGlbDocument,
@@ -83,7 +84,7 @@ export class GlbModelLoader {
                 AstralLogger.Warn(message, details),
             );
             const buffers = ReadBuffers(document, binaryChunk);
-            const primitives = await BuildGlbScene({
+            const { primitives, nodes, rootTransform, gltfNodeMap } = await BuildGlbScene({
                 document,
                 buffers,
                 loadImage: (imageIndex) =>
@@ -92,12 +93,22 @@ export class GlbModelLoader {
                 onWarning: (message, details) =>
                     AstralLogger.Warn(message, details),
             });
-            const modelAsset = new ModelAsset(primitives, [...images.values()]);
+            stage = "read GLB skins";
+            const skins = ReadGlbSkins(document, buffers, gltfNodeMap, (message, details) =>
+                AstralLogger.Warn(message, details),
+            );
+            stage = "read GLB animations";
+            const clips = ReadGlbAnimations(document, buffers, gltfNodeMap, (message, details) =>
+                AstralLogger.Warn(message, details),
+            );
+            const modelAsset = new ModelAsset(primitives, [...images.values()], { nodes, rootTransform, clips, skins });
 
             AstralLogger.Info("GLB model loaded.", {
                 assetId: descriptor.id,
                 url: descriptor.source.url,
                 primitiveCount: modelAsset.Primitives.length,
+                clipCount: modelAsset.ClipNames.length,
+                skinCount: modelAsset.Skins.length,
                 textureCount: modelAsset.Images.length,
             });
             return modelAsset;

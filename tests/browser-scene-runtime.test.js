@@ -238,12 +238,14 @@ test("browser scene manager simulates angular velocity without a gate", async ()
 test("browser scene manager passes physics and audio APIs and runs audio after sprites", async () => {
     let receivedPhysics2D = null;
     let receivedAudio = null;
+    let receivedModelAnimation = null;
     let simulationEnabled = false;
     const game = {
         RegisterSceneTypes() {},
-        CreateSystems({ physics2D, audio }) {
+        CreateSystems({ physics2D, audio, modelAnimation }) {
             receivedPhysics2D = physics2D;
             receivedAudio = audio;
+            receivedModelAnimation = modelAnimation;
             return [];
         },
     };
@@ -290,6 +292,10 @@ test("browser scene manager passes physics and audio APIs and runs audio after s
         assert.ok(Object.isFrozen(receivedAudio));
         assert.equal(typeof receivedAudio.Play, "function");
         assert.equal(typeof receivedAudio.Stop, "function");
+        assert.ok(Object.isFrozen(receivedModelAnimation));
+        assert.equal(typeof receivedModelAnimation.Play, "function");
+        assert.equal(typeof receivedModelAnimation.Stop, "function");
+        assert.equal(typeof receivedModelAnimation.GetState, "function");
 
         sceneManager.FixedUpdate(0.5, 0.5);
         assert.equal(transform.position.y, 2);
@@ -298,6 +304,7 @@ test("browser scene manager passes physics and audio APIs and runs audio after s
         const profiler = new Profiler();
         profiler.BeginFrame(1);
         sceneManager.FixedUpdate(0.5, 1, { profiler });
+        sceneManager.PrepareRender(0.5, 1, { profiler });
         const frame = profiler.EndFrame();
         assert.ok(transform.position.y < 2);
 
@@ -311,6 +318,12 @@ test("browser scene manager passes physics and audio APIs and runs audio after s
         const physics3DIndex = fixedSystemNames.indexOf(
             "fixed-update:PhysicsSystem3D",
         );
+        const transformSnapshotIndex = fixedSystemNames.indexOf(
+            "fixed-update:TransformSnapshotSystem",
+        );
+        const modelAnimationSnapshotIndex = fixedSystemNames.indexOf(
+            "fixed-update:ModelAnimationSnapshotSystem",
+        );
         const physics2DIndex = fixedSystemNames.indexOf(
             "fixed-update:PhysicsSystem2D",
         );
@@ -320,10 +333,35 @@ test("browser scene manager passes physics and audio APIs and runs audio after s
         const audioIndex = fixedSystemNames.indexOf(
             "fixed-update:AudioSystem",
         );
+        const modelAnimationIndex = fixedSystemNames.indexOf(
+            "fixed-update:ModelAnimationSystem",
+        );
+        assert.ok(modelAnimationSnapshotIndex > transformSnapshotIndex);
         assert.ok(physics3DIndex >= 0);
         assert.ok(physics2DIndex > physics3DIndex);
         assert.ok(spriteAnimationIndex > physics2DIndex);
+        assert.ok(modelAnimationIndex > spriteAnimationIndex);
+        assert.ok(audioIndex > modelAnimationIndex);
         assert.equal(audioIndex, fixedSystemNames.length - 1);
+
+        const prepareSystemNames = frame.scopes
+            .filter(
+                (scope) =>
+                    scope.category === "system" &&
+                    scope.name.startsWith("prepare-render:"),
+            )
+            .map((scope) => scope.name);
+        const transformHierarchyIndex = prepareSystemNames.indexOf(
+            "prepare-render:TransformHierarchySystem",
+        );
+        const modelPoseIndex = prepareSystemNames.indexOf(
+            "prepare-render:ModelPoseSystem",
+        );
+        const renderIndex = prepareSystemNames.indexOf(
+            "prepare-render:RenderSystem",
+        );
+        assert.ok(modelPoseIndex > transformHierarchyIndex);
+        assert.ok(renderIndex > modelPoseIndex);
     } finally {
         await sceneManager.Dispose();
     }

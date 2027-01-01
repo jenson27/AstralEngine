@@ -123,11 +123,25 @@ function ValidateVertexData(positions, uvs, indices, attributes) {
     const normals = attributes.normals ?? CreateDefaultNormals(positions, indices);
     const texCoord1 = attributes.texCoord1 ?? new Float32Array(vertexCount * 2);
     const colors = attributes.colors ?? new Float32Array(vertexCount * 4).fill(1);
+    const joints = attributes.joints ?? null;
+    const weights = attributes.weights ?? null;
     ValidateVertexAttribute(normals, vertexCount * 3, "normals");
     ValidateVertexAttribute(texCoord1, vertexCount * 2, "TEXCOORD_1");
     ValidateVertexAttribute(colors, vertexCount * 4, "colors");
+    if ((joints === null) !== (weights === null)) {
+        throw new TypeError("Mesh joints and weights must be provided together.");
+    }
+    if (joints !== null) {
+        if (!(joints instanceof Uint16Array) || joints.length !== vertexCount * 4) {
+            throw new TypeError("Mesh joints must contain four Uint16 values for each vertex.");
+        }
+        ValidateVertexAttribute(weights, vertexCount * 4, "weights");
+        if (weights.some((weight) => weight < 0)) {
+            throw new RangeError("Mesh weights must be non-negative.");
+        }
+    }
 
-    return { vertexCount, elementCount, normals, texCoord1, colors };
+    return { vertexCount, elementCount, normals, texCoord1, colors, joints, weights };
 }
 
 function ValidateSubmeshMaterialSlot(materialSlot, seenSlots) {
@@ -185,7 +199,7 @@ export class Mesh {
         if (!attributes || typeof attributes !== "object" || Array.isArray(attributes)) {
             throw new TypeError("Mesh vertex attributes must be an object.");
         }
-        const { vertexCount, elementCount, normals, texCoord1, colors } = ValidateVertexData(
+        const { vertexCount, elementCount, normals, texCoord1, colors, joints, weights } = ValidateVertexData(
             positions,
             uvs,
             indices,
@@ -214,6 +228,8 @@ export class Mesh {
         this._normals = normals.slice();
         this._texCoord1 = texCoord1.slice();
         this._colors = colors.slice();
+        this._joints = joints?.slice() ?? null;
+        this._weights = weights?.slice() ?? null;
         this._indices = indices?.slice() ?? null;
         this._submeshes = Object.freeze(normalizedSubmeshes);
 
@@ -332,6 +348,7 @@ export class Mesh {
         return this._positions.byteLength + this._uvs.byteLength +
             this._normals.byteLength + this._texCoord1.byteLength +
             this._colors.byteLength +
+            (this._joints?.byteLength ?? 0) + (this._weights?.byteLength ?? 0) +
             (this._indices?.byteLength ?? 0);
     }
 
@@ -361,6 +378,18 @@ export class Mesh {
 
     GetColors() {
         return this._colors.slice();
+    }
+
+    get IsSkinned() {
+        return this._joints !== null;
+    }
+
+    GetJoints() {
+        return this._joints?.slice() ?? null;
+    }
+
+    GetWeights() {
+        return this._weights?.slice() ?? null;
     }
 
     GetIndices() {
