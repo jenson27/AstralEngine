@@ -92,6 +92,7 @@ export function RegisterEditorPanels(editorShell) {
                 context.sceneAuthoringController,
                 context.assetTracker,
                 context.physicsLayerSettings,
+                context.getInputActionNames ?? null,
             ),
     });
 }

@@ -28,7 +28,7 @@
 | `ModelRendererInspector` | Selects a registered model asset and prepares its handle before the edit commits |
 | `SpriteRendererInspector` | Edits sprite billboard mode, tint, and render order |
 | `SpriteAnimatorInspector` | Selects a sprite animation asset and initial clip |
-| `AudioSourceInspector` | Edits the audio asset and playback settings |
+| `AudioSourceInspector` | Edits the audio asset and playback settings and lists input-map actions |
 | `PhysicsBody3DInspector` | Edits body type, mass, and linear velocity |
 | `ColliderSet3DInspector` | Edits collider count, shape, offset, and dimensions |
 | `CharacterController3DInspector` | Edits capsule size, movement limits, and push impulse |
@@ -60,6 +60,8 @@
 - If no sprite-animation asset options are available, `SpriteAnimatorInspector` shows the current asset ID as read-only
 - `AudioSourceInspector` selects an audio asset and edits volume, loop, play on start, and play on action
 - If no audio asset options are available, `AudioSourceInspector` shows the current asset ID as read-only
+- Play on action lists the input-map actions and a `None` option
+- If the current action is missing from the input map, the dropdown shows its name followed by `(not in input map)`
 - `PhysicsBody3DInspector` edits static or dynamic body type, positive mass, and linear velocity
 - `ColliderSet3DInspector` edits sphere and axis-aligned box shapes; the Inspector allows up to 32 shapes
 - `CharacterController3DInspector` edits radius, height, skin, step height, maximum slope, and maximum push impulse

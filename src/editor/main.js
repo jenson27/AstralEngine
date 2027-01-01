@@ -379,6 +379,7 @@ async function MountRunningApplication(runningApplication) {
         sceneManager: runningApplication.SceneManager,
         gpuTiming: runningApplication.GpuTiming,
         getAssetMetadata: runningApplication.GetAssetMetadata,
+        getInputActionNames: runningApplication.GetInputActionNames,
         openScene: (url, relativePath) =>
             void editorSceneDocumentController?.OpenAssetScene(
                 url,

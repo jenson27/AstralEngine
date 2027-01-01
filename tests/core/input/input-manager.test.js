@@ -186,3 +186,13 @@ test("rejects an unsupported action-map version and unknown actions", () => {
         /not defined/,
     );
 });
+
+test("returns independent action names in map order", () => {
+    const { manager } = CreateInputManager();
+    const names = manager.GetActionNames();
+
+    assert.deepEqual(names, ["moveForward", "run"]);
+    names.reverse();
+    names.push("unknown");
+    assert.deepEqual(manager.GetActionNames(), ["moveForward", "run"]);
+});

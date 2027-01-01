@@ -209,6 +209,7 @@ export class BrowserRuntime {
         return Object.freeze({
             SceneManager: this._sceneManager,
             GetAssetMetadata: () => this.GetAssetMetadata(),
+            GetInputActionNames: () => this._inputManager.GetActionNames(),
             GpuTiming: this._gpuTiming,
             NotifyManifestReloadMayProceed: () =>
                 this._hotReloadClient?.NotifyManifestReloadMayProceed(),

@@ -117,19 +117,25 @@ test("scene playback mixes BGM and overlapping SFX and stops voices on shutdown"
                 pressedActions.delete("jump");
             }
 
+            pressedActions.add("attack");
+            sceneManager.FixedUpdate(1 / 60, 6 / 60);
+            pressedActions.delete("attack");
+
             const otherSfxIds = [
                 "audio:sfx-land",
                 "audio:sfx-hit",
                 "audio:sfx-pickup",
                 "audio:sfx-explosion",
                 "audio:sfx-ui-click",
+                "audio:sfx-footstep",
             ];
             const otherVoiceIds = otherSfxIds.map((assetId) =>
                 audioApi.Play(entityByAssetId.get(assetId)),
             );
 
-            assert.equal(audioRuntime.Mixer.ActiveVoiceCount, 9);
-            assert.equal(context.CreatedSources.length, 9);
+            assert.equal(audioRuntime.Mixer.ActiveVoiceCount, 11);
+            assert.equal(context.CreatedSources.length, 11);
+            assert.equal(new Set(context.CreatedSources.map((source) => source.buffer)).size, 9);
             assert.ok(context.CreatedSources.every((source) => source.IsStarted));
             assert.ok(context.CreatedSources.every((source) => !source.IsStopped));
 
@@ -137,7 +143,7 @@ test("scene playback mixes BGM and overlapping SFX and stops voices on shutdown"
             const finishedGain = finishedSource.Connections[0];
             finishedSource.FinishPlayback();
 
-            assert.equal(audioRuntime.Mixer.ActiveVoiceCount, 8);
+            assert.equal(audioRuntime.Mixer.ActiveVoiceCount, 10);
             assert.equal(finishedSource.IsConnected, false);
             assert.equal(finishedGain.IsConnected, false);
             assert.ok(context.CreatedSources.filter((source) => source !== finishedSource)

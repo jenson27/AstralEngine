@@ -5,6 +5,7 @@ import {
     CreateField,
     CreateFieldError,
     CreateReadOnlyField,
+    CreateSelect,
 } from "../field-controls.js";
 
 const ASSET_FIELD_ID = "audioSource.audioAssetId";
@@ -13,7 +14,7 @@ const LOOP_FIELD_ID = "audioSource.loop";
 const PLAY_ON_START_FIELD_ID = "audioSource.playOnStart";
 const PLAY_ON_ACTION_FIELD_ID = "audioSource.playOnAction";
 
-function Render(container, { component, assetAccess }) {
+function Render(container, { component, assetAccess, getInputActionNames }) {
     const assetOptions = assetAccess.GetOptions("audio");
     if (assetOptions.length > 0) {
         const select = CreateAssetSelectField(
@@ -40,12 +41,18 @@ function Render(container, { component, assetAccess }) {
         PLAY_ON_START_FIELD_ID,
         component.PlayOnStart,
     );
-    CreateField(
+    const actionNames = getInputActionNames();
+    const options = [["", "None"], ...actionNames.map((name) => [name, name])];
+    const currentAction = component.PlayOnAction ?? "";
+    if (currentAction !== "" && !actionNames.includes(currentAction)) {
+        options.push([currentAction, `${currentAction} (not in input map)`]);
+    }
+    CreateSelect(
         container,
         "Play on action",
         PLAY_ON_ACTION_FIELD_ID,
-        component.PlayOnAction ?? "",
-        "text",
+        currentAction,
+        options,
     );
 }
 

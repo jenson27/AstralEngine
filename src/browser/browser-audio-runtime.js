@@ -1,19 +1,29 @@
 import { AudioMixer } from "../audio/audio-mixer.js";
 import { AstralLogger } from "../diagnostics/logger.js";
 
+const RESUME_GRACE_MS = 500;
+
 export function CreateBrowserAudioRuntime({
     AudioContextClass = globalThis.AudioContext,
     gestureTarget = globalThis.window,
     maxVoices = 32,
+    now = () => globalThis.performance.now(),
 } = {}) {
+    if (typeof now !== "function") {
+        throw new TypeError("Browser audio runtime now must be a function.");
+    }
     if (typeof AudioContextClass !== "function") {
         throw new Error(
             "Web Audio is not available. AstralEngine needs AudioContext for audio playback.",
         );
     }
 
-    const Context = new AudioContextClass();
-    const Mixer = new AudioMixer(Context, { maxVoices });
+    const context = new AudioContextClass();
+    let resumeWindowEndsAt = 0;
+    const mixer = new AudioMixer(context, {
+        maxVoices,
+        isResumePending: () => context.state === "suspended" && now() < resumeWindowEndsAt,
+    });
     let disposed = false;
     let disposePromise = null;
 
@@ -26,26 +36,29 @@ export function CreateBrowserAudioRuntime({
         if (disposed) {
             return;
         }
-        if (Context.state === "running") {
+        if (context.state === "running") {
             RemoveUnlockListeners();
             return;
         }
-        if (Context.state !== "suspended") {
+        if (context.state !== "suspended") {
             return;
         }
 
+        resumeWindowEndsAt = now() + RESUME_GRACE_MS;
         try {
-            Promise.resolve(Context.resume()).then(() => {
-                if (Context.state === "running") {
+            Promise.resolve(context.resume()).then(() => {
+                if (context.state === "running") {
                     RemoveUnlockListeners();
                 }
             }).catch((error) => {
+                resumeWindowEndsAt = 0;
                 AstralLogger.Warn(
                     "Could not resume the Web Audio context after a user gesture.",
                     error,
                 );
             });
         } catch (error) {
+            resumeWindowEndsAt = 0;
             AstralLogger.Warn(
                 "Could not resume the Web Audio context after a user gesture.",
                 error,
@@ -55,24 +68,24 @@ export function CreateBrowserAudioRuntime({
 
     gestureTarget?.addEventListener?.("pointerdown", Unlock);
     gestureTarget?.addEventListener?.("keydown", Unlock);
-    if (Context.state === "running") {
+    if (context.state === "running") {
         RemoveUnlockListeners();
     }
 
     return {
-        Context,
-        Mixer,
-        DecodeAudio: (arrayBuffer) => Context.decodeAudioData(arrayBuffer),
+        Context: context,
+        Mixer: mixer,
+        DecodeAudio: (arrayBuffer) => context.decodeAudioData(arrayBuffer),
         Dispose() {
             if (!disposePromise) {
                 disposed = true;
                 RemoveUnlockListeners();
                 disposePromise = (async () => {
                     try {
-                        Mixer.Dispose();
+                        mixer.Dispose();
                     } finally {
                         try {
-                            await Context.close();
+                            await context.close();
                         } catch (error) {
                             AstralLogger.Warn(
                                 "Could not close the Web Audio context.",

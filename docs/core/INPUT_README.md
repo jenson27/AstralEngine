@@ -30,6 +30,7 @@
 | `BrowserInputSource.Start()` / `Stop()` | Adds or removes listeners; repeated calls in the current state do nothing |
 | `BrowserInputSource.ConsumeFrameInput()` | Returns copies of key sets, pointer delta, and pointer-lock state, then clears pressed/released edges and pointer delta |
 | `InputManager.Update()` | Replaces its current snapshot with input consumed from the source |
+| `InputManager.GetActionNames()` | Returns a new array of action names from the validated input map |
 | `IsActionDown(actionName)` | Returns whether any binding is held |
 | `WasActionPressed(actionName)` / `WasActionReleased(actionName)` | Returns whether the combined action state changed; pressing or releasing an alternate binding does not create an edge while another binding keeps the action active |
 | `GetPointerDelta()` | Returns `{ x, y }` movement accumulated since the last consume |

@@ -55,6 +55,35 @@ class SuspendedAudioContext extends FakeAudioContext {
     }
 }
 
+class PendingAudioContext extends SuspendedAudioContext {
+    resume() {
+        this.ResumeCount += 1;
+        return new Promise((resolve, reject) => {
+            this.RejectResume = reject;
+        });
+    }
+}
+
+test("a pending resume permits one-shots only during the grace window", async () => {
+    const gestureTarget = new FakeEventTarget();
+    let time = 1000;
+    const runtime = CreateBrowserAudioRuntime({
+        AudioContextClass: PendingAudioContext,
+        gestureTarget,
+        now: () => time,
+    });
+    const clip = { buffer: {} };
+    try {
+        gestureTarget.Dispatch("pointerdown");
+        assert.equal(runtime.Context.ResumeCount, 1);
+        assert.ok(runtime.Mixer.Play(clip) > 0);
+        time = 1500;
+        assert.equal(runtime.Mixer.Play(clip), null);
+    } finally {
+        await runtime.Dispose();
+    }
+});
+
 test("unlocks on a gesture, decodes audio, and disposes once", async () => {
     const gestureTarget = new FakeEventTarget();
     let context;
@@ -91,6 +120,35 @@ test("unlocks on a gesture, decodes audio, and disposes once", async () => {
     assert.equal(gestureTarget.ListenerCount("keydown"), 0);
 });
 
+test("plays during resume and skips again after resume fails", async () => {
+    const gestureTarget = new FakeEventTarget();
+    let time = 1000;
+    const originalWarn = AstralLogger.Warn;
+    AstralLogger.Warn = () => {};
+    const runtime = CreateBrowserAudioRuntime({
+        AudioContextClass: PendingAudioContext,
+        gestureTarget,
+        now: () => time,
+    });
+    const clip = { buffer: {} };
+    try {
+        gestureTarget.Dispatch("pointerdown");
+        assert.ok(runtime.Mixer.Play(clip) > 0);
+        time = 1200;
+        gestureTarget.Dispatch("keydown");
+        assert.equal(runtime.Context.ResumeCount, 2);
+        time = 1600;
+        assert.ok(runtime.Mixer.Play(clip) > 0);
+
+        runtime.Context.RejectResume(new Error("resume failed"));
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(runtime.Mixer.Play(clip), null);
+    } finally {
+        await runtime.Dispose();
+        AstralLogger.Warn = originalWarn;
+    }
+});
+
 test("reports unavailable Web Audio with a clear error", () => {
     assert.throws(
         () =>
@@ -102,6 +160,16 @@ test("reports unavailable Web Audio with a clear error", () => {
             name: "Error",
             message:
                 "Web Audio is not available. AstralEngine needs AudioContext for audio playback.",
+        },
+    );
+});
+
+test("rejects a non-function clock", () => {
+    assert.throws(
+        () => CreateBrowserAudioRuntime({ now: null }),
+        {
+            name: "TypeError",
+            message: "Browser audio runtime now must be a function.",
         },
     );
 });

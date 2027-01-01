@@ -39,9 +39,9 @@ function ValidateAudioDescriptor(descriptor, assetId, url) {
     }
 }
 
-async function DecodeAudioBuffer(loader, arrayBuffer, assetId, url) {
+async function DecodeAudioBuffer(decodeAudio, arrayBuffer, assetId, url) {
     try {
-        return await loader._decodeAudio(arrayBuffer);
+        return await decodeAudio(arrayBuffer);
     } catch (cause) {
         const causeMessage =
             cause instanceof Error ? cause.message : String(cause);
@@ -100,7 +100,7 @@ export class AudioClipLoader {
 
             const arrayBuffer = await response.arrayBuffer();
             const buffer = await DecodeAudioBuffer(
-                this,
+                this._decodeAudio,
                 arrayBuffer,
                 assetId,
                 url,

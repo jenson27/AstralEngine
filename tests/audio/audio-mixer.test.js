@@ -27,6 +27,7 @@ function CreateMixer(options = {}) {
     const mixer = new AudioMixer(audioContext, {
         maxVoices: options.maxVoices ?? 32,
         logger,
+        isResumePending: options.isResumePending,
     });
     return { audioContext, logger, mixer };
 }
@@ -108,6 +109,44 @@ test("Stop and StopOwner stop only the selected voices", () => {
     assert.equal(audioContext.CreatedSources[3].IsStopped, false);
 });
 
+test("Stop logs a source error and removes the voice", () => {
+    const { audioContext, logger, mixer } = CreateMixer();
+    const voiceId = mixer.Play(CreateClip());
+    const source = audioContext.CreatedSources[0];
+    const gain = source.Connections[0];
+    const stopError = new Error("stop failed");
+    source.StopError = stopError;
+
+    assert.equal(mixer.Stop(voiceId), true);
+    assert.deepEqual(logger.entries.at(-1), {
+        level: "error",
+        message: "Audio source failed to stop.",
+        details: stopError,
+    });
+    assert.equal(mixer.ActiveVoiceCount, 0);
+    assert.equal(source.IsConnected, false);
+    assert.equal(gain.IsConnected, false);
+    assert.equal(mixer.Stop(voiceId), false);
+});
+
+test("StopOwner continues when one source fails to stop", () => {
+    const { audioContext, logger, mixer } = CreateMixer();
+    const owner = {};
+    const ids = Array.from({ length: 3 }, () => mixer.Play(CreateClip(), { owner }));
+    const sources = audioContext.CreatedSources;
+    const gains = sources.map((source) => source.Connections[0]);
+    const stopError = new Error("stop failed");
+    sources[0].StopError = stopError;
+
+    assert.equal(mixer.StopOwner(owner), 3);
+    assert.equal(mixer.ActiveVoiceCount, 0);
+    assert.ok(ids.every((id) => mixer.Stop(id) === false));
+    assert.ok(sources.every((source) => !source.IsConnected));
+    assert.ok(gains.every((gain) => !gain.IsConnected));
+    assert.ok(sources.slice(1).every((source) => source.IsStopped));
+    assert.equal(logger.entries.at(-1).details, stopError);
+});
+
 test("the voice limit warns and leaves existing voices playing", () => {
     const { audioContext, logger, mixer } = CreateMixer({ maxVoices: 2 });
     mixer.Play(CreateClip());
@@ -137,6 +176,56 @@ test("a suspended context skips one-shots and starts looping voices", () => {
     assert.ok(loopId > 0);
     assert.equal(audioContext.CreatedSources.length, 1);
     assert.equal(audioContext.CreatedSources[0].IsStarted, true);
+});
+
+test("a suspended context starts a one-shot when requested", () => {
+    const { audioContext, mixer } = CreateMixer({
+        context: { state: "suspended" },
+    });
+
+    assert.ok(mixer.Play(CreateClip(), { startWhenSuspended: true }) > 0);
+    assert.equal(audioContext.CreatedSources[0].IsStarted, true);
+});
+
+test("a suspended context starts a one-shot while resume is pending", () => {
+    let resumePending = true;
+    const { audioContext, mixer } = CreateMixer({
+        context: { state: "suspended" },
+        isResumePending: () => resumePending,
+    });
+
+    assert.ok(mixer.Play(CreateClip()) > 0);
+    assert.equal(audioContext.CreatedSources[0].IsStarted, true);
+    resumePending = false;
+    assert.equal(mixer.Play(CreateClip()), null);
+});
+
+test("the mixer validates the context and playback options", () => {
+    const validContext = new FakeAudioContext();
+    const contextError = {
+        name: "TypeError",
+        message: "AudioMixer requires an AudioContext with createBufferSource(), createGain(), destination, and state.",
+    };
+    for (const context of [
+        null,
+        {},
+        Object.assign(Object.create(validContext), { createBufferSource: null }),
+        Object.assign(Object.create(validContext), { createGain: null }),
+        Object.assign(Object.create(validContext), { destination: null }),
+        Object.assign(Object.create(validContext), { state: 1 }),
+    ]) {
+        assert.throws(() => new AudioMixer(context), contextError);
+    }
+    assert.throws(() => new AudioMixer(validContext, { isResumePending: true }), {
+        name: "TypeError",
+        message: "AudioMixer isResumePending must be a function.",
+    });
+
+    const { mixer } = CreateMixer();
+    assert.throws(() => mixer.Play(CreateClip(), { startWhenSuspended: "yes" }), {
+        name: "TypeError",
+        message: "AudioMixer startWhenSuspended must be a boolean.",
+    });
 });
 
 test("Dispose stops voices, disconnects the master, and rejects later playback", () => {

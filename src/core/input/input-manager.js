@@ -132,6 +132,10 @@ export class InputManager {
         this._actionsReleased = actionsReleased;
     }
 
+    GetActionNames() {
+        return [...this._actions.keys()];
+    }
+
     IsActionDown(actionName) {
         return this._IsActionActive(actionName, "keysDown");
     }

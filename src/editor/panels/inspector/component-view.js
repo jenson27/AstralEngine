@@ -16,6 +16,7 @@ export class InspectorComponentView {
         componentTypesByKey,
         isBusy,
         getPhysicsLayers,
+        getInputActionNames,
     }) {
         this._root = root;
         this._componentCatalog = componentCatalog;
@@ -24,6 +25,7 @@ export class InspectorComponentView {
         this._componentTypesByKey = componentTypesByKey;
         this._isBusy = isBusy;
         this._getPhysicsLayers = getPhysicsLayers;
+        this._getInputActionNames = getInputActionNames;
         this._reportedInspectorErrors = new Set();
     }
 
@@ -307,6 +309,7 @@ export class InspectorComponentView {
             component,
             assetAccess: this._assetAccess,
             getPhysicsLayers: this._getPhysicsLayers,
+            getInputActionNames: this._getInputActionNames,
         };
     }
 

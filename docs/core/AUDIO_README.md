@@ -9,8 +9,10 @@ The audio system loads audio assets and plays them through the browser Web Audio
 | Part | Responsibility |
 | --- | --- |
 | `AudioClipLoader.Load()` | Fetches and decodes one audio file into an audio clip |
-| `AudioMixer` | Creates and tracks Web Audio voices |
-| `AudioMixer.ActiveVoiceCount` / `Play()` / `Stop()` / `StopOwner()` / `Dispose()` | Reports active voices, starts voices, stops voices, and releases mixer resources |
+| `AudioMixer(audioContext, { maxVoices, logger, isResumePending })` | Creates the mixer and validates the context and options |
+| `AudioMixer.ActiveVoiceCount` | Reports the number of active voices |
+| `AudioMixer.Play(clip, { loop, volume, owner, startWhenSuspended })` | Starts a voice and returns its ID, or returns `null` if the mixer skips it |
+| `AudioMixer.Stop()` / `StopOwner()` / `Dispose()` | Stops voices and releases mixer resources |
 | `AudioSource` | Stores an audio asset handle and its playback settings |
 | `AudioSource.SetAudioHandle()` / `SetSettings()` | Sets a handle or validates and stores source settings |
 | `AudioSystem.API` | Exposes `Play(entityId)` and `Stop(voiceId)` to game code |
@@ -22,6 +24,8 @@ The audio system loads audio assets and plays them through the browser Web Audio
 - `AudioMixer` owns its master gain node and active source and gain nodes
 - Each voice is removed and disconnected when it ends or stops
 - `AudioSystem` marks its voices with an owner value and stops them during `Shutdown()`
+- `AudioSystem` tracks looping voices by `AudioSource` and stops them when the component is removed or the entity is destroyed or inactive
+- One-shot voices are not tied to the entity lifetime. They play to the end unless explicitly stopped or the system shuts down
 - `AudioSource` holds an asset handle. The scene asset scope owns the asset lease and releases it when the scene session closes
 - `CreateBrowserAudioRuntime()` owns the `AudioContext` and closes it during disposal
 
@@ -162,87 +166,99 @@ BGM:
 
 ```json
 {
-          "typeId": "audioSource",
-          "version": 1,
-          "data": {
-            "audioAssetId": "audio:bgm-main",
-            "volume": 0.6,
-            "loop": true,
-            "playOnStart": true
-          }
-        }
+  "typeId": "audioSource",
+  "version": 1,
+  "data": {
+    "audioAssetId": "audio:bgm-main",
+    "volume": 0.6,
+    "loop": true,
+    "playOnStart": true
+  }
+}
 ```
 
 SFX:
 
 ```json
 {
-          "typeId": "audioSource",
-          "version": 1,
-          "data": {
-            "audioAssetId": "audio:sfx-jump",
-            "playOnAction": "jump"
-          }
-        }
+  "typeId": "audioSource",
+  "version": 1,
+  "data": {
+    "audioAssetId": "audio:sfx-jump",
+    "playOnAction": "jump"
+  }
+}
 ```
 
 ```json
 {
-          "typeId": "audioSource",
-          "version": 1,
-          "data": { "audioAssetId": "audio:sfx-land" }
-        }
+  "typeId": "audioSource",
+  "version": 1,
+  "data": {
+    "audioAssetId": "audio:sfx-land"
+  }
+}
 ```
 
 ```json
 {
-          "typeId": "audioSource",
-          "version": 1,
-          "data": {
-            "audioAssetId": "audio:sfx-attack",
-            "playOnAction": "attack"
-          }
-        }
+  "typeId": "audioSource",
+  "version": 1,
+  "data": {
+    "audioAssetId": "audio:sfx-attack",
+    "playOnAction": "attack"
+  }
+}
 ```
 
 ```json
 {
-          "typeId": "audioSource",
-          "version": 1,
-          "data": { "audioAssetId": "audio:sfx-hit" }
-        }
+  "typeId": "audioSource",
+  "version": 1,
+  "data": {
+    "audioAssetId": "audio:sfx-hit"
+  }
+}
 ```
 
 ```json
 {
-          "typeId": "audioSource",
-          "version": 1,
-          "data": { "audioAssetId": "audio:sfx-pickup" }
-        }
+  "typeId": "audioSource",
+  "version": 1,
+  "data": {
+    "audioAssetId": "audio:sfx-pickup"
+  }
+}
 ```
 
 ```json
 {
-          "typeId": "audioSource",
-          "version": 1,
-          "data": { "audioAssetId": "audio:sfx-explosion" }
-        }
+  "typeId": "audioSource",
+  "version": 1,
+  "data": {
+    "audioAssetId": "audio:sfx-explosion"
+  }
+}
 ```
 
 ```json
 {
-          "typeId": "audioSource",
-          "version": 1,
-          "data": { "audioAssetId": "audio:sfx-ui-click" }
-        }
+  "typeId": "audioSource",
+  "version": 1,
+  "data": {
+    "audioAssetId": "audio:sfx-ui-click"
+  }
+}
 ```
 
 ```json
 {
-          "typeId": "audioSource",
-          "version": 1,
-          "data": { "audioAssetId": "audio:sfx-footstep" }
-        }
+  "typeId": "audioSource",
+  "version": 1,
+  "data": {
+    "audioAssetId": "audio:sfx-footstep"
+  }
+}
 ```
 
 `tests/audio/audio-example-data.test.js` checks that the fixture manifest registers and that the fixture scene builds one BGM source and eight SFX sources. The test checks fixture data. It does not fetch or decode real audio files.
@@ -265,14 +281,30 @@ audio.Play(entityId);
 
 `Play()` starts the `AudioSource` on that entity and returns a voice ID. It returns `null` when the one-shot is skipped or the voice limit is full. Use `playOnAction` for triggers that must come from scene data only. Its value must name an action in the input map.
 
+`audio.Stop(voiceId)` stops a voice and returns `true` if the mixer found it. It returns `false` if the voice has already ended or stopped.
+
+## Mixer options
+
+- The constructor accepts `maxVoices`, `logger`, and `isResumePending` in its options object. The defaults are `32`, `AstralLogger`, and a function that returns `false`
+- `isResumePending` reports whether the context is suspended and the 500 ms window after a resume request is still open
+- The constructor throws `TypeError` if the context lacks the required Web Audio members or `isResumePending` is not a function
+- The constructor throws `RangeError` if `maxVoices` is not a positive safe integer
+- `Play()` accepts `loop`, `volume`, `owner`, and `startWhenSuspended`. Their defaults are `false`, `1`, `null`, and `false`
+- Set `startWhenSuspended` to `true` to start a one-shot while the context is suspended. `AudioSystem` sets it for `playOnStart` only
+
 ## Playback and input rules
 
-- Each trigger creates one voice
+- Each accepted trigger creates one voice
 - Voices can overlap. The mixer does not steal an existing voice
-- The mixer allows up to 32 active voices. At the limit, it skips the new sound and logs `Audio voice limit reached. The new sound was not played.`
+- The mixer allows 32 active voices by default. At the limit, it skips the new sound and logs `Audio voice limit reached. The new sound was not played.`
 - The mixer disconnects and removes each voice when playback ends. `Stop()` and scene shutdown also clean up voices
-- The browser audio runtime tries to resume a suspended context on the first pointer press (`pointerdown`) or key press (`keydown`)
-- A one-shot requested while the context is suspended is skipped and logs `Audio context is not running. The one-shot sound was skipped.`
+- A `playOnStart` sound starts even when the context is suspended. It becomes audible after a click or key press if the browser resumes the context
+- The browser audio runtime requests a resume on each `pointerdown` or `keydown` while the context is suspended. Later gestures retry even if an earlier request is still pending
+- A one-shot requested within 500 ms of a resume request starts without waiting. A failed request closes the window immediately
+- Other one-shots requested while the context is not running are skipped. The mixer logs `Audio context is not running. The one-shot sound was skipped.` at DEBUG level
+- A looping voice stops when the scene dispatches its source removal or when `AudioSystem` finds its entity inactive in the hierarchy during a fixed update
+- A `playOnStart` loop starts again when the entity becomes active. Other `playOnStart` sounds start once per component instance
+- If stopping a voice fails, the mixer logs `Audio source failed to stop.` and still cleans up the voice. During disposal, it logs `Audio source failed to stop during disposal.`
 - The audio system runs after sprite animation in the fixed-update phase
 - Editor Pause stops simulation updates. It does not pause voices that are already playing
 
@@ -307,6 +339,24 @@ Scene-data errors can be wrapped. `SceneBuilder` wraps component factory errors 
 | File fetch fails | `Could not load audio asset "<assetId>" from "<url>". HTTP <status>.` | ERROR log details and failed asset load |
 | Browser cannot decode the file | `Could not decode audio asset "<assetId>" from "<url>": <decoder message>` | ERROR log details and failed asset load |
 | Decoder returns an invalid buffer | `Audio asset "<assetId>" decoded to an empty or invalid buffer.` | ERROR log details and failed asset load |
+| Invalid mixer context | `AudioMixer requires an AudioContext with createBufferSource(), createGain(), destination, and state.` | Constructor TypeError |
+| Invalid resume callback | `AudioMixer isResumePending must be a function.` | Constructor TypeError |
+| Invalid voice limit | `AudioMixer maxVoices must be a positive safe integer.` | Constructor RangeError |
+| Invalid clip | `AudioMixer Play requires a clip with a buffer.` | Play TypeError |
+| Invalid loop option | `AudioMixer loop must be a boolean.` | Play TypeError |
+| Invalid volume option | `AudioMixer volume must be finite and between 0 and 1.` | Play RangeError |
+| Invalid suspended playback option | `AudioMixer startWhenSuspended must be a boolean.` | Play TypeError |
+| Play after disposal | `AudioMixer has been disposed.` | Play error |
+| Source fails to start | `Audio source failed to start.` | ERROR log and thrown error |
+| Source fails to stop | `Audio source failed to stop.` | ERROR log and voice cleanup |
+| Source fails to stop during disposal | `Audio source failed to stop during disposal.` | ERROR log and voice cleanup |
+| Resume fails | `Could not resume the Web Audio context after a user gesture.` | WARN log |
+| Context close fails | `Could not close the Web Audio context.` | WARN log |
+| Web Audio unavailable | `Web Audio is not available. AstralEngine needs AudioContext for audio playback.` | Runtime error |
+| Entity has no audio source | `Entity "<entityId>" has no AudioSource component.` | Audio API error |
+| Invalid audio system mixer | `AudioSystem requires an audio mixer.` | Constructor TypeError |
+| Invalid audio system input | `AudioSystem requires an input manager.` | Constructor TypeError |
+| Unknown inspector field | `Unknown Audio Source field.` | Inspector edit error |
 
 The error in the log details is the loader cause. `Failed to load asset ...` is the asset manager wrapper.
 
@@ -316,7 +366,11 @@ The error in the log details is the loader cause. `Failed to load asset ...` is 
 - There is no spatial audio
 - Editor Pause does not pause audio
 - The editor has no audio preview
-- One-shots are skipped while the audio context is suspended
+- Each clip is decoded in full. The system does not stream audio
+- Decoded sample memory is approximately seconds × sample rate × channels × 4 bytes
+- At 48 kHz stereo, one minute uses about 23 MB. A three-minute BGM uses about 69 MB
+- One-shots can be skipped while the audio context is suspended
+- The Inspector lists input-map actions in the Play on action dropdown. An unknown current value shows `(not in input map)`
 - The browser must support Web Audio and decode the audio file format
 
 ## Source

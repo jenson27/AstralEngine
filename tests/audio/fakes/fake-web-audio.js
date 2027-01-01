@@ -44,6 +44,7 @@ export class FakeBufferSourceNode {
         this.IsStopped = false;
         this.IsConnected = false;
         this.StartError = null;
+        this.StopError = null;
         this.Connections = [];
         this._listeners = new Map();
         this._hasEnded = false;
@@ -57,6 +58,9 @@ export class FakeBufferSourceNode {
     }
 
     stop() {
+        if (this.StopError) {
+            throw this.StopError;
+        }
         this.IsStopped = true;
     }
 

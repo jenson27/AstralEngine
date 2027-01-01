@@ -1,7 +1,23 @@
 import { AstralLogger } from "../diagnostics/logger.js";
 
 export class AudioMixer {
-    constructor(audioContext, { maxVoices = 32, logger = AstralLogger } = {}) {
+    constructor(
+        audioContext,
+        { maxVoices = 32, logger = AstralLogger, isResumePending = () => false } = {},
+    ) {
+        if (
+            typeof audioContext?.createBufferSource !== "function" ||
+            typeof audioContext?.createGain !== "function" ||
+            audioContext.destination == null ||
+            typeof audioContext.state !== "string"
+        ) {
+            throw new TypeError(
+                "AudioMixer requires an AudioContext with createBufferSource(), createGain(), destination, and state.",
+            );
+        }
+        if (typeof isResumePending !== "function") {
+            throw new TypeError("AudioMixer isResumePending must be a function.");
+        }
         if (!Number.isSafeInteger(maxVoices) || maxVoices <= 0) {
             throw new RangeError("AudioMixer maxVoices must be a positive safe integer.");
         }
@@ -9,6 +25,7 @@ export class AudioMixer {
         this._audioContext = audioContext;
         this._maxVoices = maxVoices;
         this._logger = logger;
+        this._isResumePending = isResumePending;
         this._voices = new Map();
         this._nextVoiceId = 1;
         this._disposed = false;
@@ -20,7 +37,7 @@ export class AudioMixer {
         return this._voices.size;
     }
 
-    Play(clip, { loop = false, volume = 1, owner = null } = {}) {
+    Play(clip, { loop = false, volume = 1, owner = null, startWhenSuspended = false } = {}) {
         if (this._disposed) {
             throw new Error("AudioMixer has been disposed.");
         }
@@ -34,7 +51,11 @@ export class AudioMixer {
         if (!Number.isFinite(volume) || volume < 0 || volume > 1) {
             throw new RangeError("AudioMixer volume must be finite and between 0 and 1.");
         }
-        if (!loop && this._audioContext.state !== "running") {
+        if (typeof startWhenSuspended !== "boolean") {
+            throw new TypeError("AudioMixer startWhenSuspended must be a boolean.");
+        }
+        if (!loop && !startWhenSuspended &&
+            this._audioContext.state !== "running" && !this._isResumePending()) {
             this._logger.Debug("Audio context is not running. The one-shot sound was skipped.");
             return null;
         }
@@ -75,11 +96,7 @@ export class AudioMixer {
             return false;
         }
 
-        try {
-            voice.source.stop();
-        } finally {
-            this._CleanupVoice(voice);
-        }
+        this._StopVoice(voice);
         return true;
     }
 
@@ -100,15 +117,19 @@ export class AudioMixer {
 
         this._disposed = true;
         for (const voice of Array.from(this._voices.values())) {
-            try {
-                voice.source.stop();
-            } catch (error) {
-                this._logger.Error("Audio source failed to stop during disposal.", error);
-            } finally {
-                this._CleanupVoice(voice);
-            }
+            this._StopVoice(voice, "Audio source failed to stop during disposal.");
         }
         this._masterGain.disconnect();
+    }
+
+    _StopVoice(voice, message = "Audio source failed to stop.") {
+        try {
+            voice.source.stop();
+        } catch (error) {
+            this._logger.Error(message, error);
+        } finally {
+            this._CleanupVoice(voice);
+        }
     }
 
     _CleanupVoice(voice) {

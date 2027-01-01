@@ -34,6 +34,7 @@ function ValidateDependencies(
     authoringController,
     assetTracker,
     physicsLayerSettings,
+    getInputActionNames,
 ) {
     if (!HasRequiredMethods(sceneManager, ["LoadScene", "FixedUpdate"])) {
         throw new TypeError("InspectorPanel requires a scene manager.");
@@ -43,6 +44,9 @@ function ValidateDependencies(
     }
     if (!(rootElement instanceof HTMLElement)) {
         throw new TypeError("InspectorPanel requires a content element.");
+    }
+    if (!IsOptionalFunction(getInputActionNames)) {
+        throw new TypeError("InspectorPanel input action names must be a function.");
     }
     if (!IsOptionalFunction(getAssetMetadata)) {
         throw new TypeError("InspectorPanel asset catalog must be a function.");
@@ -102,6 +106,7 @@ export class InspectorPanel {
         authoringController,
         assetTracker = null,
         physicsLayerSettings = null,
+        getInputActionNames = null,
     ) {
         ValidateDependencies(
             sceneManager,
@@ -113,6 +118,7 @@ export class InspectorPanel {
             authoringController,
             assetTracker,
             physicsLayerSettings,
+            getInputActionNames,
         );
 
         this._sceneManager = sceneManager;
@@ -124,6 +130,7 @@ export class InspectorPanel {
         this._authoringController = authoringController;
         this._assetTracker = assetTracker;
         this._physicsLayerSettings = physicsLayerSettings;
+        this._getInputActionNames = getInputActionNames;
         this._componentTypesByKey = new Map();
         this._refreshTimer = null;
         this._isVisible = true;
@@ -168,6 +175,7 @@ export class InspectorPanel {
             componentTypesByKey: this._componentTypesByKey,
             isBusy: () =>
                 this._editController.IsBusy || this._authoringController.IsBusy,
+            getInputActionNames: () => this._getInputActionNames?.() ?? [],
             getPhysicsLayers: () =>
                 this._physicsLayerSettings?.GetLayers() ??
                 CreateDefaultPhysicsLayerRegistry3D().layers,

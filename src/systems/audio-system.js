@@ -18,9 +18,11 @@ export class AudioSystem {
         this._input = input;
         this._scene = null;
         this._startedSources = new WeakSet();
+        this._loops = new Map();
+        this._unregisterRemoval = null;
         this.API = Object.freeze({
             Play: (entityId) => this._Play(entityId),
-            Stop: (voiceId) => this._mixer.Stop(voiceId),
+            Stop: (voiceId) => this._Stop(voiceId),
         });
     }
 
@@ -53,23 +55,35 @@ export class AudioSystem {
                 );
             }
         }
+
+        this._unregisterRemoval = entityManager.RegisterComponentRemovalHandler(
+            AudioSource,
+            ({ component }) => this._StopLoops(component),
+        );
     }
 
     FixedUpdate(scene) {
         const entityManager = scene.EntityManager;
+        const activeSources = [...scene.QueryActive(AudioSource)].map((entityId) => ({
+            entityId,
+            audioSource: entityManager.GetComponent(entityId, AudioSource),
+        }));
+        const activeSourceSet = new Set(activeSources.map(({ audioSource }) => audioSource));
 
-        for (const entityId of scene.QueryActive(AudioSource)) {
-            const audioSource = entityManager.GetComponent(
-                entityId,
-                AudioSource,
-            );
+        for (const audioSource of this._loops.keys()) {
+            if (!activeSourceSet.has(audioSource)) {
+                this._StopLoops(audioSource);
+                this._startedSources.delete(audioSource);
+            }
+        }
 
+        for (const { entityId, audioSource } of activeSources) {
             if (
                 audioSource.PlayOnStart &&
                 !this._startedSources.has(audioSource)
             ) {
                 this._startedSources.add(audioSource);
-                this._Play(entityId);
+                this._Play(entityId, true);
             }
 
             const action = audioSource.PlayOnAction;
@@ -81,14 +95,20 @@ export class AudioSystem {
 
     Shutdown() {
         try {
-            this._mixer.StopOwner(this);
+            this._unregisterRemoval?.();
         } finally {
-            this._scene = null;
-            this._startedSources = new WeakSet();
+            try {
+                this._mixer.StopOwner(this);
+            } finally {
+                this._scene = null;
+                this._startedSources = new WeakSet();
+                this._loops.clear();
+                this._unregisterRemoval = null;
+            }
         }
     }
 
-    _Play(entityId) {
+    _Play(entityId, startWhenSuspended = false) {
         const audioSource = this._scene?.EntityManager.GetComponent(
             entityId,
             AudioSource,
@@ -99,10 +119,40 @@ export class AudioSystem {
             );
         }
 
-        return this._mixer.Play(audioSource.AudioHandle.Current, {
+        const voiceId = this._mixer.Play(audioSource.AudioHandle.Current, {
             loop: audioSource.Loop,
             volume: audioSource.Volume,
             owner: this,
+            startWhenSuspended,
         });
+        if (audioSource.Loop && voiceId !== null) {
+            if (!this._loops.has(audioSource)) {
+                this._loops.set(audioSource, { entityId, voiceIds: new Set() });
+            }
+            this._loops.get(audioSource).voiceIds.add(voiceId);
+        }
+        return voiceId;
+    }
+
+    _Stop(voiceId) {
+        const stopped = this._mixer.Stop(voiceId);
+        for (const [audioSource, loop] of this._loops) {
+            loop.voiceIds.delete(voiceId);
+            if (loop.voiceIds.size === 0) {
+                this._loops.delete(audioSource);
+            }
+        }
+        return stopped;
+    }
+
+    _StopLoops(audioSource) {
+        const loop = this._loops.get(audioSource);
+        if (!loop) {
+            return;
+        }
+        for (const voiceId of loop.voiceIds) {
+            this._mixer.Stop(voiceId);
+        }
+        this._loops.delete(audioSource);
     }
 }

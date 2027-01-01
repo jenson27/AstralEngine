@@ -68,6 +68,9 @@ function CreateRuntimeFixture({
         },
     };
     const inputManager = {
+        GetActionNames() {
+            return ["moveForward", "jump"];
+        },
         Update() {
             calls.push("input.update");
         },
@@ -194,6 +197,10 @@ test("coordinates runtime startup, frame work, and ordered disposal", async () =
 
     const editorCapabilities = fixture.runtime.GetEditorCapabilities();
     assert.strictEqual(editorCapabilities.SceneManager, fixture.sceneManager);
+    assert.deepEqual(editorCapabilities.GetInputActionNames(), [
+        "moveForward",
+        "jump",
+    ]);
     assert.deepEqual(editorCapabilities.GetAssetMetadata().GetAll(), [
         { id: "mesh:cube" },
     ]);

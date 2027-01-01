@@ -328,6 +328,7 @@ test("renders editable inspector fields and keeps validation errors recoverable"
             assetAccess: {
                 GetOptions: () => [["audio:music", "audio:music"]],
             },
+            getInputActionNames: () => [],
         });
     });
 
@@ -401,4 +402,83 @@ test("renders editable inspector fields and keeps validation errors recoverable"
     assert.equal(inputs.get(LOOP_FIELD_ID).checked, false);
     assert.equal(inputs.get(PLAY_ON_START_FIELD_ID).checked, false);
     assert.equal(inputs.get(PLAY_ON_ACTION_FIELD_ID).value, "");
+});
+
+test("renders input actions with None first and the current action selected", () => {
+    const catalog = CreateEditorComponentAuthoringCatalog();
+    const inspector = catalog.GetInspectorByType(AudioSource);
+    const component = new AudioSource(CreateHandle("audio:music"), {
+        playOnAction: "jump",
+    });
+
+    WithFakeDocument(() => {
+        const container = new FakeElement("div");
+        inspector.render(container, {
+            component,
+            assetAccess: { GetOptions: () => [] },
+            getInputActionNames: () => ["run", "jump"],
+        });
+        const [select] = FindElements(
+            container,
+            ({ dataset }) => dataset.inspectorField === PLAY_ON_ACTION_FIELD_ID,
+        );
+        assert.equal(select.tagName, "select");
+        assert.deepEqual(
+            select.children.map(({ value, textContent }) => [value, textContent]),
+            [["", "None"], ["run", "run"], ["jump", "jump"]],
+        );
+        assert.equal(select.value, "jump");
+    });
+});
+
+test("keeps an unknown current action selected", () => {
+    const catalog = CreateEditorComponentAuthoringCatalog();
+    const inspector = catalog.GetInspectorByType(AudioSource);
+    const component = new AudioSource(CreateHandle("audio:music"), {
+        playOnAction: "atack",
+    });
+
+    WithFakeDocument(() => {
+        const container = new FakeElement("div");
+        inspector.render(container, {
+            component,
+            assetAccess: { GetOptions: () => [] },
+            getInputActionNames: () => ["jump"],
+        });
+        const [select] = FindElements(
+            container,
+            ({ dataset }) => dataset.inspectorField === PLAY_ON_ACTION_FIELD_ID,
+        );
+        assert.deepEqual(
+            select.children.map(({ value, textContent }) => [value, textContent]),
+            [["", "None"], ["jump", "jump"], ["atack", "atack (not in input map)"]],
+        );
+        assert.equal(select.value, "atack");
+    });
+});
+
+test("commits and restores play on action selections", async () => {
+    const catalog = CreateEditorComponentAuthoringCatalog();
+    const inspector = catalog.GetInspectorByType(AudioSource);
+    const component = new AudioSource(CreateHandle("audio:music"), {
+        playOnAction: "jump",
+    });
+    const previousState = inspector.capture({ component });
+
+    for (const [value, expected] of [["jump", "jump"], ["", null]]) {
+        const edit = await inspector.prepareApply({
+            component,
+            input: { value },
+            fieldId: PLAY_ON_ACTION_FIELD_ID,
+        });
+        edit.Commit();
+        assert.equal(component.PlayOnAction, expected);
+        assert.equal(inspector.sync({ component })[PLAY_ON_ACTION_FIELD_ID], value);
+    }
+
+    inspector.restore({ component, value: previousState });
+    const input = { isConnected: true, value: "jump" };
+    inspector.restoreInput({ component, input, fieldId: PLAY_ON_ACTION_FIELD_ID });
+    assert.equal(component.PlayOnAction, "jump");
+    assert.equal(input.value, "jump");
 });
