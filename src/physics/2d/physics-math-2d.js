@@ -193,29 +193,33 @@ export function Cross2D(a, b) {
 
 /** Cross product of a scalar and a vector. */
 export function CrossSV2D(scalar, vector, out) {
-    out.x = -scalar * vector.y;
-    out.y = scalar * vector.x;
+    const { x, y } = vector;
+    out.x = -scalar * y;
+    out.y = scalar * x;
     return out;
 }
 
 /** Cross product of a vector and a scalar. */
 export function CrossVS2D(vector, scalar, out) {
-    out.x = scalar * vector.y;
-    out.y = -scalar * vector.x;
+    const { x, y } = vector;
+    out.x = scalar * y;
+    out.y = -scalar * x;
     return out;
 }
 
 /** Returns the left pointing perpendicular vector. */
 export function LeftPerp2D(vector, out) {
-    out.x = -vector.y;
-    out.y = vector.x;
+    const { x, y } = vector;
+    out.x = -y;
+    out.y = x;
     return out;
 }
 
 /** Returns the right pointing perpendicular vector. */
 export function RightPerp2D(vector, out) {
-    out.x = vector.y;
-    out.y = -vector.x;
+    const { x, y } = vector;
+    out.x = y;
+    out.y = -x;
     return out;
 }
 

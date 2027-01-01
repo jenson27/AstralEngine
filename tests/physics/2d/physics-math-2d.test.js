@@ -107,3 +107,51 @@ test("tests and combines axis-aligned bounds", () => {
     assert.deepEqual(first, { lowerBound: { x: 0, y: 1 }, upperBound: { x: 5, y: 5 } });
     assert.equal(AabbPerimeter2D(first), 18);
 });
+
+for (const [name, apply, expected] of [
+    ["left perpendicular", (v) => LeftPerp2D(v, v), { x: -4, y: 3 }],
+    ["right perpendicular", (v) => RightPerp2D(v, v), { x: 4, y: -3 }],
+    ["scalar-vector cross product", (v) => CrossSV2D(2, v, v), { x: -8, y: 6 }],
+    ["vector-scalar cross product", (v) => CrossVS2D(v, 2, v), { x: 8, y: -6 }],
+]) {
+    test(`${name} supports an aliased output`, () => {
+        const vector = { x: 3, y: 4 };
+        assert.strictEqual(apply(vector), vector);
+        assert.deepEqual(vector, expected);
+    });
+}
+
+test("rotation helpers support aliased outputs", () => {
+    for (const outputIndex of [0, 1]) {
+        const a = { c: 0, s: 1 };
+        const b = { c: 0, s: 1 };
+        const out = [a, b][outputIndex];
+        assert.strictEqual(MulRot2D(a, b, out), out);
+        assert.deepEqual(out, { c: -1, s: 0 });
+
+        const first = { c: 0, s: 1 };
+        const second = { c: -1, s: 0 };
+        const inverseOut = [first, second][outputIndex];
+        assert.strictEqual(InvMulRot2D(first, second, inverseOut), inverseOut);
+        assert.deepEqual(inverseOut, { c: 0, s: 1 });
+    }
+
+    const vector = { x: 2, y: 3 };
+    assert.strictEqual(InvRotateVector2D({ c: 0, s: 1 }, vector, vector), vector);
+    assert.deepEqual(vector, { x: 3, y: -2 });
+});
+
+test("inverse transform helpers support aliased outputs", () => {
+    const transform = { p: { x: 5, y: -2 }, q: { c: 0, s: 1 } };
+    const point = { x: 2, y: 0 };
+    assert.strictEqual(InvTransformPoint2D(transform, point, point), point);
+    assert.deepEqual(point, { x: 2, y: 3 });
+
+    for (const outputIndex of [0, 1]) {
+        const a = { p: { x: 5, y: -2 }, q: { c: 0, s: 1 } };
+        const b = { p: { x: 2, y: 0 }, q: { c: -1, s: 0 } };
+        const out = [a, b][outputIndex];
+        assert.strictEqual(InvMulTransforms2D(a, b, out), out);
+        assert.deepEqual(out, { p: { x: 2, y: 3 }, q: { c: 0, s: 1 } });
+    }
+});
