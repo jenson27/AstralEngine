@@ -102,10 +102,10 @@
 ```
 
 - Circle radius must be positive.
-- Capsule endpoints must differ, and radius must be positive.
+- Capsule endpoints must be more than `LinearSlop2D` (`0.005 m`) apart, and radius must be positive.
 - Box half extents must be positive, and radius must be non-negative.
-- Polygon data must contain `3` to `8` finite 2D vertices and a non-negative radius. `ColliderSet2D` validates these fields but does not check that the vertices form a valid convex hull, so collinear vertices can be stored and edited in the inspector. During `PhysicsWorld2D.SynchronizeBodies()`, runtime geometry construction builds the hull and throws a `RangeError` if no valid hull can be formed.
-- Segment endpoints must differ. Segment-to-segment pairs do not produce contacts.
+- Polygon data must contain `3` to `8` finite 2D vertices and a non-negative radius. When shapes are set, `ColliderSet2D` builds a convex hull to validate the vertices. It throws a `RangeError` if they cannot form a hull. Runtime geometry builds the hull again during synchronization.
+- Segment endpoints must be more than `LinearSlop2D` (`0.005 m`) apart. Segment-to-segment pairs do not produce contacts.
 
 ## Fixed update and game API
 
@@ -155,9 +155,10 @@ function CreateSystems({ physics2D }) {
 
 ## Sleeping
 
-- Dynamic bodies can sleep when `allowSleep` is `true` and their motion stays at or below the `0.05` speed threshold for `0.5` seconds.
+- Dynamic bodies can sleep when `allowSleep` is `true` and their motion stays at or below the `0.05` speed threshold for `0.5` seconds. The motion measure includes rotation scaled by body extent.
 - Dynamic bodies joined by solid contacts sleep and wake as a group.
 - Forces, impulses, velocity changes, and contact with an active dynamic or moving kinematic body can wake a sleeping body. Kinematic bodies remain active.
+- Removing a body or changing its colliders or body type wakes the bodies that touch it.
 
 ## Layers
 
