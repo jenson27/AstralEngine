@@ -718,6 +718,14 @@ function ValidateSubtree(
     ) {
         throw new TypeError("Dynamic tree bounds or height are invalid.");
     }
+    if (
+        node.aabb.lowerBound.x !== Math.min(left.aabb.lowerBound.x, right.aabb.lowerBound.x) ||
+        node.aabb.lowerBound.y !== Math.min(left.aabb.lowerBound.y, right.aabb.lowerBound.y) ||
+        node.aabb.upperBound.x !== Math.max(left.aabb.upperBound.x, right.aabb.upperBound.x) ||
+        node.aabb.upperBound.y !== Math.max(left.aabb.upperBound.y, right.aabb.upperBound.y)
+    ) {
+        throw new TypeError("Dynamic tree bounds do not match the child bounds.");
+    }
     return node.height;
 }
 

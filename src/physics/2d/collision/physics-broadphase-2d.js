@@ -344,6 +344,8 @@ export function CreateBroadphase2D() {
         }
 
         ComputeFatAabb(collider);
+        // Box2D enlarges the proxy and rebuilds the tree later.
+        // This port has no rebuild, so it reinserts the leaf.
         treeByCollider.get(collider).MoveProxy(collider.proxyKey, collider.fatAabb);
         BufferMove(collider);
     }

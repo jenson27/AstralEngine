@@ -279,6 +279,20 @@ test("sets the proxy to the supplied AABB on enlargement", () => {
     tree.Validate();
 });
 
+test("shrinks a leaf and validates its ancestors", () => {
+    const tree = CreateDynamicTree2D();
+    const proxyId = tree.CreateProxy(MakeAabb(0, 0, 2, 2), 1, null);
+    for (let index = 1; index < 8; index += 1) {
+        tree.CreateProxy(MakeAabb(index * 4, 0, index * 4 + 2, 2), 1, null);
+    }
+
+    const smaller = MakeAabb(0.5, 0.5, 1.5, 1.5);
+    tree.EnlargeProxy(proxyId, smaller);
+
+    assert.deepEqual(tree.GetFatAabb(proxyId), smaller);
+    tree.Validate();
+});
+
 test("matches brute-force query and ray results through random tree changes", () => {
     const random = CreateRandom(0x4a17c9e3);
     const tree = CreateDynamicTree2D();
@@ -336,6 +350,21 @@ test("matches brute-force query and ray results through random tree changes", ()
             tree.MoveProxy(proxyId, aabb);
         }
         records.get(proxyId).aabb = CloneAabb(aabb);
+        tree.Validate();
+        AssertRandomResults();
+    }
+
+    for (let index = 0; index < 24; index += 1) {
+        const proxyId = proxyIds[Math.floor(random() * proxyIds.length)];
+        const aabb = records.get(proxyId).aabb;
+        const smaller = MakeAabb(
+            aabb.lowerBound.x * 0.75 + aabb.upperBound.x * 0.25,
+            aabb.lowerBound.y * 0.75 + aabb.upperBound.y * 0.25,
+            aabb.lowerBound.x * 0.25 + aabb.upperBound.x * 0.75,
+            aabb.lowerBound.y * 0.25 + aabb.upperBound.y * 0.75,
+        );
+        tree.EnlargeProxy(proxyId, smaller);
+        records.get(proxyId).aabb = CloneAabb(smaller);
         tree.Validate();
         AssertRandomResults();
     }
