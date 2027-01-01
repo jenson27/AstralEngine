@@ -424,3 +424,29 @@ for (const change of ["remove static", "replace collider", "remove kinematic", "
         assert.ok(Math.abs(lastY - result.position.y - drop) < 1e-9);
     });
 }
+
+test("synchronization checks mass before linear velocity", () => {
+    for (const [mass, name, message] of [
+        [0, "RangeError", "Physics body mass must be greater than zero."],
+        [1, "TypeError", "Physics body linear velocity must contain two finite numbers."],
+    ]) {
+        const world = new PhysicsWorld2D();
+        assert.throws(
+            () => world.SynchronizeBodies([Body("body", { mass, linearVelocity: [1] })]),
+            { name, message },
+        );
+    }
+});
+
+test("a dynamic body keeps its physics-owned velocity across syncs", () => {
+    const world = new PhysicsWorld2D({ gravity: [0, -10] });
+    const body = Body("body", { linearVelocity: [2, 0] });
+    world.SynchronizeBodies([body]);
+    world.Step(0.1);
+
+    body.linearVelocity = [99, 99];
+    world.SynchronizeBodies([body]);
+    const [result] = world.Step(0.1);
+    assert.ok(Math.abs(result.linearVelocity.x - 2) < 1e-9);
+    assert.ok(Math.abs(result.linearVelocity.y + 2) < 1e-9);
+});

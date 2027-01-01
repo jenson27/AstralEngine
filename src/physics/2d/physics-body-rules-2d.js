@@ -1,4 +1,3 @@
-import { ReadVector2 } from "../../math/vector-input.js";
 import { PhysicsBodyType } from "../3d/physics-body-rules-3d.js";
 
 export { PhysicsBodyType };
@@ -29,7 +28,15 @@ export function ValidatePhysicsBody2DSettings(settings) {
         throw new RangeError("Physics body mass must be greater than zero.");
     }
 
-    ReadVector2(settings.linearVelocity, "Physics body linear velocity");
+    const velocity = settings.linearVelocity;
+    if (Array.isArray(velocity)
+        ? velocity.length !== 2 ||
+            !Number.isFinite(velocity[0]) || !Number.isFinite(velocity[1])
+        : !velocity || typeof velocity !== "object" ||
+            !Number.isFinite(velocity.x) || !Number.isFinite(velocity.y)
+    ) {
+        throw new TypeError("Physics body linear velocity must contain two finite numbers.");
+    }
     if (!Number.isFinite(settings.angularVelocity ?? 0)) {
         throw new RangeError("Physics body angular velocity must be a finite number.");
     }

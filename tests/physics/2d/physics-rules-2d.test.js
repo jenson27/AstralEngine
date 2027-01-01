@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { Vector2 } from "../../../src/math/vector2.js";
 import { ColliderSet2D } from "../../../src/components/collider-set-2d.js";
 import { ValidatePhysicsBody2DSettings } from "../../../src/physics/2d/physics-body-rules-2d.js";
 import {
@@ -201,4 +202,23 @@ test("invalid polygon hulls identify the collider shape", () => {
         name: "RangeError",
         message: "Collider shape 1 polygon vertices must form a valid convex hull.",
     });
+});
+
+test("accepts finite 2D body velocity forms", () => {
+    for (const linearVelocity of [[1, 2], new Vector2(1, 2), { x: 1, y: 2 }]) {
+        assert.doesNotThrow(() => ValidatePhysicsBody2DSettings({
+            bodyType: "dynamic", mass: 1, linearVelocity,
+        }));
+    }
+});
+
+test("rejects invalid 2D body velocities", () => {
+    for (const linearVelocity of [[1, 2, 3], [1], { x: 1 }, { x: NaN, y: 0 }]) {
+        assert.throws(() => ValidatePhysicsBody2DSettings({
+            bodyType: "dynamic", mass: 1, linearVelocity,
+        }), {
+            name: "TypeError",
+            message: "Physics body linear velocity must contain two finite numbers.",
+        });
+    }
 });

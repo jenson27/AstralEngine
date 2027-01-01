@@ -4,7 +4,10 @@
 import {
     CreateTransform2D,
 } from "./physics-types-2d.js";
-import { PhysicsBodyType } from "./physics-body-rules-2d.js";
+import {
+    PhysicsBodyType,
+    ValidatePhysicsBody2DSettings,
+} from "./physics-body-rules-2d.js";
 import {
     NormalizeColliderShape2D,
     ValidateColliderShape2D,
@@ -77,42 +80,6 @@ function ReadBodyVector2(value, name) {
     return { x, y };
 }
 
-function CreateBodySettings(body, linearVelocity, angularVelocity) {
-    const settings = {
-        bodyType: body.bodyType,
-        mass: body.mass,
-        linearVelocity,
-        angularVelocity,
-        gravityScale: body.gravityScale ?? 1,
-        linearDamping: body.linearDamping ?? 0,
-        angularDamping: body.angularDamping ?? 0,
-        fixedRotation: body.fixedRotation ?? false,
-        allowSleep: body.allowSleep ?? true,
-    };
-    if (!Number.isFinite(settings.mass) || settings.mass <= 0) {
-        throw new RangeError("Physics body mass must be greater than zero.");
-    }
-    if (!Number.isFinite(settings.angularVelocity)) {
-        throw new RangeError("Physics body angular velocity must be a finite number.");
-    }
-    if (!Number.isFinite(settings.gravityScale)) {
-        throw new RangeError("Physics body gravity scale must be a finite number.");
-    }
-    if (!Number.isFinite(settings.linearDamping) || settings.linearDamping < 0) {
-        throw new RangeError("Physics body linear damping must be a non-negative finite number.");
-    }
-    if (!Number.isFinite(settings.angularDamping) || settings.angularDamping < 0) {
-        throw new RangeError("Physics body angular damping must be a non-negative finite number.");
-    }
-    if (typeof settings.fixedRotation !== "boolean") {
-        throw new TypeError("Physics body fixed rotation setting must be a boolean.");
-    }
-    if (typeof settings.allowSleep !== "boolean") {
-        throw new TypeError("Physics body sleep setting must be a boolean.");
-    }
-    return settings;
-}
-
 function CreateBodyColliderData(body, currentBody) {
     const colliderDefinitions = body.colliders;
     const colliderDataChanged = HasColliderDataChanged(
@@ -146,16 +113,26 @@ export function CreateBodyDescriptor(body, currentBody = null) {
         "Physics body position",
     );
     const rotation = ownsDynamicPose ? GetRotAngle2D(currentBody.transform.q) : body.rotation ?? 0;
-    const linearVelocity = ReadBodyVector2(
-        ownsDynamicPose ? currentBody.linearVelocity : body.linearVelocity ?? ZeroBodyVector2,
-        "Physics body linear velocity",
-    );
-    const angularVelocity = ownsDynamicPose ? currentBody.angularVelocity : body.angularVelocity ?? 0;
     if (!Number.isFinite(rotation)) {
         throw new TypeError("Physics body rotation must be a finite number.");
     }
 
-    const settings = CreateBodySettings(body, linearVelocity, angularVelocity);
+    const linearVelocity = ownsDynamicPose
+        ? currentBody.linearVelocity
+        : body.linearVelocity ?? ZeroBodyVector2;
+    const angularVelocity = ownsDynamicPose ? currentBody.angularVelocity : body.angularVelocity;
+    ValidatePhysicsBody2DSettings({
+        bodyType: body.bodyType,
+        mass: body.mass,
+        linearVelocity,
+        angularVelocity,
+        gravityScale: body.gravityScale,
+        linearDamping: body.linearDamping,
+        angularDamping: body.angularDamping,
+        fixedRotation: body.fixedRotation,
+        allowSleep: body.allowSleep,
+    });
+    const velocity = ReadBodyVector2(linearVelocity, "Physics body linear velocity");
     const {
         colliderDefinitions,
         colliderShapes,
@@ -170,13 +147,13 @@ export function CreateBodyDescriptor(body, currentBody = null) {
         mass: body.mass,
         position,
         rotation: rotationValue,
-        linearVelocity: settings.linearVelocity,
-        angularVelocity: settings.angularVelocity,
-        gravityScale: settings.gravityScale,
-        linearDamping: settings.linearDamping,
-        angularDamping: settings.angularDamping,
-        fixedRotation: settings.fixedRotation,
-        allowSleep: settings.allowSleep,
+        linearVelocity: velocity,
+        angularVelocity: angularVelocity ?? 0,
+        gravityScale: body.gravityScale ?? 1,
+        linearDamping: body.linearDamping ?? 0,
+        angularDamping: body.angularDamping ?? 0,
+        fixedRotation: body.fixedRotation ?? false,
+        allowSleep: body.allowSleep ?? true,
         colliderDefinitions,
         colliderShapes,
         colliderDataChanged,
