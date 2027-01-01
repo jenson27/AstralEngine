@@ -19,7 +19,21 @@ export function CreateSolver2D() {
     const constraints = CreateContactConstraintPool2D();
     const contactSoftness = { biasRate: 0, massScale: 0, impulseScale: 0 };
     const staticSoftness = { biasRate: 0, massScale: 0, impulseScale: 0 };
-    const awakeBodies = new Set();
+    const stamps = new WeakMap();
+    let stepNumber = 0;
+    const stepParameters = {
+        subStepCount: 0,
+        h: 0,
+        inverseH: 0,
+        inverseDeltaTime: 0,
+        gravity: null,
+        contactHertz: 0,
+        dampingRatio: 0,
+        contactSpeed: 0,
+        maximumLinearSpeed: 0,
+        restitutionThreshold: 0,
+        restitutionIterations: 0,
+    };
     const contactPreparation = { anyRestitution: false };
 
     return {
@@ -38,16 +52,17 @@ export function CreateSolver2D() {
                 contactHertz,
                 dampingRatio,
                 contactSpeed,
-                maximumLinearSpeed,
                 restitutionThreshold,
                 restitutionIterations,
-            } = ResolveStepParameters(settings, deltaTime);
+            } = ResolveStepParameters(settings, deltaTime, stepParameters);
 
             MakeSoftness2D(contactHertz, dampingRatio, h, contactSoftness);
             MakeSoftness2D(2 * contactHertz, dampingRatio, h, staticSoftness);
 
+            stepNumber += 1;
             for (let bodyIndex = 0; bodyIndex < bodies.length; bodyIndex += 1) {
                 const body = bodies[bodyIndex];
+                stamps.set(body, stepNumber);
                 if (!IsActiveBody(body)) {
                     continue;
                 }
@@ -61,66 +76,55 @@ export function CreateSolver2D() {
                 body.deltaRotation.s = 0;
             }
 
-            try {
-                for (let bodyIndex = 0; bodyIndex < bodies.length; bodyIndex += 1) {
-                    awakeBodies.add(bodies[bodyIndex]);
-                }
-                const constraintCount = PrepareContactConstraints2D(
-                    contacts,
-                    awakeBodies,
-                    constraints,
-                    contactSoftness,
-                    staticSoftness,
-                    settings.enableWarmStarting ?? DefaultWorldSettings2D.enableWarmStarting,
-                    contactPreparation,
-                );
+            const constraintCount = PrepareContactConstraints2D(
+                contacts,
+                stamps,
+                stepNumber,
+                constraints,
+                contactSoftness,
+                staticSoftness,
+                settings.enableWarmStarting ?? DefaultWorldSettings2D.enableWarmStarting,
+                contactPreparation,
+            );
 
-                for (let subStepIndex = 0; subStepIndex < subStepCount; subStepIndex += 1) {
-                    IntegrateVelocities(bodies, gravity, h);
-                    WarmStartContactConstraints2D(constraints, constraintCount);
-                    PushContactConstraints2D(
+            for (let subStepIndex = 0; subStepIndex < subStepCount; subStepIndex += 1) {
+                IntegrateVelocities(bodies, gravity, h);
+                WarmStartContactConstraints2D(constraints, constraintCount);
+                PushContactConstraints2D(
+                    constraints,
+                    constraintCount,
+                    inverseH,
+                    contactSpeed,
+                );
+                IntegratePositions(bodies, stepParameters);
+                SolveContactConstraints2D(constraints, constraintCount, inverseH);
+            }
+
+            if (contactPreparation.anyRestitution) {
+                for (let iteration = 0; iteration < restitutionIterations; iteration += 1) {
+                    ApplyContactRestitution2D(
                         constraints,
                         constraintCount,
                         inverseH,
-                        contactSpeed,
+                        restitutionThreshold,
+                        settings.enableRestitutionPropagation ??
+                            DefaultWorldSettings2D.enableRestitutionPropagation,
                     );
-                    IntegratePositions(
-                        bodies,
-                        h,
-                        maximumLinearSpeed,
-                        MaxRotation2D * inverseDeltaTime,
-                    );
-                    SolveContactConstraints2D(constraints, constraintCount, inverseH);
                 }
-
-                if (contactPreparation.anyRestitution) {
-                    for (let iteration = 0; iteration < restitutionIterations; iteration += 1) {
-                        ApplyContactRestitution2D(
-                            constraints,
-                            constraintCount,
-                            inverseH,
-                            restitutionThreshold,
-                            settings.enableRestitutionPropagation ??
-                                DefaultWorldSettings2D.enableRestitutionPropagation,
-                        );
-                    }
-                }
-
-                StoreContactImpulses2D(constraints, constraintCount);
-                FinalizeBodies(
-                    bodies,
-                    settings.enableSleep ?? DefaultWorldSettings2D.enableSleep,
-                    deltaTime,
-                    inverseDeltaTime,
-                );
-            } finally {
-                awakeBodies.clear();
             }
+
+            StoreContactImpulses2D(constraints, constraintCount);
+            FinalizeBodies(
+                bodies,
+                settings.enableSleep ?? DefaultWorldSettings2D.enableSleep,
+                deltaTime,
+                inverseDeltaTime,
+            );
         },
     };
 }
 
-function ResolveStepParameters(settings, deltaTime) {
+function ResolveStepParameters(settings, deltaTime, out) {
     const subStepCount = settings.subStepCount ?? DefaultWorldSettings2D.subStepCount;
     const h = deltaTime / subStepCount;
     const inverseH = subStepCount / deltaTime;
@@ -140,19 +144,18 @@ function ResolveStepParameters(settings, deltaTime) {
     const restitutionIterations = settings.restitutionIterations ??
         DefaultWorldSettings2D.restitutionIterations;
 
-    return {
-        subStepCount,
-        h,
-        inverseH,
-        inverseDeltaTime,
-        gravity,
-        contactHertz,
-        dampingRatio,
-        contactSpeed,
-        maximumLinearSpeed,
-        restitutionThreshold,
-        restitutionIterations,
-    };
+    out.subStepCount = subStepCount;
+    out.h = h;
+    out.inverseH = inverseH;
+    out.inverseDeltaTime = inverseDeltaTime;
+    out.gravity = gravity;
+    out.contactHertz = contactHertz;
+    out.dampingRatio = dampingRatio;
+    out.contactSpeed = contactSpeed;
+    out.maximumLinearSpeed = maximumLinearSpeed;
+    out.restitutionThreshold = restitutionThreshold;
+    out.restitutionIterations = restitutionIterations;
+    return out;
 }
 
 function IntegrateVelocities(bodies, gravity, h) {
@@ -175,7 +178,9 @@ function IntegrateVelocities(bodies, gravity, h) {
     }
 }
 
-function IntegratePositions(bodies, h, maximumLinearSpeed, maximumAngularSpeed) {
+function IntegratePositions(bodies, parameters) {
+    const { h, maximumLinearSpeed, inverseDeltaTime } = parameters;
+    const maximumAngularSpeed = MaxRotation2D * inverseDeltaTime;
     const maximumLinearSpeedSquared = maximumLinearSpeed * maximumLinearSpeed;
 
     for (let bodyIndex = 0; bodyIndex < bodies.length; bodyIndex += 1) {

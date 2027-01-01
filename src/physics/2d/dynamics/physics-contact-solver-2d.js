@@ -105,7 +105,8 @@ function PrepareContactConstraintPoints2D(constraint, manifold, warmStartScale) 
 
 export function PrepareContactConstraints2D(
     contacts,
-    awakeBodies,
+    stamps,
+    stepNumber,
     pool,
     contactSoftness,
     staticSoftness,
@@ -123,8 +124,8 @@ export function PrepareContactConstraints2D(
             continue;
         }
 
-        const bodyA = GetAwakeBody(contact.bodyA, awakeBodies);
-        const bodyB = GetAwakeBody(contact.bodyB, awakeBodies);
+        const bodyA = GetAwakeBody(contact.bodyA, stamps, stepNumber);
+        const bodyB = GetAwakeBody(contact.bodyB, stamps, stepNumber);
         if (bodyA?.bodyType !== "dynamic" && bodyB?.bodyType !== "dynamic") {
             continue;
         }
@@ -155,13 +156,13 @@ export function PrepareContactConstraints2D(
     return constraintCount;
 }
 
-function GetAwakeBody(body, awakeBodies) {
+function GetAwakeBody(body, stamps, stepNumber) {
     if (
         body === null ||
         body === undefined ||
         body.isAwake === false ||
         body.bodyType === "static" ||
-        !awakeBodies.has(body)
+        stamps.get(body) !== stepNumber
     ) {
         return null;
     }

@@ -420,3 +420,54 @@ test("a freely spinning body keeps a unit rotation", () => {
     const { c, s } = body.transform.q;
     assert.ok(Math.abs(c * c + s * s - 1) <= 1e-14);
 });
+
+test("a dynamic partner outside the step acts as static ground", () => {
+    const solver = CreateSolver2D();
+    const partner = CreateBody({
+        center: { x: 0, y: -0.5 },
+        linearVelocity: { x: 3, y: 2 },
+        angularVelocity: 1,
+    });
+    const body = CreateBody({
+        center: { x: 0, y: 0.45 },
+        transform: { p: { x: 0, y: 0.45 }, q: { c: 1, s: 0 } },
+    });
+    const contact = CreateGroundContact(partner, body, 0);
+    UpdateCircleGroundManifold(contact, 0, 0.5);
+
+    solver.Step([body], [contact], {
+        ...DefaultWorldSettings2D,
+        gravity: { x: 0, y: 0 },
+        enableSleep: false,
+    }, 1 / 60);
+
+    assert.deepEqual(partner.linearVelocity, { x: 3, y: 2 });
+    assert.equal(partner.angularVelocity, 1);
+    assert.ok(body.center.y > 0.45);
+});
+
+test("a body removed from the next step acts as a static partner", () => {
+    const solver = CreateSolver2D();
+    const partner = CreateBody({ center: { x: 0, y: -0.5 } });
+    const body = CreateBody({
+        center: { x: 0, y: 0.45 },
+        transform: { p: { x: 0, y: 0.45 }, q: { c: 1, s: 0 } },
+    });
+    const settings = {
+        ...DefaultWorldSettings2D,
+        gravity: { x: 0, y: 0 },
+        enableSleep: false,
+    };
+    solver.Step([partner, body], [], settings, 1 / 60);
+    partner.linearVelocity.x = 3;
+    partner.linearVelocity.y = 2;
+    partner.angularVelocity = 1;
+    const contact = CreateGroundContact(partner, body, 0);
+    UpdateCircleGroundManifold(contact, 0, 0.5);
+
+    solver.Step([body], [contact], settings, 1 / 60);
+
+    assert.deepEqual(partner.linearVelocity, { x: 3, y: 2 });
+    assert.equal(partner.angularVelocity, 1);
+    assert.ok(body.center.y > 0.45);
+});
