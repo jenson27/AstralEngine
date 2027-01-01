@@ -359,8 +359,14 @@ test("shutdown clears events before the system starts a new scene", () => {
         world: new PhysicsWorld2D({ gravity: [0, 0] }),
     });
     const nextScene = new Scene("physics-system-2d-next-scene");
+    let sceneDisposed = false;
     try {
         scene.FixedUpdate(0.1, 0.1);
+        assert.deepEqual(
+            physicsSystem.API.DrainEvents().map((event) => event.type).sort(),
+            ["contact-begin", "trigger-begin"],
+        );
+        sceneDisposed = true;
         scene.Dispose();
         nextScene.AddSystem(SystemPhase.FixedUpdate, physicsSystem);
         nextScene.Initialize();
@@ -368,7 +374,33 @@ test("shutdown clears events before the system starts a new scene", () => {
         nextScene.FixedUpdate(0.1, 0.1);
         assert.deepEqual(physicsSystem.API.DrainEvents(), []);
     } finally {
-        scene.Dispose();
+        if (!sceneDisposed) {
+            scene.Dispose();
+        }
         nextScene.Dispose();
     }
+});
+
+test("shutdown clears pending collision events", () => {
+    const { scene, physicsSystem } = CreatePhysicsScene({
+        bodies: [
+            { bodyType: "static", position: [0, 0, 0] },
+            { position: [0.75, 0, 0] },
+            {
+                bodyType: "static",
+                position: [10, 0, 0],
+                colliders: [{ shape: "circle", radius: 0.5, isTrigger: true }],
+            },
+            { position: [10.75, 0, 0] },
+        ],
+        world: new PhysicsWorld2D({ gravity: [0, 0] }),
+    });
+
+    try {
+        scene.FixedUpdate(0.1, 0.1);
+    } finally {
+        scene.Dispose();
+    }
+
+    assert.deepEqual(physicsSystem.API.DrainEvents(), []);
 });

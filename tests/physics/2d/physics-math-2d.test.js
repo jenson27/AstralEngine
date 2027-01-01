@@ -155,3 +155,17 @@ test("inverse transform helpers support aliased outputs", () => {
         assert.deepEqual(out, { p: { x: 2, y: 3 }, q: { c: 0, s: 1 } });
     }
 });
+
+test("transform multiplication supports the second input as output", () => {
+    const a = { p: { x: 1, y: 2 }, q: { c: 0, s: 1 } };
+    const b = { p: { x: 3, y: 0 }, q: { c: 0, s: 1 } };
+    assert.strictEqual(MulTransforms2D(a, b, b), b);
+    assert.deepEqual(b, { p: { x: 1, y: 5 }, q: { c: -1, s: 0 } });
+});
+
+test("bounds union supports the second input as output", () => {
+    const a = { lowerBound: { x: 0, y: 0 }, upperBound: { x: 1, y: 1 } };
+    const b = { lowerBound: { x: -1, y: 0.5 }, upperBound: { x: 0.5, y: 2 } };
+    assert.strictEqual(AabbUnion2D(a, b, b), b);
+    assert.deepEqual(b, { lowerBound: { x: -1, y: 0 }, upperBound: { x: 1, y: 2 } });
+});

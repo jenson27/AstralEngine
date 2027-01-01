@@ -109,7 +109,7 @@
 
 ## Fixed update and game API
 
-- The engine runs fixed updates at `1/60` second, up to five per browser frame. The scene schedule runs game systems, the 3D query-sync and character-controller systems, `PhysicsSystem3D`, `PhysicsSystem2D`, then `SpriteAnimationSystem`.
+- The engine runs fixed updates at `1/60` second, up to five per browser frame. The scene schedule runs game systems, the 3D query-sync and character-controller systems, `PhysicsSystem3D`, `PhysicsSystem2D`, `SpriteAnimationSystem`, then `AudioSystem`.
 - `game.CreateSystems({ physics2D })` receives the frozen 2D physics API.
 - During `PhysicsSystem2D.FixedUpdate()`, the system synchronizes scene bodies, applies queued commands, steps `PhysicsWorld2D`, drains world events, and writes moved dynamic-body results back to components.
 - `ApplyForce(entityId, force)` and `ApplyImpulse(entityId, impulse)` affect dynamic bodies. Forces clear after the step.
