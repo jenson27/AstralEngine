@@ -258,7 +258,8 @@ export function CreateIslandManager2D() {
 
         WakeBody(body) {
             _resultBodies.length = 0;
-            WakeBodyInternal(body, null);
+            WakeBodyInternal(body, _resultBodies);
+            return _resultBodies;
         },
 
         RemoveBody(body) {

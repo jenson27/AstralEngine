@@ -91,6 +91,8 @@ export class PhysicsWorld2D {
             subStepCount,
         };
         this._bodies = new Map();
+        this._nextBodies = new Map();
+        this._synchronizedDescriptors = new Map();
         this._broadphase = CreateBroadphase2D();
         this._pipeline = CreateContactPipeline2D();
         this._islands = CreateIslandManager2D();
@@ -103,6 +105,24 @@ export class PhysicsWorld2D {
         this._contactCheckManifold = CreateLocalManifold2D();
         this._contactEventSnapshots = new Map();
         this._events = [];
+        this._stepDeltaTime = 0;
+        this._stepBodies = null;
+        this._stepSolverBodies = null;
+        this._stepSolverContacts = null;
+        this._profilePairs = () => this._pipeline.UpdatePairs(this._broadphase);
+        this._profileCollide = () => this._pipeline.Collide();
+        this._profileSolve = () => this._solver.Step(
+            this._stepSolverBodies,
+            this._stepSolverContacts,
+            this._settings,
+            this._stepDeltaTime,
+        );
+        this._profileSleep = () => this._islands.UpdateSleep(
+            this._stepBodies,
+            this._pipeline.GetContacts(),
+            this._settings,
+        );
+        this._profileEvents = () => this._CaptureStepEvents();
     }
 
     SynchronizeBodies(descriptors, deltaTime = null) {
@@ -111,7 +131,8 @@ export class PhysicsWorld2D {
         }
 
         const synchronized = this._CreateSynchronizedDescriptors(descriptors);
-        const nextBodies = new Map();
+        const nextBodies = this._nextBodies;
+        nextBodies.clear();
         for (const [entityId, descriptor] of synchronized) {
             const current = this._bodies.get(entityId);
             if (!current || current.bodyType !== descriptor.bodyType) {
@@ -136,11 +157,14 @@ export class PhysicsWorld2D {
         }
 
         this._RemoveStaleBodies(nextBodies);
+        this._nextBodies = this._bodies;
         this._bodies = nextBodies;
+        this._nextBodies.clear();
     }
 
     _CreateSynchronizedDescriptors(descriptors) {
-        const synchronized = new Map();
+        const synchronized = this._synchronizedDescriptors;
+        synchronized.clear();
         for (const descriptorInput of descriptors) {
             const current = this._bodies.get(descriptorInput?.entityId);
             const descriptor = CreateBodyDescriptor(descriptorInput, current);
@@ -327,7 +351,7 @@ export class PhysicsWorld2D {
         return ShapeCastPhysics2D(this._broadphase.GetTrees(), options);
     }
 
-    Step(deltaTime, options = {}) {
+    Step(deltaTime, options = null) {
         const profiler = options?.profiler ?? null;
         if (!Number.isFinite(deltaTime) || deltaTime <= 0) {
             throw new RangeError("Physics step delta time must be positive.");
@@ -338,7 +362,7 @@ export class PhysicsWorld2D {
         ProfileScope(
             profiler,
             "physics2d.pairs",
-            () => this._pipeline.UpdatePairs(this._broadphase),
+            this._profilePairs,
             "physics",
         );
 
@@ -347,7 +371,7 @@ export class PhysicsWorld2D {
         ProfileScope(
             profiler,
             "physics2d.collide",
-            () => this._pipeline.Collide(),
+            this._profileCollide,
             "physics",
         );
 
@@ -359,17 +383,10 @@ export class PhysicsWorld2D {
         const solverBodies = this._CollectSolverBodies(bodies);
         const solverContacts = this._CollectSolverContacts();
 
-        ProfileScope(
-            profiler,
-            "physics2d.solve",
-            () => this._solver.Step(
-                solverBodies,
-                solverContacts,
-                this._settings,
-                deltaTime,
-            ),
-            "physics",
-        );
+        this._stepDeltaTime = deltaTime;
+        this._stepSolverBodies = solverBodies;
+        this._stepSolverContacts = solverContacts;
+        ProfileScope(profiler, "physics2d.solve", this._profileSolve, "physics");
 
         this._RefreshSolvedBodies(solverBodies);
 
@@ -430,9 +447,10 @@ export class PhysicsWorld2D {
         }
         for (const contact of this._pipeline.GetContacts()) {
             if (contact.touching) {
+                const snapshot = this._contactEventSnapshots.get(contact);
                 this._contactEventSnapshots.set(
                     contact,
-                    CaptureContactEventSnapshot(contact),
+                    CaptureContactEventSnapshot(contact, snapshot),
                 );
             } else if (!contact.stoppedTouching) {
                 this._contactEventSnapshots.delete(contact);
@@ -492,14 +510,11 @@ export class PhysicsWorld2D {
     }
 
     _UpdateSleepingBodies(bodies, profiler) {
+        this._stepBodies = bodies;
         const sleepingBodies = ProfileScope(
             profiler,
             "physics2d.sleep",
-            () => this._islands.UpdateSleep(
-                bodies,
-                this._pipeline.GetContacts(),
-                this._settings,
-            ),
+            this._profileSleep,
             "physics",
         );
         for (const body of sleepingBodies) {
@@ -508,27 +523,24 @@ export class PhysicsWorld2D {
     }
 
     _UpdateStepEvents(profiler) {
-        ProfileScope(
-            profiler,
-            "physics2d.events",
-            () => {
-                const endedContacts = this._pipeline.DrainEndedContacts();
-                this._events = CreateCollisionEvents(
-                    this._pipeline.GetContacts(),
-                    endedContacts,
-                    this._contactEventSnapshots,
-                );
-                for (const contact of this._pipeline.GetContacts()) {
-                    if (!contact.touching) {
-                        this._contactEventSnapshots.delete(contact);
-                    }
-                }
-                for (const contact of endedContacts) {
-                    this._contactEventSnapshots.delete(contact);
-                }
-            },
-            "physics",
+        ProfileScope(profiler, "physics2d.events", this._profileEvents, "physics");
+    }
+
+    _CaptureStepEvents() {
+        const endedContacts = this._pipeline.DrainEndedContacts();
+        this._events = CreateCollisionEvents(
+            this._pipeline.GetContacts(),
+            endedContacts,
+            this._contactEventSnapshots,
         );
+        for (const contact of this._pipeline.GetContacts()) {
+            if (!contact.touching) {
+                this._contactEventSnapshots.delete(contact);
+            }
+        }
+        for (const contact of endedContacts) {
+            this._contactEventSnapshots.delete(contact);
+        }
     }
 
     _CollectStepResults(solverBodies) {
@@ -559,19 +571,11 @@ export class PhysicsWorld2D {
         if (body?.bodyType !== PhysicsBodyType.Dynamic) {
             return;
         }
-        const sleepGroupId = body.sleepGroupId;
-        const groupBodies = [body];
-        if (sleepGroupId !== -1) {
-            for (const member of this._bodies.values()) {
-                if (member !== body && member.sleepGroupId === sleepGroupId) {
-                    groupBodies.push(member);
-                }
-            }
-        }
-        this._islands.WakeBody(body);
-        for (const member of groupBodies) {
+        const wokenBodies = this._islands.WakeBody(body);
+        for (const member of wokenBodies) {
             WakeBody(member);
         }
+        WakeBody(body);
     }
 
     _IsContactTouching(contact) {
@@ -613,11 +617,17 @@ export class PhysicsWorld2D {
     _RemoveRuntimeColliders(body) {
         for (const collider of body.colliders) {
             for (const contact of this._pipeline.GetContacts()) {
-                if (
-                    contact.touching &&
-                    !this._contactEventSnapshots.has(contact) &&
-                    (contact.colliderA === collider || contact.colliderB === collider)
-                ) {
+                if (!contact.touching) {
+                    continue;
+                }
+                const other = contact.colliderA === collider
+                    ? contact.bodyB
+                    : contact.colliderB === collider ? contact.bodyA : null;
+                if (other === null) {
+                    continue;
+                }
+                this._WakeDynamicBody(other);
+                if (!this._contactEventSnapshots.has(contact)) {
                     this._contactEventSnapshots.set(
                         contact,
                         CaptureContactEventSnapshot(contact),

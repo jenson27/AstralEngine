@@ -11,36 +11,56 @@ function CreateEventType(contact, phase) {
     return `${contact.isTrigger ? "trigger" : "contact"}-${phase}`;
 }
 
-export function CaptureContactEventSnapshot(contact) {
-    const points = [];
-    const manifold = contact.manifold;
-    for (let index = 0; index < manifold.pointCount; index += 1) {
-        const manifoldPoint = manifold.points[index];
-        points.push({
-            position: new Vector2(
-                contact.bodyA.center.x + manifoldPoint.anchorA.x,
-                contact.bodyA.center.y + manifoldPoint.anchorA.y,
-            ),
-            penetration: Math.max(0, -manifoldPoint.separation),
-        });
+export function CaptureContactEventSnapshot(contact, snapshot = null) {
+    if (snapshot === null || snapshot === undefined) {
+        snapshot = {
+            key: contact.key,
+            entityA: contact.bodyA.entityId,
+            entityB: contact.bodyB.entityId,
+            colliderA: contact.colliderA.colliderIndex,
+            colliderB: contact.colliderB.colliderIndex,
+            normal: new Vector2(),
+            points: [
+                { position: new Vector2(), penetration: 0 },
+                { position: new Vector2(), penetration: 0 },
+            ],
+            pointCount: 0,
+        };
     }
 
-    return {
-        key: contact.key,
-        entityA: contact.bodyA.entityId,
-        entityB: contact.bodyB.entityId,
-        colliderA: contact.colliderA.colliderIndex,
-        colliderB: contact.colliderB.colliderIndex,
-        normal: new Vector2(contact.manifold.normal.x, contact.manifold.normal.y),
-        points,
-    };
+    const manifold = contact.manifold;
+    snapshot.normal.Set(manifold.normal.x, manifold.normal.y);
+    snapshot.pointCount = manifold.pointCount;
+    for (let index = 0; index < manifold.pointCount; index += 1) {
+        const manifoldPoint = manifold.points[index];
+        const point = snapshot.points[index];
+        point.position.Set(
+            contact.bodyA.center.x + manifoldPoint.anchorA.x,
+            contact.bodyA.center.y + manifoldPoint.anchorA.y,
+        );
+        point.penetration = Math.max(0, -manifoldPoint.separation);
+    }
+    return snapshot;
 }
 
 function CreateContactEvent(contact, phase, snapshots) {
-    const snapshot = snapshots.get(contact) ??
-        CaptureContactEventSnapshot(contact);
+    const snapshot = snapshots.get(contact) ?? CaptureContactEventSnapshot(contact);
+    const points = [];
+    for (let index = 0; index < snapshot.pointCount; index += 1) {
+        const point = snapshot.points[index];
+        points.push({
+            position: point.position.Clone(),
+            penetration: point.penetration,
+        });
+    }
     return {
-        ...snapshot,
+        key: snapshot.key,
+        entityA: snapshot.entityA,
+        entityB: snapshot.entityB,
+        colliderA: snapshot.colliderA,
+        colliderB: snapshot.colliderB,
+        normal: snapshot.normal.Clone(),
+        points,
         type: CreateEventType(contact, phase),
     };
 }

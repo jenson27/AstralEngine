@@ -308,3 +308,19 @@ test("does not put bodies to sleep when world sleep is disabled", () => {
     assert.equal(body.isAwake, true);
     assert.equal(body.sleepGroupId, -1);
 });
+
+test("WakeBody returns only the bodies in the woken group", () => {
+    const manager = CreateIslandManager2D();
+    const left = CreateBody();
+    const middle = CreateBody();
+    const right = CreateBody();
+    manager.UpdateSleep(
+        [left, middle, right],
+        [CreateContact(left, middle)],
+        sleepSettings,
+    );
+
+    assert.deepEqual(manager.WakeBody(middle), [left, middle]);
+    assert.equal(right.isAwake, false);
+    assert.deepEqual(manager.WakeBody(middle), []);
+});

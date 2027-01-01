@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { PhysicsWorld2D } from "../../../src/physics/2d/physics-world-2d.js";
+import { LinearSlop2D } from "../../../src/physics/2d/physics-constants-2d.js";
 
 function Body(entityId, overrides = {}) {
     return {
@@ -58,6 +59,14 @@ test("a box comes to rest on ground", () => {
     });
     assert.equal(overlap.length, 1);
     assert.equal(overlap[0].entityId, "box");
+    const hit = world.Raycast({
+        origin: [0, 2],
+        direction: [0, -1],
+        maxDistance: 4,
+    });
+    const restHeight = -1 + 0.5 + 0.5;
+    const centerY = 2 - hit.distance - 0.5;
+    assert.ok(Math.abs(centerY - restHeight) <= 2 * LinearSlop2D);
 });
 
 test("events go begin, stay, end in the correct order", () => {
@@ -139,31 +148,33 @@ test("kinematic velocity comes from the pose change", () => {
     const world = new PhysicsWorld2D({ gravity: [0, 0] });
     const platform = Body("platform", {
         bodyType: "kinematic",
-        position: [-0.3, 0],
+        position: [-0.5, 0],
         colliders: [{ shape: "box", halfExtents: [0.25, 2], radius: 0 }],
     });
     const box = Body("box", {
-        position: [0.15, 0],
+        position: [0, 0],
+        fixedRotation: true,
         colliders: [{ shape: "box", halfExtents: [0.25, 0.25], radius: 0 }],
     });
     world.SynchronizeBodies([platform, box]);
     world.Step(0.1);
-    platform.position = [-0.1, 0];
+    platform.position = [-0.3, 0];
     world.SynchronizeBodies([platform, box], 0.1);
-    assert.ok(world.Raycast({
+    assert.ok(Math.abs(world.Raycast({
         origin: [-2, 0],
         direction: [1, 0],
         maxDistance: 4,
-    }).distance < 1.5);
+    }).distance - 1.25) < 1e-9);
 
     const result = world.Step(0.1).find((entry) => entry.entityId === "box");
     assert.ok(result);
-    assert.ok(result.position.x > 0);
-    assert.ok(world.Raycast({
+    const platformVelocity = (-0.3 - (-0.5)) / 0.1;
+    assert.ok(Math.abs(result.linearVelocity.x - platformVelocity) < 1e-9);
+    assert.ok(Math.abs(world.Raycast({
         origin: [-2, 0],
         direction: [1, 0],
         maxDistance: 4,
-    }).distance > 1.5);
+    }).distance - 1.45) < 1e-9);
 });
 
 test("a resting box falls asleep, and an impulse wakes it", () => {
@@ -365,3 +376,51 @@ function RunDeterministicWorld() {
 test("two identical runs give deep-equal results", () => {
     assert.deepEqual(RunDeterministicWorld(), RunDeterministicWorld());
 });
+
+for (const change of ["remove static", "replace collider", "remove kinematic", "change type"]) {
+    test("a sleeping box falls after support " + change, () => {
+        const world = new PhysicsWorld2D();
+        const support = Body("support", {
+            bodyType: change === "remove kinematic" ? "kinematic" : "static",
+            position: [0, -1],
+            colliders: [{ shape: "box", halfExtents: [5, 0.5], radius: 0 }],
+        });
+        const box = Body("box", {
+            position: [0, 2],
+            colliders: [{ shape: "box", halfExtents: [0.5, 0.5], radius: 0 }],
+        });
+        world.SynchronizeBodies([support, box]);
+        let lastY = null;
+        for (let index = 0; index < 120; index += 1) {
+            const result = world.Step(1 / 60).find((entry) => entry.entityId === "box");
+            if (result) {
+                lastY = result.position.y;
+            }
+        }
+        assert.notEqual(lastY, null);
+        assert.deepEqual(world.Step(1 / 60), []);
+
+        if (change === "replace collider") {
+            support.colliders = [{
+                shape: "box", halfExtents: [5, 0.5], radius: 0, offset: [20, 0],
+            }];
+            world.SynchronizeBodies([support, box]);
+        } else if (change === "change type") {
+            support.bodyType = "kinematic";
+            support.position = [20, -1];
+            world.SynchronizeBodies([support, box]);
+        } else {
+            world.SynchronizeBodies([box]);
+        }
+
+        let result;
+        for (let index = 0; index < 30; index += 1) {
+            result = world.Step(1 / 60).find((entry) => entry.entityId === "box");
+        }
+        assert.ok(result);
+        const h = 1 / 240;
+        const n = 120;
+        const drop = 9.81 * h * h * n * (n + 1) / 2;
+        assert.ok(Math.abs(lastY - result.position.y - drop) < 1e-9);
+    });
+}
