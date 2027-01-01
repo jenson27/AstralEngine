@@ -346,3 +346,29 @@ test("shutdown clears queued commands and drained events", () => {
         scene.Dispose();
     }
 });
+
+test("shutdown clears events before the system starts a new scene", () => {
+    const { scene, physicsSystem } = CreatePhysicsScene({
+        bodies: [
+            { bodyType: "static", position: [0, 0, 0] },
+            { position: [0.75, 0, 0] },
+            { bodyType: "static", position: [10, 0, 0],
+                colliders: [{ shape: "circle", radius: 0.5, isTrigger: true }] },
+            { position: [10.75, 0, 0] },
+        ],
+        world: new PhysicsWorld2D({ gravity: [0, 0] }),
+    });
+    const nextScene = new Scene("physics-system-2d-next-scene");
+    try {
+        scene.FixedUpdate(0.1, 0.1);
+        scene.Dispose();
+        nextScene.AddSystem(SystemPhase.FixedUpdate, physicsSystem);
+        nextScene.Initialize();
+        assert.deepEqual(physicsSystem.API.DrainEvents(), []);
+        nextScene.FixedUpdate(0.1, 0.1);
+        assert.deepEqual(physicsSystem.API.DrainEvents(), []);
+    } finally {
+        scene.Dispose();
+        nextScene.Dispose();
+    }
+});

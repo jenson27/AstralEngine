@@ -693,7 +693,7 @@ function RayCastSegment(geometry, input, out) {
     if (edgeFraction < 0 || edgeFraction > edgeLength) {
         return out;
     }
-    if (denominator > 0) {
+    if (numerator > 0) {
         normalX = -normalX;
         normalY = -normalY;
     }

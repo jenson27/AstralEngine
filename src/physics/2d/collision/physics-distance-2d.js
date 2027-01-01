@@ -69,7 +69,7 @@ function ValidateObject2D(value, name) {
     }
 }
 
-function ValidateProxy2D(proxy, name) {
+function ValidateProxy2D(proxy, name, pointName) {
     ValidateObject2D(proxy, name);
     if (!Array.isArray(proxy.points)) {
         throw new TypeError(`${name} points must be an array.`);
@@ -87,7 +87,7 @@ function ValidateProxy2D(proxy, name) {
         throw new RangeError(`${name} points must contain its point count.`);
     }
     for (let i = 0; i < proxy.count; i += 1) {
-        ValidateVector2D(proxy.points[i], `${name} point`);
+        ValidateVector2D(proxy.points[i], pointName);
     }
 }
 
@@ -133,8 +133,8 @@ function ValidateDistanceOutput2D(out) {
 
 function ValidateDistanceInput2D(input) {
     ValidateObject2D(input, "Distance input");
-    ValidateProxy2D(input.proxyA, "Shape proxy A");
-    ValidateProxy2D(input.proxyB, "Shape proxy B");
+    ValidateProxy2D(input.proxyA, "Shape proxy A", "Shape proxy A point");
+    ValidateProxy2D(input.proxyB, "Shape proxy B", "Shape proxy B point");
     ValidateTransform2D(input.transform);
     if (typeof input.useRadii !== "boolean") {
         throw new TypeError("Distance input useRadii must be a boolean.");
@@ -509,8 +509,8 @@ export function ShapeDistance2D(input, cache, out) {
 
 function ValidateShapeCastInput2D(input) {
     ValidateObject2D(input, "Shape cast input");
-    ValidateProxy2D(input.proxyA, "Shape proxy A");
-    ValidateProxy2D(input.proxyB, "Shape proxy B");
+    ValidateProxy2D(input.proxyA, "Shape proxy A", "Shape proxy A point");
+    ValidateProxy2D(input.proxyB, "Shape proxy B", "Shape proxy B point");
     ValidateTransform2D(input.transform);
     ValidateVector2D(input.translationB, "Shape cast translation");
     if (!Number.isFinite(input.maxFraction) || input.maxFraction < 0) {

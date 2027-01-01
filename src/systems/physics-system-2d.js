@@ -8,7 +8,6 @@ import { Transform } from "../components/transform.js";
 import { IsEntityId } from "../core/ecs/entity-id.js";
 import { AstralLogger } from "../diagnostics/logger.js";
 import { ProfileScope } from "../diagnostics/profiling/profiler.js";
-import { Vector2 } from "../math/vector2.js";
 import { ReadVector2 } from "../math/vector-input.js";
 import { PhysicsWorld2D } from "../physics/2d/physics-world-2d.js";
 import { ValidatePhysicsBodyColliderSet2D } from "../physics/2d/physics-entity-rules-2d.js";
@@ -73,10 +72,7 @@ function CollectBodies(
             entityId,
             bodyType: physicsBody.bodyType,
             mass: physicsBody.mass,
-            position: new Vector2(
-                transform.position.x,
-                transform.position.y,
-            ),
+            position: transform.position,
             rotation: transform.rotation.z,
             linearVelocity: physicsBody.linearVelocity,
             angularVelocity: physicsBody.angularVelocity,

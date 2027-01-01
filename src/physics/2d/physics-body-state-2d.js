@@ -1,14 +1,10 @@
 // Portions ported from Box2D v3.2.0 (https://github.com/erincatto/box2d).
 // Copyright (c) Erin Catto. MIT License. See THIRD_PARTY_NOTICES.md.
 
-import { ReadVector2 } from "../../math/vector-input.js";
 import {
     CreateTransform2D,
 } from "./physics-types-2d.js";
-import {
-    PhysicsBodyType,
-    ValidatePhysicsBody2DSettings,
-} from "./physics-body-rules-2d.js";
+import { PhysicsBodyType } from "./physics-body-rules-2d.js";
 import {
     NormalizeColliderShape2D,
     ValidateColliderShape2D,
@@ -69,6 +65,18 @@ function HasColliderDataChanged(colliderDefinitions, currentBody) {
     );
 }
 
+const ZeroBodyVector2 = { x: 0, y: 0 };
+
+function ReadBodyVector2(value, name) {
+    const isArray = Array.isArray(value);
+    const x = isArray ? value[0] : value?.x;
+    const y = isArray ? value[1] : value?.y;
+    if ((isArray && value.length !== 2) || !Number.isFinite(x) || !Number.isFinite(y)) {
+        throw new TypeError(`${name} must contain two finite numbers.`);
+    }
+    return { x, y };
+}
+
 function CreateBodySettings(body, linearVelocity, angularVelocity) {
     const settings = {
         bodyType: body.bodyType,
@@ -81,7 +89,27 @@ function CreateBodySettings(body, linearVelocity, angularVelocity) {
         fixedRotation: body.fixedRotation ?? false,
         allowSleep: body.allowSleep ?? true,
     };
-    ValidatePhysicsBody2DSettings(settings);
+    if (!Number.isFinite(settings.mass) || settings.mass <= 0) {
+        throw new RangeError("Physics body mass must be greater than zero.");
+    }
+    if (!Number.isFinite(settings.angularVelocity)) {
+        throw new RangeError("Physics body angular velocity must be a finite number.");
+    }
+    if (!Number.isFinite(settings.gravityScale)) {
+        throw new RangeError("Physics body gravity scale must be a finite number.");
+    }
+    if (!Number.isFinite(settings.linearDamping) || settings.linearDamping < 0) {
+        throw new RangeError("Physics body linear damping must be a non-negative finite number.");
+    }
+    if (!Number.isFinite(settings.angularDamping) || settings.angularDamping < 0) {
+        throw new RangeError("Physics body angular damping must be a non-negative finite number.");
+    }
+    if (typeof settings.fixedRotation !== "boolean") {
+        throw new TypeError("Physics body fixed rotation setting must be a boolean.");
+    }
+    if (typeof settings.allowSleep !== "boolean") {
+        throw new TypeError("Physics body sleep setting must be a boolean.");
+    }
     return settings;
 }
 
@@ -113,30 +141,16 @@ export function CreateBodyDescriptor(body, currentBody = null) {
     const ownsDynamicPose =
         currentBody?.bodyType === PhysicsBodyType.Dynamic &&
         body.bodyType === PhysicsBodyType.Dynamic;
-    let position;
-    let rotation;
-    let linearVelocity;
-    let angularVelocity;
-    if (ownsDynamicPose) {
-        position = ReadVector2(
-            [currentBody.transform.p.x, currentBody.transform.p.y],
-            "Physics body position",
-        );
-        rotation = GetRotAngle2D(currentBody.transform.q);
-        linearVelocity = [
-            currentBody.linearVelocity.x,
-            currentBody.linearVelocity.y,
-        ];
-        angularVelocity = currentBody.angularVelocity;
-    } else {
-        position = ReadVector2(
-            body.position ?? [0, 0],
-            "Physics body position",
-        );
-        rotation = body.rotation ?? 0;
-        linearVelocity = body.linearVelocity ?? [0, 0];
-        angularVelocity = body.angularVelocity ?? 0;
-    }
+    const position = ReadBodyVector2(
+        ownsDynamicPose ? currentBody.transform.p : body.position ?? ZeroBodyVector2,
+        "Physics body position",
+    );
+    const rotation = ownsDynamicPose ? GetRotAngle2D(currentBody.transform.q) : body.rotation ?? 0;
+    const linearVelocity = ReadBodyVector2(
+        ownsDynamicPose ? currentBody.linearVelocity : body.linearVelocity ?? ZeroBodyVector2,
+        "Physics body linear velocity",
+    );
+    const angularVelocity = ownsDynamicPose ? currentBody.angularVelocity : body.angularVelocity ?? 0;
     if (!Number.isFinite(rotation)) {
         throw new TypeError("Physics body rotation must be a finite number.");
     }
@@ -154,12 +168,9 @@ export function CreateBodyDescriptor(body, currentBody = null) {
         entityId: body.entityId,
         bodyType: body.bodyType,
         mass: body.mass,
-        position: { x: position.x, y: position.y },
+        position,
         rotation: rotationValue,
-        linearVelocity: ReadVector2(
-            settings.linearVelocity,
-            "Physics body linear velocity",
-        ),
+        linearVelocity: settings.linearVelocity,
         angularVelocity: settings.angularVelocity,
         gravityScale: settings.gravityScale,
         linearDamping: settings.linearDamping,

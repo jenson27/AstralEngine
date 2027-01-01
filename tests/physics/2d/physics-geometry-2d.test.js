@@ -419,3 +419,20 @@ test("reports initial ray overlap with a zero normal and respects max fraction",
     assert.equal(out.fraction, 0);
     assert.deepEqual(out.point, { x: 0, y: 0 });
 });
+
+test("keeps the segment right normal when the ray starts on its line", () => {
+    const out = CreateCastOutput2D();
+    RayCastShape2D({
+        type: "segment",
+        point1: { x: -1, y: 0 },
+        point2: { x: 1, y: 0 },
+    }, {
+        origin: { x: 0, y: 0 },
+        translation: { x: 0, y: -1 },
+        maxFraction: 1,
+    }, out);
+    assert.equal(out.hit, true);
+    Near(out.fraction, 0);
+    Near(out.normal.x, 0);
+    Near(out.normal.y, -1);
+});
