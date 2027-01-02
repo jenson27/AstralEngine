@@ -10,6 +10,10 @@ import { Profiler } from "../diagnostics/profiling/profiler.js";
 import { CreateSceneComponentRegistry } from "../components/register-scene-components.js";
 import { EcsDocumentAdapter } from "../serialization/adapters/ecs-document-adapter.js";
 import { EditorSelection } from "./state/editor-selection.js";
+import {
+    EditorUiStateStore,
+    GetBrowserStorage,
+} from "./state/editor-ui-state-store.js";
 import { EditorCommandHistory } from "./state/editor-command-history.js";
 import {
     EditorTransformToolState,
@@ -59,7 +63,8 @@ const canvas = document.getElementById("game-canvas");
 const status = document.getElementById("engine-status");
 const profiler = new Profiler();
 const memoryTracker = new MemoryTracker();
-const editorShell = new EditorShell(root);
+const uiStateStore = new EditorUiStateStore(GetBrowserStorage());
+const editorShell = new EditorShell(root, { uiStateStore });
 const editorSelection = new EditorSelection();
 const editorSceneGridSettings = new EditorSceneGridSettings();
 const editorTransformSnapSettings = new EditorTransformSnapSettings();
@@ -384,6 +389,7 @@ async function MountRunningApplication(runningApplication) {
     editorShell.Mount({
         profiler,
         memoryTracker,
+        uiStateStore,
         selection: editorSelection,
         commandHistory: editorCommandHistory,
         componentCatalog: editorComponentCatalog,

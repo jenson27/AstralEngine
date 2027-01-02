@@ -17,6 +17,8 @@ export class InspectorComponentView {
         isBusy,
         getPhysicsLayers,
         getInputActionNames,
+        isComponentCollapsed = () => false,
+        onComponentError = null,
     }) {
         this._root = root;
         this._componentCatalog = componentCatalog;
@@ -26,6 +28,8 @@ export class InspectorComponentView {
         this._isBusy = isBusy;
         this._getPhysicsLayers = getPhysicsLayers;
         this._getInputActionNames = getInputActionNames;
+        this._isComponentCollapsed = isComponentCollapsed;
+        this._onComponentError = onComponentError;
         this._reportedInspectorErrors = new Set();
     }
 
@@ -201,6 +205,7 @@ export class InspectorComponentView {
         this._componentTypesByKey.set(componentKey, componentType);
         const definition = this._componentCatalog.GetInspectorByType(componentType);
         const entityManager = scene.EntityManager;
+        const isCollapsed = this._isComponentCollapsed(componentType.name);
         const section = CreateElement("section", "inspector-component");
         section.dataset.componentKey = componentKey;
         this._RenderComponentHeader(
@@ -211,9 +216,12 @@ export class InspectorComponentView {
             entityManager,
             entityId,
             scene,
+            isCollapsed,
         );
 
         const body = CreateElement("div", "inspector-component-body");
+        body.id = `inspector-component-body-${componentKey}`;
+        body.hidden = isCollapsed;
         section.append(body);
         container.append(section);
         try {
@@ -245,10 +253,23 @@ export class InspectorComponentView {
         entityManager,
         entityId,
         scene,
+        isCollapsed,
     ) {
         const header = CreateElement("header", "inspector-component-header");
         const heading = document.createElement("h3");
-        heading.textContent = definition?.title ?? componentType.name;
+        const title = definition?.title ?? componentType.name;
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "inspector-component-toggle";
+        toggle.dataset.componentToggle = "";
+        toggle.dataset.icon = "chevron";
+        toggle.setAttribute("aria-expanded", String(!isCollapsed));
+        toggle.setAttribute(
+            "aria-controls",
+            `inspector-component-body-${componentKey}`,
+        );
+        toggle.textContent = title;
+        heading.append(toggle);
         header.append(heading);
 
         const authoringDefinition =
@@ -435,6 +456,17 @@ export class InspectorComponentView {
             errorElement.dataset.inspectorError = phase;
             errorElement.setAttribute("role", "alert");
             section.append(errorElement);
+
+            const toggle = section.querySelector("[data-component-toggle]");
+            const bodyId = toggle?.getAttribute("aria-controls");
+            const body = bodyId
+                ? [...section.children].find((child) => child.id === bodyId)
+                : null;
+            if (toggle && body) {
+                toggle.setAttribute("aria-expanded", "true");
+                body.hidden = false;
+                this._onComponentError?.(componentType.name);
+            }
         }
 
         errorElement.textContent =

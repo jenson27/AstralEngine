@@ -5,6 +5,7 @@ import {
     FilterAssetEntries,
     FormatAssetFileSize,
     GetAssetFileTypeLabel,
+    GetAssetIconName,
     GetAssetFileUrl,
 } from "../../src/editor/panels/asset-browser/asset-browser-model.js";
 
@@ -66,4 +67,31 @@ test("encodes each asset URL path segment", () => {
         GetAssetFileUrl("textures/my folder/a#b.png"),
         "/assets/textures/my%20folder/a%23b.png",
     );
+});
+
+
+test("maps directory and every asset type to an icon", () => {
+    assert.equal(
+        GetAssetIconName({ kind: "directory", type: "unknown" }),
+        "folder",
+    );
+
+    const expectedIcons = {
+        folder: "folder",
+        image: "image",
+        audio: "audio",
+        glb: "model",
+        model: "model",
+        scene: "scene",
+        prefab: "prefab",
+        "sprite-animation": "animation",
+        "physics-collider": "file",
+        data: "json",
+        shader: "file",
+        other: "file",
+    };
+    for (const [type, iconName] of Object.entries(expectedIcons)) {
+        assert.equal(GetAssetIconName({ kind: "file", type }), iconName, type);
+    }
+    assert.equal(GetAssetIconName({ kind: "file", type: "unknown" }), "file");
 });

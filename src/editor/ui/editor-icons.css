@@ -1,0 +1,89 @@
+[data-icon]::before {
+    content: "";
+    display: inline-block;
+    flex: none;
+    width: var(--editor-icon-size);
+    height: var(--editor-icon-size);
+    background-color: currentColor;
+    -webkit-mask: var(--editor-icon-image) center / contain no-repeat;
+    mask: var(--editor-icon-image) center / contain no-repeat;
+}
+
+[data-icon="move"] {
+    --editor-icon-image: url("/src/editor/ui/icons/move.svg");
+}
+
+[data-icon="rotate"] {
+    --editor-icon-image: url("/src/editor/ui/icons/rotate.svg");
+}
+
+[data-icon="scale"] {
+    --editor-icon-image: url("/src/editor/ui/icons/scale.svg");
+}
+
+[data-icon="grid"] {
+    --editor-icon-image: url("/src/editor/ui/icons/grid.svg");
+}
+
+[data-icon="snap"] {
+    --editor-icon-image: url("/src/editor/ui/icons/snap.svg");
+}
+[data-icon="play"] {
+    --editor-icon-image: url("/src/editor/ui/icons/play.svg");
+}
+
+[data-icon="stop"] {
+    --editor-icon-image: url("/src/editor/ui/icons/stop.svg");
+}
+
+[data-icon="pause"] {
+    --editor-icon-image: url("/src/editor/ui/icons/pause.svg");
+}
+
+[data-icon="restart"] {
+    --editor-icon-image: url("/src/editor/ui/icons/restart.svg");
+}
+
+[data-icon="close"] {
+    --editor-icon-image: url("/src/editor/ui/icons/close.svg");
+}
+
+[data-icon="folder"] {
+    --editor-icon-image: url("/src/editor/ui/icons/folder.svg");
+}
+
+[data-icon="scene"] {
+    --editor-icon-image: url("/src/editor/ui/icons/scene.svg");
+}
+
+[data-icon="image"] {
+    --editor-icon-image: url("/src/editor/ui/icons/image.svg");
+}
+
+[data-icon="model"] {
+    --editor-icon-image: url("/src/editor/ui/icons/model.svg");
+}
+
+[data-icon="audio"] {
+    --editor-icon-image: url("/src/editor/ui/icons/audio.svg");
+}
+
+[data-icon="animation"] {
+    --editor-icon-image: url("/src/editor/ui/icons/animation.svg");
+}
+
+[data-icon="prefab"] {
+    --editor-icon-image: url("/src/editor/ui/icons/prefab.svg");
+}
+
+[data-icon="json"] {
+    --editor-icon-image: url("/src/editor/ui/icons/json.svg");
+}
+
+[data-icon="file"] {
+    --editor-icon-image: url("/src/editor/ui/icons/file.svg");
+}
+
+[data-icon="chevron"] {
+    --editor-icon-image: url("/src/editor/ui/icons/chevron.svg");
+}

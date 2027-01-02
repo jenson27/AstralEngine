@@ -60,6 +60,14 @@
 - Each panel stops its timers and removes its listeners in `Dispose()`
 - If `pagehide` occurs during application startup, the editor disposes the application when startup resolves instead of mounting panels
 
+## Saved layout and panel appearance
+
+The `layout.v1` state stores the left, right, and bottom dock sizes, and the active right and bottom tabs. The editor clamps sizes to these ranges: left 192–480 px, right 224–480 px, and bottom 192–600 px. It also clamps sizes to the available workspace. At 760 px or less, it does not apply saved left and right widths.
+
+The state store uses the `astral.editor.` key prefix. If browser storage is not available, the editor uses default sizes and tabs and logs one warning.
+
+Panels fill their docks. Dock areas have no outer card margin, rounded card, or dock padding. Lines separate the areas.
+
 ## Current scope
 
 - Built-in panels are registered in `src/editor/main.js`

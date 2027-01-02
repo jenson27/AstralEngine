@@ -44,6 +44,7 @@ export class SpriteAnimationEditorActionController {
         this._onDragStart = (event) => this._timelineActions.HandleDragStart(event);
         this._onDragOver = (event) => this._timelineActions.HandleDragOver(event);
         this._onDrop = (event) => this._timelineActions.HandleDrop(event);
+        this._onDragEnd = () => this._timelineActions.HandleDragEnd();
         this._onKeyDown = (event) => this._timelineActions.HandleKeyDown(event);
         this._root.addEventListener("click", this._onClick);
         this._root.addEventListener("change", this._onChange);
@@ -51,6 +52,7 @@ export class SpriteAnimationEditorActionController {
         this._root.addEventListener("dragstart", this._onDragStart);
         this._root.addEventListener("dragover", this._onDragOver);
         this._root.addEventListener("drop", this._onDrop);
+        this._root.addEventListener("dragend", this._onDragEnd);
         this._root.addEventListener("keydown", this._onKeyDown);
     }
 
@@ -78,6 +80,7 @@ export class SpriteAnimationEditorActionController {
         this._root.removeEventListener("dragstart", this._onDragStart);
         this._root.removeEventListener("dragover", this._onDragOver);
         this._root.removeEventListener("drop", this._onDrop);
+        this._root.removeEventListener("dragend", this._onDragEnd);
         this._root.removeEventListener("keydown", this._onKeyDown);
     }
 

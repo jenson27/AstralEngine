@@ -33,6 +33,8 @@
 | `ColliderSet3DInspector` | Edits collider count, shape, offset, and dimensions |
 | `CharacterController3DInspector` | Edits capsule size, movement limits, and push impulse |
 | `field-controls.js` | Creates inspector inputs, vector groups, read-only fields, and validation messages |
+| `InspectorNumberScrub` | Changes a number field by dragging its label |
+| `ComputeScrubbedValue()` | Applies a scrub step and Shift or Alt modifier |
 
 ## Selection and refresh
 
@@ -83,6 +85,12 @@
 - `EditorCommandHistory` retains up to 100 entries by default
 - Changing the history scene clears its undo and redo entries
 
+## Collapsible sections and number fields
+
+Each component section has a toggle. The `inspector.v1` state stores collapsed component type names in its `collapsed` map. The state survives selection changes and page reloads. A component error expands its section.
+
+Drag a number field label horizontally to change its value. The drag starts after 3 px. The default step is `0.01`. The Transform rotation step is `0.5` degrees. Hold Shift for a step ten times larger, or Alt for a step ten times smaller. Escape cancels the drag and restores the start value. Release applies one change and creates one undo step.
+
 ## Component and entity authoring
 
 - The component list only offers types that are not already present and whose required components are present
@@ -111,6 +119,7 @@
 - `src/editor/panels/inspector/panel.js`
 - `src/editor/panels/inspector/component-view.js`
 - `src/editor/panels/inspector/field-controls.js`
+- `src/editor/panels/inspector/number-field-scrub.js`
 - `src/editor/panels/inspector/field-ids.js`
 - `src/editor/panels/inspector/edit-controller.js`
 - `src/editor/panels/inspector/component-registry.js`

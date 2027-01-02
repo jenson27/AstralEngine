@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Astral Engine Editor</title>
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/src/editor/ui/editor-tokens.css" />
     <link rel="stylesheet" href="/src/editor/ui/editor.css" />
+    <link rel="stylesheet" href="/src/editor/ui/editor-icons.css" />
     <link rel="stylesheet" href="/src/editor/panels/diagnostics/diagnostics-panel.css" />
     <link rel="stylesheet" href="/src/editor/panels/scene-hierarchy-panel.css" />
     <link rel="stylesheet" href="/src/editor/panels/physics-layer-settings-panel.css" />
@@ -36,9 +38,10 @@
           </details>
         </div>
         <div class="editor-play-controls" role="toolbar" aria-label="Play mode">
-          <button type="button" data-play-action="play" aria-label="Play" title="Play" aria-pressed="false" disabled>▶</button>
-          <button type="button" data-play-action="pause" aria-label="Pause" title="Pause" aria-pressed="false" disabled>⏸</button>
-          <button type="button" data-play-action="restart" aria-label="Restart" title="Restart" disabled>↻</button>
+          <button type="button" data-play-action="play" data-icon="play" aria-label="Play" title="Play" aria-pressed="false" disabled></button>
+          <button type="button" data-play-action="pause" data-icon="pause" aria-label="Pause" title="Pause" aria-pressed="false" disabled></button>
+          <button type="button" data-play-action="restart" data-icon="restart" aria-label="Restart" title="Restart" disabled></button>
+          <output class="editor-play-state" data-role="play-state" aria-live="polite">Editing</output>
         </div>
         <div class="editor-document-controls" aria-label="Editor document">
           <output data-role="editor-document-status" aria-live="polite">
@@ -77,13 +80,13 @@
           <div id="editor-scene-document-view" class="editor-scene-document-view">
             <canvas id="game-canvas" aria-label="Game view" tabindex="0"></canvas>
             <div class="editor-viewport-toolbar editor-scene-tool-controls" role="toolbar" aria-label="Transform tools">
-              <button type="button" data-role="scene-tool-move" aria-pressed="true" title="Move tool (W)">Move</button>
-              <button type="button" data-role="scene-tool-rotate" aria-pressed="false" title="Rotate tool (E)">Rotate</button>
-              <button type="button" data-role="scene-tool-scale" aria-pressed="false" title="Scale tool (R)">Scale</button>
+              <button type="button" data-role="scene-tool-move" data-icon="move" aria-pressed="true" title="Move tool (W)"><span class="editor-visually-hidden">Move</span></button>
+              <button type="button" data-role="scene-tool-rotate" data-icon="rotate" aria-pressed="false" title="Rotate tool (E)"><span class="editor-visually-hidden">Rotate</span></button>
+              <button type="button" data-role="scene-tool-scale" data-icon="scale" aria-pressed="false" title="Scale tool (R)"><span class="editor-visually-hidden">Scale</span></button>
             </div>
             <div class="editor-viewport-toolbar editor-scene-grid-controls" role="toolbar" aria-label="Scene grid and snap">
-              <button type="button" data-role="scene-grid-toggle" aria-pressed="true" title="Show or hide the scene grid">Grid</button>
-              <button type="button" data-role="scene-snap-toggle" aria-pressed="false" title="Snap moves to the grid, rotations to degree steps, and scale to scale steps. Hold Ctrl to invert.">Snap</button>
+              <button type="button" data-role="scene-grid-toggle" data-icon="grid" aria-pressed="true" title="Show or hide the scene grid"><span class="editor-visually-hidden">Grid</span></button>
+              <button type="button" data-role="scene-snap-toggle" data-icon="snap" aria-pressed="false" title="Snap moves to the grid, rotations to degree steps, and scale to scale steps. Hold Ctrl to invert."><span class="editor-visually-hidden">Snap</span></button>
               <select data-role="scene-grid-size" aria-label="Grid size" title="Grid cell size in world units">
                 <option value="0.1">0.1</option>
                 <option value="0.25">0.25</option>

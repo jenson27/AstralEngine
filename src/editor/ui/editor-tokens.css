@@ -1,0 +1,121 @@
+:root {
+    color-scheme: dark;
+
+    /* Surfaces: neutral near-black, darkest first. */
+    --editor-surface-0: #0d0d0e;
+    --editor-surface-1: #151516;
+    --editor-surface-2: #1b1b1d;
+    --editor-surface-3: #232325;
+    --editor-surface-input: #0f0f10;
+    --editor-surface-hover: #2a2a2d;
+    --editor-surface-pressed: #333336;
+    --editor-backdrop: rgb(0 0 0 / 60%);
+
+    /* Sprite transparency checkerboard. */
+    --editor-checker-a: #262628;
+    --editor-checker-b: #1b1b1d;
+
+    /* Lines */
+    --editor-line-1: #262628;
+    --editor-line-2: #38383b;
+    --editor-line-3: #4a4a4e;
+
+    /* Text: warm off-white in three steps. */
+    --editor-text-1: #ecebe7;
+    --editor-text-2: #a8a6a0;
+    --editor-text-3: #75736e;
+    --editor-text-selection: rgb(240 136 62 / 35%);
+
+    /* Spike tape: selection, focus, primary action. */
+    --editor-accent: #f0883e;
+    --editor-accent-hover: #f59a57;
+    --editor-accent-ink: #1a1007;
+    --editor-accent-wash: rgb(240 136 62 / 14%);
+
+    /* Cue light */
+    --editor-cue-go: #4fc587;
+    --editor-cue-go-dim: rgb(79 197 135 / 40%);
+    --editor-cue-hold: #d4dde8;
+
+    /* Status */
+    --editor-warning: #e6c04f;
+    --editor-error: #f07b70;
+    --editor-error-wash: rgb(240 123 112 / 12%);
+    --editor-success: #4fc587;
+
+    /* Axis letters only (X, Y, Z field labels). */
+    --editor-axis-x: #e0675c;
+    --editor-axis-y: #7fbf50;
+    --editor-axis-z: #5b8ee6;
+
+    /* Type */
+    --editor-font-ui: system-ui, "Segoe UI Variable Text", "Segoe UI", sans-serif;
+    --editor-font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --font-mono: var(--editor-font-mono);
+    --editor-type-xs: 0.6875rem;
+    --editor-type-sm: 0.75rem;
+    --editor-type-md: 0.8125rem;
+    --editor-type-lg: 0.9375rem;
+
+    /* Space: 4px grid */
+    --editor-space-half: 2px;
+    --editor-space-1: 4px;
+    --editor-space-2: 8px;
+    --editor-space-3: 12px;
+    --editor-space-4: 16px;
+
+    /* Sizes and shape */
+    --editor-toolbar-height: 40px;
+    --editor-tabstrip-height: 32px;
+    --editor-row-height: 24px;
+    --editor-control-height: 24px;
+    --editor-icon-size: 16px;
+    --editor-radius-1: 3px;
+    --editor-radius-2: 4px;
+    --editor-radius-3: 6px;
+    --editor-shadow-pop: 0 8px 24px rgb(0 0 0 / 55%);
+    --editor-duration: 120ms;
+    --editor-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+html,
+body {
+    background: var(--editor-surface-0);
+    color: var(--editor-text-1);
+    font-family: var(--editor-font-ui);
+}
+
+body {
+    font-size: var(--editor-type-sm);
+    line-height: 1.4;
+}
+
+::selection {
+    background: var(--editor-text-selection);
+}
+
+:where(button, summary, a, [role="tab"], [role="separator"], [tabindex]):focus-visible {
+    outline: 2px solid var(--editor-accent);
+    outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+
+.editor-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}

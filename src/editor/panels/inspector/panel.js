@@ -2,6 +2,7 @@ import { GetErrorMessage } from "../../shared/error-message.js";
 import { EditorCommandHistory } from "../../state/editor-command-history.js";
 import { InspectorEditController } from "./edit-controller.js";
 import { InspectorComponentView } from "./component-view.js";
+import { InspectorNumberScrub } from "./number-field-scrub.js";
 import { CreateDefaultPhysicsLayerRegistry3D } from "../../../physics/3d/physics-layer-registry-3d.js";
 
 const REFRESH_INTERVAL_MS = 250;
@@ -107,6 +108,7 @@ export class InspectorPanel {
         assetTracker = null,
         physicsLayerSettings = null,
         getInputActionNames = null,
+        uiStateStore = null,
     ) {
         ValidateDependencies(
             sceneManager,
@@ -124,6 +126,7 @@ export class InspectorPanel {
         this._sceneManager = sceneManager;
         this._selection = selection;
         this._root = rootElement;
+        this._numberScrub = new InspectorNumberScrub();
         this._getAssetMetadata = getAssetMetadata;
         this._history = commandHistory ?? new EditorCommandHistory();
         this._componentCatalog = componentCatalog;
@@ -131,6 +134,8 @@ export class InspectorPanel {
         this._assetTracker = assetTracker;
         this._physicsLayerSettings = physicsLayerSettings;
         this._getInputActionNames = getInputActionNames;
+        this._uiStateStore = uiStateStore;
+        this._collapsedComponentTypes = this._ReadCollapsedComponentTypes();
         this._componentTypesByKey = new Map();
         this._refreshTimer = null;
         this._isVisible = true;
@@ -179,6 +184,10 @@ export class InspectorPanel {
             getPhysicsLayers: () =>
                 this._physicsLayerSettings?.GetLayers() ??
                 CreateDefaultPhysicsLayerRegistry3D().layers,
+            isComponentCollapsed: (componentTypeName) =>
+                this._collapsedComponentTypes.has(componentTypeName),
+            onComponentError: (componentTypeName) =>
+                this._SetComponentCollapsed(componentTypeName, false),
         });
         this._onChange = (event) => void this._HandleChange(event);
         this._onHistoryClick = (event) => this._HandleHistoryClick(event);
@@ -192,6 +201,7 @@ export class InspectorPanel {
     Dispose() {
         this._isVisible = false;
         this._StopRefreshTimer();
+        this._numberScrub.Dispose();
 
         this._root.removeEventListener("change", this._onChange);
         this._root.removeEventListener("click", this._onHistoryClick);
@@ -202,6 +212,44 @@ export class InspectorPanel {
         this._unsubscribeHistory = null;
         this._unsubscribePhysicsLayers?.();
         this._unsubscribePhysicsLayers = null;
+    }
+
+    _ReadCollapsedComponentTypes() {
+        const collapsed = this._uiStateStore?.Read("inspector.v1", null)
+            ?.collapsed;
+
+        if (
+            !collapsed ||
+            typeof collapsed !== "object" ||
+            Array.isArray(collapsed)
+        ) {
+            return new Set();
+        }
+
+        return new Set(
+            Object.entries(collapsed)
+                .filter(([, isCollapsed]) => isCollapsed === true)
+                .map(([componentTypeName]) => componentTypeName),
+        );
+    }
+
+    _SetComponentCollapsed(componentTypeName, isCollapsed) {
+        const wasCollapsed = this._collapsedComponentTypes.has(componentTypeName);
+        if (wasCollapsed === isCollapsed) {
+            return;
+        }
+
+        if (isCollapsed) {
+            this._collapsedComponentTypes.add(componentTypeName);
+        } else {
+            this._collapsedComponentTypes.delete(componentTypeName);
+        }
+
+        this._uiStateStore?.Write("inspector.v1", {
+            collapsed: Object.fromEntries(
+                [...this._collapsedComponentTypes].map((name) => [name, true]),
+            ),
+        });
     }
 
     OnHide() {
@@ -272,6 +320,7 @@ export class InspectorPanel {
     }
 
     _SubscribeToChanges() {
+        this._numberScrub.Attach(this._root);
         this._root.addEventListener("change", this._onChange);
         this._root.addEventListener("click", this._onHistoryClick);
         this._root.addEventListener("click", this._onAuthoringClick);
@@ -367,6 +416,12 @@ export class InspectorPanel {
     }
 
     async _HandleAuthoringClick(event) {
+        const toggle = event.target.closest("[data-component-toggle]");
+        if (toggle && this._root.contains(toggle)) {
+            this._ToggleComponentSection(toggle);
+            return;
+        }
+
         const button = event.target.closest("[data-authoring-action]");
         if (!button || !this._root.contains(button)) {
             return;
@@ -405,6 +460,27 @@ export class InspectorPanel {
         } finally {
             this._UpdateHistoryControls();
         }
+    }
+
+    _ToggleComponentSection(toggle) {
+        const section = toggle.closest("[data-component-key]");
+        if (!section || !this._root.contains(section)) {
+            return;
+        }
+
+        const componentType = this._componentTypesByKey.get(
+            section.dataset.componentKey,
+        );
+        const bodyId = toggle.getAttribute("aria-controls");
+        const body = [...section.children].find((child) => child.id === bodyId);
+        if (!componentType || !body) {
+            return;
+        }
+
+        const isCollapsed = toggle.getAttribute("aria-expanded") === "true";
+        toggle.setAttribute("aria-expanded", String(!isCollapsed));
+        body.hidden = isCollapsed;
+        this._SetComponentCollapsed(componentType.name, isCollapsed);
     }
 
     _AddSelectedComponent(selection) {

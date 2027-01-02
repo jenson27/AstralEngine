@@ -39,11 +39,20 @@ const MIN_VIEWPORT_HEIGHT = 220;
 const STACKED_LAYOUT_WIDTH = 760;
 
 export class EditorDockResizeController {
-    constructor({ rootElement, workspaceElement, docks, splitters }) {
+    constructor({
+        rootElement,
+        workspaceElement,
+        docks,
+        splitters,
+        initialSizes = null,
+        onResizeEnd = null,
+    }) {
         this._root = rootElement;
         this._workspace = workspaceElement;
         this._docks = docks;
         this._splitters = splitters;
+        this._initialSizes = initialSizes;
+        this._onResizeEnd = onResizeEnd;
         this._dockSizes = {
             left: DOCK_RESIZE_CONFIG.left.initial,
             right: DOCK_RESIZE_CONFIG.right.initial,
@@ -60,7 +69,20 @@ export class EditorDockResizeController {
 
     Mount() {
         this._InitializeDockSizes();
+
+        if (this._initialSizes && typeof this._initialSizes === "object") {
+            for (const [dockName, size] of Object.entries(this._initialSizes)) {
+                if (this._docks.has(dockName) && Number.isFinite(size)) {
+                    this._SetDockSize(dockName, size);
+                }
+            }
+        }
+
         this._AttachResizeListeners();
+    }
+
+    GetDockSizes() {
+        return { ...this._dockSizes };
     }
 
     Dispose() {
@@ -178,9 +200,12 @@ export class EditorDockResizeController {
     }
 
     _EndDockResize(event) {
-        if (this._activeResize?.pointerId === event.pointerId) {
-            this._activeResize = null;
+        if (this._activeResize?.pointerId !== event.pointerId) {
+            return;
         }
+
+        this._activeResize = null;
+        this._onResizeEnd?.(this.GetDockSizes());
     }
 
     _HandleSplitterKeyDown(event) {
@@ -208,6 +233,7 @@ export class EditorDockResizeController {
 
         event.preventDefault();
         this._SetDockSize(dockName, size);
+        this._onResizeEnd?.(this.GetDockSizes());
     }
 
     _ClampDockSizesToWorkspace() {

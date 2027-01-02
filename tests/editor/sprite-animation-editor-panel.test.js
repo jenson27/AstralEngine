@@ -579,6 +579,41 @@ test("selecting a clip previews that clip's first sprite-sheet frame", async (co
     }
 });
 
+test("timeline drop target follows drag-over and clears on drop or drag end", async (context) => {
+    const { animationRoot } = await CreateEditorHarness(context);
+    const firstFrame = FindFrameAction(
+        animationRoot,
+        "select-timeline-frame",
+        0,
+    ).parentElement;
+    const secondFrame = FindFrameAction(
+        animationRoot,
+        "select-timeline-frame",
+        1,
+    ).parentElement;
+    const dispatchDragOver = (target) =>
+        animationRoot.Dispatch("dragover", {
+            target,
+            preventDefault() {},
+        });
+
+    dispatchDragOver(firstFrame);
+    assert.equal(firstFrame.dataset.dropTarget, "true");
+
+    dispatchDragOver(secondFrame);
+    assert.equal(firstFrame.dataset.dropTarget, undefined);
+    assert.equal(secondFrame.dataset.dropTarget, "true");
+
+    animationRoot.Dispatch("drop", {
+        target: secondFrame,
+        preventDefault() {},
+    });
+    assert.equal(secondFrame.dataset.dropTarget, undefined);
+
+    dispatchDragOver(firstFrame);
+    animationRoot.Dispatch("dragend", { target: firstFrame });
+    assert.equal(firstFrame.dataset.dropTarget, undefined);
+});
 test("deleting another frame preserves the selected frame", async (context) => {
     const harness = await CreateEditorHarness(context);
     const { activeDocument, animationRoot } = harness;
@@ -709,9 +744,19 @@ test("timeline playback advances, pauses, and stops at the first frame", async (
 
     const harness = await CreateEditorHarness(context);
     const { animationRoot } = harness;
-    animationRoot.Dispatch("click", {
-        target: FindAction(animationRoot, "preview-toggle"),
-    });
+    const previewToggle = FindAction(animationRoot, "preview-toggle");
+    const previewStop = FindAction(animationRoot, "preview-stop");
+    assert.equal(previewToggle.dataset.icon, "play");
+    assert.equal(previewToggle.textContent, "");
+    assert.equal(previewStop.dataset.icon, "stop");
+    assert.equal(previewStop.textContent, "");
+    const scrollLeft = FindAction(animationRoot, "timeline-scroll-left");
+    const scrollRight = FindAction(animationRoot, "timeline-scroll-right");
+    assert.equal(scrollLeft.getAttribute("aria-label"), "Scroll timeline left");
+    assert.equal(scrollLeft.title, "Scroll timeline left");
+    assert.equal(scrollRight.getAttribute("aria-label"), "Scroll timeline right");
+    assert.equal(scrollRight.title, "Scroll timeline right");
+    animationRoot.Dispatch("click", { target: previewToggle });
     const tick = (timestamp) => {
         const [frameId, callback] = callbacks.entries().next().value;
         callbacks.delete(frameId);
@@ -719,14 +764,16 @@ test("timeline playback advances, pauses, and stops at the first frame", async (
     };
     tick(0);
     tick(150);
+    assert.equal(previewToggle.dataset.icon, "pause");
+    assert.equal(previewToggle.textContent, "");
 
     assert.match(
         animationRoot.querySelector('[data-role="preview-status"]').textContent,
         /Playing · Frame 2 of 2/,
     );
-    animationRoot.Dispatch("click", {
-        target: FindAction(animationRoot, "preview-toggle"),
-    });
+    animationRoot.Dispatch("click", { target: previewToggle });
+    assert.equal(previewToggle.dataset.icon, "play");
+    assert.equal(previewToggle.textContent, "");
     assert.match(
         animationRoot.querySelector('[data-role="preview-status"]').textContent,
         /Paused · Frame 2 of 2/,

@@ -1,32 +1,76 @@
 .hierarchy-scene-label {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    min-height: 2rem;
-    padding: 0.2rem 0.45rem;
-    color: #b8c2d0;
-    font-size: 0.82rem;
+    gap: var(--editor-space-2);
+    min-width: 0;
+    min-height: var(--editor-row-height);
+    padding: 0;
+    overflow: hidden;
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .hierarchy-toolbar {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.2rem 0.45rem;
-    border-bottom: 1px solid #303946;
+    gap: var(--editor-space-2);
+    height: var(--editor-tabstrip-height);
+    min-height: var(--editor-tabstrip-height);
+    padding-inline: var(--editor-space-2);
+    border-bottom: 1px solid var(--editor-line-1);
+    background: var(--editor-surface-2);
 }
 
 .hierarchy-toolbar .hierarchy-scene-label {
     flex: 1 1 auto;
     min-width: 0;
-    padding: 0;
 }
 
+.hierarchy-toolbar button {
+    min-height: var(--editor-control-height);
+    border: 1px solid var(--editor-line-2);
+    border-radius: var(--editor-radius-1);
+    padding-inline: var(--editor-space-2);
+    background: var(--editor-surface-3);
+    color: var(--editor-text-1);
+    font: inherit;
+    cursor: pointer;
+    transition:
+        background-color var(--editor-duration) var(--editor-ease),
+        border-color var(--editor-duration) var(--editor-ease),
+        color var(--editor-duration) var(--editor-ease);
+}
+
+.hierarchy-toolbar button:hover:not(:disabled) {
+    border-color: var(--editor-line-3);
+    background: var(--editor-surface-hover);
+}
+
+.hierarchy-toolbar button:active:not(:disabled) {
+    background: var(--editor-surface-pressed);
+}
+
+.hierarchy-toolbar button:focus-visible {
+    outline: 2px solid var(--editor-accent);
+    outline-offset: 1px;
+}
+
+.hierarchy-toolbar button:disabled {
+    background: var(--editor-surface-1);
+    color: var(--editor-text-3);
+    cursor: default;
+}
 
 .hierarchy-authoring-status {
-    padding: 0 0.45rem;
-    color: #f08a86;
-    font-size: 0.72rem;
+    padding-inline: var(--editor-space-2);
+    color: var(--editor-error);
+    font-size: var(--editor-type-xs);
+}
+
+.hierarchy-authoring-status:empty {
+    display: none;
 }
 
 .hierarchy-panel {
@@ -41,9 +85,10 @@
     display: grid;
     flex: 1 1 auto;
     align-content: start;
-    gap: 0.15rem;
+    gap: 0;
     min-height: 0;
     overflow: auto;
+    padding-block: var(--editor-space-1);
 }
 
 .hierarchy-entity-item {
@@ -51,42 +96,64 @@
 }
 
 .hierarchy-entity {
-    display: block;
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
     width: 100%;
+    height: var(--editor-row-height);
+    min-width: 0;
     overflow: hidden;
     border: 1px solid transparent;
-    border-radius: 0.3rem;
-    padding-block: 0.38rem;
+    border-radius: var(--editor-radius-1);
+    padding-block: 0;
+    padding-inline-end: var(--editor-space-2);
     background: transparent;
-    color: #c4cedb;
+    color: var(--editor-text-2);
     font: inherit;
     text-align: left;
     text-overflow: ellipsis;
     white-space: nowrap;
     cursor: pointer;
+    transition:
+        background-color var(--editor-duration) var(--editor-ease),
+        color var(--editor-duration) var(--editor-ease);
 }
 
-.hierarchy-entity:hover {
-    background: #202631;
+.hierarchy-entity::before {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 2px;
+    background: transparent;
+    content: "";
+}
+
+.hierarchy-entity:hover:not([aria-pressed="true"]) {
+    background: var(--editor-surface-hover);
+    color: var(--editor-text-1);
 }
 
 .hierarchy-entity[aria-pressed="true"] {
-    border-color: #303946;
-    background: #202631;
-    color: #e8eaf0;
+    background: var(--editor-accent-wash);
+    color: var(--editor-text-1);
+}
+
+.hierarchy-entity[aria-pressed="true"]::before {
+    background: var(--editor-accent);
 }
 
 .hierarchy-entity:focus-visible {
-    outline: 1px solid #72b7ff;
-    outline-offset: 1px;
+    outline: 2px solid var(--editor-accent);
+    outline-offset: -2px;
+}
+
+.hierarchy-entity[data-active="false"]:not([aria-pressed="true"]) {
+    color: var(--editor-text-3);
 }
 
 .hierarchy-empty {
-    padding: 0.5rem;
-    color: #9ba7b7;
-    font-size: 0.82rem;
-}
-
-.hierarchy-entity[data-active="false"] {
-    color: #788394;
+    padding: var(--editor-space-2);
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-sm);
 }

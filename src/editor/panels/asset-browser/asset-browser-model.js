@@ -30,6 +30,31 @@ export const ASSET_FILE_TYPE_OPTIONS = Object.freeze([
     Object.freeze({ value: "other", label: "Other files" }),
 ]);
 
+const ASSET_FILE_TYPE_ICON_NAMES = Object.freeze({
+    folder: "folder",
+    image: "image",
+    audio: "audio",
+    glb: "model",
+    model: "model",
+    scene: "scene",
+    prefab: "prefab",
+    "sprite-animation": "animation",
+    "physics-collider": "file",
+    data: "json",
+    shader: "file",
+    other: "file",
+});
+
+export function GetAssetIconName(entry) {
+    if (entry?.kind === "directory") {
+        return "folder";
+    }
+
+    return Object.hasOwn(ASSET_FILE_TYPE_ICON_NAMES, entry?.type)
+        ? ASSET_FILE_TYPE_ICON_NAMES[entry.type]
+        : "file";
+}
+
 export function GetAssetFileTypeLabel(type) {
     return Object.hasOwn(ASSET_FILE_TYPE_LABELS, type)
         ? ASSET_FILE_TYPE_LABELS[type]

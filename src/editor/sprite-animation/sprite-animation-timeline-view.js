@@ -314,16 +314,17 @@ export class SpriteAnimationTimelineView {
         );
         const playButton = CreateButton(
             "preview-toggle",
-            "▶",
+            "",
             "sprite-animation-icon-button",
         );
         playButton.setAttribute("aria-label", "Play animation");
         playButton.title = "Play animation";
         const stopButton = CreateButton(
             "preview-stop",
-            "■",
+            "",
             "sprite-animation-icon-button",
         );
+        stopButton.dataset.icon = "stop";
         stopButton.setAttribute("aria-label", "Stop animation");
         stopButton.title = "Stop animation and return to the first frame";
         playbackControls.append(playButton, stopButton);
@@ -336,8 +337,10 @@ export class SpriteAnimationTimelineView {
         const scroller = CreateElement("div", "sprite-animation-track-scroller");
         const scrollLeft = CreateButton("timeline-scroll-left", "‹", "sprite-animation-scroll-button");
         scrollLeft.setAttribute("aria-label", "Scroll timeline left");
+        scrollLeft.title = "Scroll timeline left";
         const scrollRight = CreateButton("timeline-scroll-right", "›", "sprite-animation-scroll-button");
         scrollRight.setAttribute("aria-label", "Scroll timeline right");
+        scrollRight.title = "Scroll timeline right";
         const track = CreateElement("div", "sprite-animation-track");
         track.setAttribute("role", "group");
         track.setAttribute("aria-label", "Animation frames. Use Left and Right Arrow to move between frames.");
@@ -400,11 +403,13 @@ export class SpriteAnimationTimelineView {
         );
         const removeButton = CreateButton(
             "delete-frame",
-            "×",
+            "",
             "sprite-animation-frame-remove",
         );
         removeButton.dataset.stepIndex = String(index);
+        removeButton.dataset.icon = "close";
         removeButton.setAttribute("aria-label", `Remove frame ${index + 1}`);
+        removeButton.title = `Remove frame ${index + 1}`;
         card.append(
             removeButton,
             select,
@@ -521,7 +526,8 @@ export class SpriteAnimationTimelineView {
         }
         const toggle = this._root.querySelector('[data-action="preview-toggle"]');
         if (toggle) {
-            toggle.textContent = playback.isPlaying ? "⏸" : "▶";
+            toggle.dataset.icon = playback.isPlaying ? "pause" : "play";
+            toggle.textContent = "";
             toggle.setAttribute(
                 "aria-label",
                 playback.isPlaying ? "Pause animation" : "Play animation",

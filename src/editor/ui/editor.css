@@ -1,36 +1,36 @@
 #editor-shell,
 #editor-shell * {
-    scrollbar-color: #455266 transparent;
+    scrollbar-color: var(--editor-line-2) var(--editor-surface-1);
     scrollbar-width: thin;
 }
 
 #editor-shell::-webkit-scrollbar,
 #editor-shell *::-webkit-scrollbar {
-    width: 0.65rem;
-    height: 0.65rem;
+    width: var(--editor-space-2);
+    height: var(--editor-space-2);
 }
 
 #editor-shell::-webkit-scrollbar-track,
 #editor-shell *::-webkit-scrollbar-track {
-    background: transparent;
+    background: var(--editor-surface-1);
 }
 
 #editor-shell::-webkit-scrollbar-thumb,
 #editor-shell *::-webkit-scrollbar-thumb {
-    border: 2px solid transparent;
-    border-radius: 999px;
-    background-color: #455266;
+    border: 2px solid var(--editor-surface-1);
+    border-radius: var(--editor-radius-3);
+    background-color: var(--editor-line-2);
     background-clip: padding-box;
 }
 
 #editor-shell::-webkit-scrollbar-thumb:hover,
 #editor-shell *::-webkit-scrollbar-thumb:hover {
-    background-color: #72b7ff;
+    background-color: var(--editor-line-3);
 }
 
 #editor-shell::-webkit-scrollbar-corner,
 #editor-shell *::-webkit-scrollbar-corner {
-    background: transparent;
+    background: var(--editor-surface-1);
 }
 
 .diagnostic-panel {
@@ -52,7 +52,7 @@
         var(--editor-resize-handle-width)
         var(--editor-right-dock-width);
     grid-template-rows:
-        2.75rem
+        var(--editor-toolbar-height)
         minmax(0, 1fr)
         var(--editor-bottom-resize-handle-height)
         var(--editor-bottom-dock-height);
@@ -60,33 +60,99 @@
     height: 100dvh;
 }
 
-#editor-shell[data-play-state="playing"] {
-    --editor-play-tint: rgb(114 183 255 / 10%);
+.editor-play-state {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--editor-space-2);
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-sm);
 }
 
-#editor-shell[data-play-state="paused"] {
-    --editor-play-tint: rgb(242 198 109 / 12%);
+.editor-play-state::before {
+    content: "";
+    box-sizing: border-box;
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    border-radius: 50%;
+    background: none;
 }
 
-#editor-shell:is([data-play-state="playing"], [data-play-state="paused"])
-    :is(
-        .editor-toolbar,
-        .editor-dock,
-        .editor-bottom-dock,
-        .editor-dock-tabs,
-        .editor-document-tabs,
-        .editor-panel,
-        .editor-panel-header
-    ) {
-    background-image: linear-gradient(
-        var(--editor-play-tint),
-        var(--editor-play-tint)
-    );
+#editor-shell[data-play-state="edit"] .editor-play-state::before {
+    border: 1.5px solid var(--editor-line-3);
+}
+
+#editor-shell[data-play-state="starting"] .editor-play-state {
+    color: var(--editor-text-1);
+}
+
+#editor-shell[data-play-state="starting"] .editor-play-state::before {
+    background-color: var(--editor-cue-go);
+    animation: editor-cue-blink 900ms alternate infinite;
+}
+
+#editor-shell[data-play-state="playing"] .editor-play-state {
+    color: var(--editor-cue-go);
+}
+
+#editor-shell[data-play-state="playing"] .editor-play-state::before {
+    background-color: var(--editor-cue-go);
+}
+
+#editor-shell[data-play-state="paused"] .editor-play-state {
+    color: var(--editor-text-1);
+}
+
+#editor-shell[data-play-state="paused"] .editor-play-state::before {
+    background-color: var(--editor-cue-hold);
+}
+
+@keyframes editor-cue-blink {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0.3;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #editor-shell[data-play-state="starting"] .editor-play-state::before {
+        background-color: var(--editor-cue-go-dim);
+    }
+}
+
+#editor-shell[data-play-state="playing"] .editor-scene-document-view::after,
+#editor-shell[data-play-state="paused"] .editor-scene-document-view::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+}
+
+#editor-shell[data-play-state="playing"] .editor-scene-document-view::after {
+    box-shadow: inset 0 0 0 2px var(--editor-cue-go);
+}
+
+#editor-shell[data-play-state="paused"] .editor-scene-document-view::after {
+    box-shadow: inset 0 0 0 2px var(--editor-cue-hold);
+}
+
+#editor-shell[data-play-state="playing"]
+    .editor-play-controls [data-play-action="play"] {
+    color: var(--editor-cue-go);
+}
+
+#editor-shell[data-play-state="paused"]
+    .editor-play-controls [data-play-action="pause"][aria-pressed="true"] {
+    color: var(--editor-cue-hold);
 }
 
 #editor-shell[data-active-document-kind="sprite-animation"] {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 2.75rem minmax(0, 1fr);
+    grid-template-rows: var(--editor-toolbar-height) minmax(0, 1fr);
 }
 
 #editor-shell[data-active-document-kind="sprite-animation"] .editor-workspace {
@@ -107,10 +173,10 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 1rem;
-    padding: 0 1rem;
-    border-bottom: 1px solid #303946;
-    background: #171c24;
+    gap: var(--editor-space-4);
+    padding: 0 var(--editor-space-4);
+    border-bottom: 1px solid var(--editor-line-1);
+    background: var(--editor-surface-2);
 }
 
 .editor-project-menus {
@@ -118,12 +184,14 @@
 }
 
 .editor-brand {
+    font-size: var(--editor-type-md);
+    font-weight: 600;
     white-space: nowrap;
 }
 
-.editor-toolbar span {
-    color: #9ba7b7;
-    font-size: 0.85rem;
+.editor-version {
+    color: var(--editor-text-3);
+    font-size: var(--editor-type-xs);
 }
 
 .editor-document-controls {
@@ -131,118 +199,128 @@
     display: flex;
     align-items: center;
     justify-self: end;
-    gap: 0.65rem;
+    gap: var(--editor-space-3);
 }
 
 .editor-document-controls output {
-    color: #9ba7b7;
-    font-size: 0.8rem;
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-sm);
 }
 
 .editor-document-controls output[data-role="manifest-reload-status"] {
-    color: #f2c66d;
-    font-size: 0.72rem;
+    color: var(--editor-warning);
+    font-size: var(--editor-type-xs);
 }
 
 .editor-document-controls button {
-    border: 1px solid #455266;
-    border-radius: 4px;
-    padding: 0.4rem 0.65rem;
-    color: #e5eaf2;
-    background: #252e3b;
+    border: 1px solid var(--editor-line-2);
+    border-radius: var(--editor-radius-1);
+    padding: 0 var(--editor-space-2);
+    color: var(--editor-text-1);
+    background: var(--editor-surface-3);
+    min-height: var(--editor-control-height);
     font: inherit;
     cursor: pointer;
 }
 
-.editor-document-controls button:hover:not(:disabled) {
-    background: #303c4d;
+.editor-document-controls button:hover:not(:disabled),
+.editor-document-controls button:active:not(:disabled) {
+    border-color: var(--editor-line-3);
+    background: var(--editor-surface-hover);
 }
 
 .editor-document-controls button:disabled {
-    color: #788495;
+    border-color: var(--editor-surface-1);
+    color: var(--editor-text-3);
+    background: var(--editor-surface-1);
     cursor: not-allowed;
 }
 
 .editor-project-menus {
     display: flex;
-    gap: 0.15rem;
-    padding: 0.18rem;
-    border: 1px solid #303946;
-    border-radius: 0.5rem;
-    background: #12161d;
+    gap: var(--editor-space-1);
 }
 
 .editor-play-controls {
     grid-column: 3;
     display: flex;
     justify-self: center;
-    gap: 0.15rem;
-    padding: 0.18rem;
-    border: 1px solid #303946;
-    border-radius: 0.5rem;
-    background: #12161d;
+    align-items: center;
+    gap: var(--editor-space-1);
 }
 
 .editor-play-controls button {
     display: grid;
-    width: 2rem;
-    height: 2rem;
+    width: calc(var(--editor-control-height) + var(--editor-space-1));
+    height: calc(var(--editor-control-height) + var(--editor-space-1));
     place-items: center;
-    border: 1px solid transparent;
-    border-radius: 0.3rem;
+    border: 1px solid var(--editor-surface-2);
+    border-radius: var(--editor-radius-1);
     padding: 0;
-    color: #e5eaf2;
-    background: transparent;
+    color: var(--editor-text-2);
+    background: none;
     font: inherit;
     cursor: pointer;
     transition:
-        border-color 120ms ease,
-        background-color 120ms ease;
+        border-color var(--editor-duration) var(--editor-ease),
+        background-color var(--editor-duration) var(--editor-ease),
+        color var(--editor-duration) var(--editor-ease);
 }
 
 .editor-play-controls button:hover:not(:disabled),
-.editor-play-controls button:focus-visible,
+.editor-play-controls button:active:not(:disabled) {
+    border-color: var(--editor-line-3);
+    background: var(--editor-surface-hover);
+    color: var(--editor-text-1);
+}
+
 .editor-play-controls button[aria-pressed="true"] {
-    border-color: #72b7ff;
-    background: #303c4d;
-    outline: none;
+    border-color: var(--editor-accent);
+    background: var(--editor-accent-wash);
+    color: var(--editor-accent);
 }
 
 .editor-play-controls button:disabled {
-    color: #788495;
+    border-color: var(--editor-surface-2);
+    color: var(--editor-text-3);
     cursor: not-allowed;
 }
 
 .editor-viewport-toolbar {
     position: absolute;
-    top: 0.5rem;
+    top: var(--editor-space-2);
     z-index: 1;
     display: flex;
     align-items: center;
-    gap: 0.15rem;
-    padding: 0.18rem;
-    border: 1px solid #303946;
-    border-radius: 0.5rem;
-    background: #12161d;
+    gap: var(--editor-space-1);
+    padding: var(--editor-space-half);
+    border: 1px solid var(--editor-line-2);
+    border-radius: var(--editor-radius-2);
+    background: var(--editor-surface-3);
 }
 
 .editor-viewport-toolbar button,
 .editor-viewport-toolbar select {
-    height: 2rem;
-    border: 1px solid transparent;
-    border-radius: 0.3rem;
-    padding: 0 0.55rem;
-    color: #e5eaf2;
-    background: transparent;
+    height: var(--editor-control-height);
+    border: 1px solid var(--editor-surface-3);
+    border-radius: var(--editor-radius-1);
+    padding: 0 var(--editor-space-2);
+    color: var(--editor-text-2);
+    background: none;
     font: inherit;
     cursor: pointer;
     transition:
-        border-color 120ms ease,
-        background-color 120ms ease;
+        border-color var(--editor-duration) var(--editor-ease),
+        background-color var(--editor-duration) var(--editor-ease),
+        color var(--editor-duration) var(--editor-ease);
 }
 
 .editor-viewport-toolbar button {
-    width: auto;
+    width: var(--editor-control-height);
+    height: var(--editor-control-height);
+    display: grid;
+    place-items: center;
+    padding: 0;
 }
 
 .editor-viewport-toolbar select {
@@ -251,26 +329,33 @@
 
 .editor-viewport-toolbar button:hover:not(:disabled),
 .editor-viewport-toolbar select:hover:not(:disabled),
-.editor-viewport-toolbar button:focus-visible,
-.editor-viewport-toolbar select:focus-visible,
+.editor-viewport-toolbar button:active:not(:disabled),
+.editor-viewport-toolbar select:active:not(:disabled) {
+    border-color: var(--editor-line-3);
+    background: var(--editor-surface-hover);
+    color: var(--editor-text-1);
+}
+
 .editor-viewport-toolbar button[aria-pressed="true"] {
-    border-color: #72b7ff;
-    background: #303c4d;
-    outline: none;
+    border-color: var(--editor-accent);
+    background: var(--editor-accent-wash);
+    color: var(--editor-accent);
 }
 
 .editor-viewport-toolbar button:disabled,
 .editor-viewport-toolbar select:disabled {
-    color: #788495;
+    border-color: var(--editor-surface-3);
+    background: var(--editor-surface-1);
+    color: var(--editor-text-3);
     cursor: not-allowed;
 }
 
 .editor-scene-grid-controls {
-    right: 0.5rem;
+    right: var(--editor-space-2);
 }
 
 .editor-scene-tool-controls {
-    left: 0.5rem;
+    left: var(--editor-space-2);
 }
 
 .editor-menu {
@@ -280,17 +365,18 @@
 .editor-menu > summary {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--editor-space-2);
     list-style: none;
-    border: 1px solid transparent;
-    border-radius: 0.3rem;
-    padding: 0.38rem 0.65rem;
-    color: #e5eaf2;
-    background: transparent;
+    border: 1px solid var(--editor-surface-2);
+    border-radius: var(--editor-radius-1);
+    min-height: var(--editor-control-height);
+    padding: 0 var(--editor-space-2);
+    color: var(--editor-text-1);
+    background: none;
     cursor: pointer;
     transition:
-        border-color 120ms ease,
-        background-color 120ms ease;
+        border-color var(--editor-duration) var(--editor-ease),
+        background-color var(--editor-duration) var(--editor-ease);
 }
 
 .editor-menu > summary::-webkit-details-marker {
@@ -298,27 +384,18 @@
 }
 
 .editor-menu > summary::after {
-    width: 0.4rem;
-    height: 0.4rem;
+    width: var(--editor-space-1);
+    height: var(--editor-space-1);
     border-right: 1px solid currentColor;
     border-bottom: 1px solid currentColor;
     content: "";
-    transform: rotate(45deg) translateY(-0.1rem);
-    transition: transform 120ms ease;
 }
 
 .editor-menu[open] > summary,
 .editor-menu > summary:hover,
 .editor-menu > summary:focus-visible {
-    border-color: #72b7ff;
-    background: #303c4d;
-    outline: none;
-}
-
-.editor-menu[open] > summary::after,
-.editor-menu:hover > summary::after,
-.editor-menu:has(:focus-visible) > summary::after {
-    transform: rotate(225deg) translateY(-0.1rem);
+    border-color: var(--editor-accent);
+    background: var(--editor-surface-hover);
 }
 
 .editor-menu-items {
@@ -328,11 +405,11 @@
     left: 0;
     display: none;
     min-width: 13rem;
-    padding: 0.35rem;
-    border: 1px solid #455266;
-    border-radius: 0.4rem;
-    background: #1c232d;
-    box-shadow: 0 0.7rem 1.8rem rgb(0 0 0 / 40%);
+    padding: var(--editor-space-1);
+    border: 1px solid var(--editor-line-2);
+    border-radius: var(--editor-radius-2);
+    background: var(--editor-surface-3);
+    box-shadow: var(--editor-shadow-pop);
 }
 
 .editor-menu[open] > .editor-menu-items,
@@ -348,10 +425,11 @@
 
 .editor-menu-items button {
     border: 0;
-    border-radius: 0.25rem;
-    padding: 0.55rem 0.65rem;
-    color: #e5eaf2;
-    background: transparent;
+    border-radius: var(--editor-radius-1);
+    min-height: var(--editor-row-height);
+    padding: 0 var(--editor-space-2);
+    color: var(--editor-text-1);
+    background: none;
     font: inherit;
     text-align: left;
     cursor: pointer;
@@ -359,20 +437,23 @@
 
 .editor-menu-items button:hover:not(:disabled),
 .editor-menu-items button:focus-visible {
-    background: #303c4d;
-    outline: none;
+    background: var(--editor-surface-hover);
 }
 
 .editor-menu-items button:disabled {
-    color: #788495;
+    color: var(--editor-text-3);
     cursor: not-allowed;
+}
+
+.editor-menu-items button:active:not(:disabled) {
+    background: var(--editor-surface-pressed);
 }
 
 .editor-menu-items hr {
     width: 100%;
-    margin: 0.25rem 0;
+    margin: var(--editor-space-1) 0;
     border: 0;
-    border-top: 1px solid #303946;
+    border-top: 1px solid var(--editor-line-1);
 }
 
 .editor-workspace {
@@ -404,8 +485,8 @@
     min-width: 0;
     min-height: 0;
     overflow: auto;
-    padding: 0.5rem;
-    background: #151a22;
+    padding: 0;
+    background: var(--editor-surface-1);
 }
 
 .editor-resize-handle {
@@ -415,21 +496,24 @@
     min-height: 0;
     cursor: col-resize;
     touch-action: none;
-    background: #252d38;
+    background: none;
 }
 
-.editor-resize-handle:hover,
-.editor-resize-handle:focus-visible {
-    outline: none;
-    background: #72b7ff;
-}
-
-.editor-resize-handle:focus-visible::after {
+.editor-resize-handle::before {
     position: absolute;
-    inset: 0 -3px;
-    border: 1px solid #a9d5ff;
+    inset: 0 auto 0 50%;
+    width: 1px;
+    background: var(--editor-line-1);
     content: "";
     pointer-events: none;
+    transform: translateX(-50%);
+}
+
+.editor-resize-handle:hover::before,
+.editor-resize-handle:focus-visible::before,
+.editor-resize-handle:active::before {
+    width: 2px;
+    background: var(--editor-accent);
 }
 
 .editor-bottom-resize-handle {
@@ -441,21 +525,24 @@
     height: var(--editor-bottom-resize-handle-height);
     cursor: row-resize;
     touch-action: none;
-    background: #252d38;
+    background: none;
 }
 
-.editor-bottom-resize-handle:hover,
-.editor-bottom-resize-handle:focus-visible {
-    outline: none;
-    background: #72b7ff;
-}
-
-.editor-bottom-resize-handle:focus-visible::after {
+.editor-bottom-resize-handle::before {
     position: absolute;
-    inset: -3px 0;
-    border: 1px solid #a9d5ff;
+    inset: 50% 0 auto;
+    height: 1px;
+    background: var(--editor-line-1);
     content: "";
     pointer-events: none;
+    transform: translateY(-50%);
+}
+
+.editor-bottom-resize-handle:hover::before,
+.editor-bottom-resize-handle:focus-visible::before,
+.editor-bottom-resize-handle:active::before {
+    height: 2px;
+    background: var(--editor-accent);
 }
 
 .editor-bottom-dock {
@@ -466,48 +553,41 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    border-top: 1px solid #303946;
-    background: #151a22;
+    border-top: 1px solid var(--editor-line-1);
+    background: var(--editor-surface-1);
 }
 
 .editor-dock-tabs {
     display: flex;
-    align-items: end;
-    gap: 0.25rem;
+    align-items: stretch;
+    flex: 0 0 var(--editor-tabstrip-height);
+    gap: 0;
+    height: var(--editor-tabstrip-height);
     min-width: 0;
-    padding: 0 0.5rem;
-    border-bottom: 1px solid #303946;
-    background: #171c24;
+    padding: 0;
+    border-bottom: 1px solid var(--editor-line-1);
+    background: var(--editor-surface-2);
 }
 
 .editor-dock-tab {
-    position: relative;
-    top: 1px;
-    border: 1px solid transparent;
-    border-bottom-color: #303946;
-    border-radius: 0.35rem 0.35rem 0 0;
-    padding: 0.4rem 0.7rem;
-    background: transparent;
-    color: #9ba7b7;
+    border: 0;
+    border-bottom: 2px solid var(--editor-surface-2);
+    padding: 0 var(--editor-space-3);
+    background: none;
+    color: var(--editor-text-2);
     font: inherit;
     cursor: pointer;
 }
 
 .editor-dock-tab:hover {
-    background: #202631;
-    color: #e8eaf0;
+    background: var(--editor-surface-hover);
+    color: var(--editor-text-1);
 }
 
 .editor-dock-tab[aria-selected="true"] {
-    border-color: #303946;
-    border-bottom-color: #151a22;
-    background: #151a22;
-    color: #e8eaf0;
-}
-
-.editor-dock-tab:focus-visible {
-    outline: 1px solid #72b7ff;
-    outline-offset: -2px;
+    border-bottom-color: var(--editor-accent);
+    background: var(--editor-surface-1);
+    color: var(--editor-text-1);
 }
 
 .editor-bottom-panel-host {
@@ -569,7 +649,7 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    background: #101318;
+    background: var(--editor-surface-0);
 }
 
 .editor-scene-document-view {
@@ -599,15 +679,16 @@
 
 .editor-document-tabs {
     display: flex;
-    flex: 0 0 2.25rem;
+    flex: 0 0 var(--editor-tabstrip-height);
     align-items: stretch;
-    gap: 0.2rem;
+    gap: 0;
+    height: var(--editor-tabstrip-height);
     min-width: 0;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 0.2rem 0.35rem 0;
-    border-bottom: 1px solid #303946;
-    background: #171c24;
+    padding: 0;
+    border-bottom: 1px solid var(--editor-line-1);
+    background: var(--editor-surface-2);
 }
 
 .editor-document-tab-item {
@@ -616,22 +697,22 @@
     align-items: stretch;
     min-width: 0;
     max-width: 18rem;
-    border: 1px solid transparent;
-    border-bottom: 0;
-    border-radius: 0.35rem 0.35rem 0 0;
-    background: transparent;
+    border: 1px solid var(--editor-surface-2);
+    border-bottom: 2px solid var(--editor-surface-2);
+    background: none;
 }
 
 .editor-document-tab-item[data-active="true"] {
-    border-color: #303946;
-    background: #202631;
+    border-color: var(--editor-surface-2);
+    border-bottom-color: var(--editor-accent);
+    background: var(--editor-surface-1);
 }
 
 .editor-document-tab,
 .editor-document-tab-close {
     border: 0;
-    color: #aab7c8;
-    background: transparent;
+    color: var(--editor-text-2);
+    background: none;
     font: inherit;
     cursor: pointer;
 }
@@ -639,16 +720,16 @@
 .editor-document-tab {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--editor-space-1);
     min-width: 0;
-    padding: 0.35rem 0.45rem 0.35rem 0.65rem;
+    padding: 0 var(--editor-space-2);
     overflow: hidden;
     text-align: left;
     white-space: nowrap;
 }
 
 .editor-document-tab[aria-selected="true"] {
-    color: #edf3fb;
+    color: var(--editor-text-1);
 }
 
 .editor-document-tab-title {
@@ -657,36 +738,30 @@
 }
 
 .editor-document-tab-dirty {
-    color: #f2c66d;
-    font-size: 1.1rem;
+    color: var(--editor-text-1);
+    font-size: var(--editor-type-md);
     line-height: 0.75;
 }
 
 .editor-document-tab-close {
     flex: 0 0 auto;
-    width: 1.8rem;
+    width: var(--editor-control-height);
     padding: 0;
-    color: #8d9bad;
-    font-size: 1.2rem;
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-lg);
 }
 
 .editor-document-tab-close:hover,
 .editor-document-tab-close:focus-visible {
-    color: #ffffff;
-    background: #394354;
-}
-
-.editor-document-tab:focus-visible,
-.editor-document-tab-close:focus-visible {
-    outline: 1px solid #72b7ff;
-    outline-offset: -2px;
+    color: var(--editor-text-1);
+    background: var(--editor-surface-hover);
 }
 
 .editor-document-tabs-empty {
     align-self: center;
-    padding-inline: 0.4rem;
-    color: #8592a3;
-    font-size: 0.82rem;
+    padding-inline: var(--editor-space-2);
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-sm);
 }
 
 .editor-viewport #game-canvas {
@@ -702,158 +777,207 @@
     inset: 0;
     display: grid;
     place-content: center;
-    padding: 1.5rem;
-    color: #aab7c8;
+    padding: var(--editor-space-4);
+    color: var(--editor-text-2);
     text-align: center;
     pointer-events: none;
 }
 
+#editor-shell #engine-status {
+    border: 1px solid var(--editor-line-2);
+    border-radius: var(--editor-radius-2);
+    padding: var(--editor-space-2) var(--editor-space-3);
+    color: var(--editor-text-2);
+    background: var(--editor-surface-3);
+    font-size: var(--editor-type-sm);
+}
+
 .editor-unsaved-close-dialog {
-    width: min(30rem, calc(100vw - 2rem));
-    border: 1px solid #455266;
-    border-radius: 0.5rem;
-    padding: 1.25rem;
-    color: #e8eaf0;
-    background: #171c24;
+    width: min(
+        28rem,
+        calc(100vw - var(--editor-space-4) - var(--editor-space-4))
+    );
+    border: 1px solid var(--editor-line-2);
+    border-radius: var(--editor-radius-3);
+    padding: var(--editor-space-4);
+    color: var(--editor-text-1);
+    background: var(--editor-surface-3);
+    box-shadow: var(--editor-shadow-pop);
 }
 
 .editor-unsaved-close-dialog::backdrop {
-    background: rgb(0 0 0 / 55%);
+    background: var(--editor-backdrop);
 }
 
 .editor-unsaved-close-dialog h2 {
-    margin: 0 0 0.65rem;
-    font-size: 1rem;
+    margin: 0 0 var(--editor-space-2);
+    font-size: var(--editor-type-lg);
+    font-weight: 600;
 }
 
 .editor-unsaved-close-dialog p {
     margin: 0;
-    color: #aab7c8;
+    color: var(--editor-text-2);
     line-height: 1.5;
 }
 
 .editor-unsaved-close-actions {
     display: flex;
     justify-content: flex-end;
-    gap: 0.5rem;
-    margin-top: 1.25rem;
+    gap: var(--editor-space-2);
+    margin-top: var(--editor-space-4);
 }
 
 .editor-unsaved-close-actions button {
-    border: 1px solid #455266;
-    border-radius: 0.25rem;
-    padding: 0.4rem 0.65rem;
-    color: #e5eaf2;
-    background: #252e3b;
+    border: 1px solid var(--editor-line-2);
+    border-radius: var(--editor-radius-1);
+    min-height: var(--editor-control-height);
+    padding: 0 var(--editor-space-2);
+    color: var(--editor-text-1);
+    background: var(--editor-surface-3);
     font: inherit;
     cursor: pointer;
+    transition:
+        border-color var(--editor-duration) var(--editor-ease),
+        background-color var(--editor-duration) var(--editor-ease),
+        color var(--editor-duration) var(--editor-ease);
 }
 
 .editor-unsaved-close-actions button:hover,
-.editor-unsaved-close-actions button:focus-visible {
-    border-color: #72b7ff;
-    background: #303c4d;
+.editor-unsaved-close-actions button:active:not(:disabled) {
+    border-color: var(--editor-line-3);
+    background: var(--editor-surface-hover);
 }
 
 .editor-project-dialog {
-    width: min(34rem, calc(100vw - 2rem));
-    border: 1px solid #455266;
-    border-radius: 0.55rem;
-    padding: 1.2rem;
-    color: #e8eaf0;
-    background: #171c24;
+    width: min(
+        28rem,
+        calc(100vw - var(--editor-space-4) - var(--editor-space-4))
+    );
+    border: 1px solid var(--editor-line-2);
+    border-radius: var(--editor-radius-3);
+    padding: var(--editor-space-4);
+    color: var(--editor-text-1);
+    background: var(--editor-surface-3);
+    box-shadow: var(--editor-shadow-pop);
 }
 
 .editor-project-dialog::backdrop {
-    background: rgb(0 0 0 / 60%);
+    background: var(--editor-backdrop);
 }
 
 .editor-project-dialog h2 {
-    margin: 0 0 1rem;
-    font-size: 1.05rem;
+    margin: 0 0 var(--editor-space-4);
+    font-size: var(--editor-type-lg);
+    font-weight: 600;
 }
 
 .editor-project-dialog p,
 .editor-project-dialog output {
-    color: #aab7c8;
+    color: var(--editor-text-2);
     line-height: 1.45;
 }
 
 .editor-project-field {
     display: grid;
-    gap: 0.45rem;
-    margin: 0.8rem 0;
-    color: #c8d2e0;
-    font-size: 0.9rem;
+    gap: var(--editor-space-1);
+    margin: var(--editor-space-2) 0;
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-xs);
 }
 
 .editor-project-field input,
 .editor-grid-fields input {
     min-width: 0;
-    border: 1px solid #455266;
-    border-radius: 0.25rem;
-    padding: 0.5rem 0.6rem;
-    color: #e8eaf0;
-    background: #10141a;
+    border: 1px solid var(--editor-line-2);
+    border-radius: var(--editor-radius-1);
+    height: var(--editor-control-height);
+    padding: 0 var(--editor-space-2);
+    color: var(--editor-text-1);
+    background: var(--editor-surface-input);
     font: inherit;
+    font-size: var(--editor-type-sm);
+    transition:
+        border-color var(--editor-duration) var(--editor-ease),
+        background-color var(--editor-duration) var(--editor-ease);
+}
+
+.editor-project-field input:focus-visible,
+.editor-grid-fields input:focus-visible {
+    border-color: var(--editor-accent);
+}
+
+.editor-project-field input:disabled,
+.editor-grid-fields input:disabled {
+    border-color: var(--editor-line-1);
+    color: var(--editor-text-3);
+    background: var(--editor-surface-1);
+    cursor: not-allowed;
 }
 
 .editor-project-dialog button {
-    border: 1px solid #455266;
-    border-radius: 0.25rem;
-    padding: 0.45rem 0.7rem;
-    color: #e5eaf2;
-    background: #252e3b;
+    border: 1px solid var(--editor-line-2);
+    border-radius: var(--editor-radius-1);
+    min-height: var(--editor-control-height);
+    padding: 0 var(--editor-space-2);
+    color: var(--editor-text-1);
+    background: var(--editor-surface-3);
     font: inherit;
     cursor: pointer;
+    transition:
+        border-color var(--editor-duration) var(--editor-ease),
+        background-color var(--editor-duration) var(--editor-ease),
+        color var(--editor-duration) var(--editor-ease);
 }
 
 .editor-project-dialog button:hover:not(:disabled),
-.editor-project-dialog button:focus-visible {
-    border-color: #72b7ff;
-    background: #303c4d;
+.editor-project-dialog button:active:not(:disabled) {
+    border-color: var(--editor-line-3);
+    background: var(--editor-surface-hover);
 }
 
 .editor-project-dialog button:disabled {
-    color: #788495;
+    border-color: var(--editor-line-1);
+    background: var(--editor-surface-1);
+    color: var(--editor-text-3);
     cursor: not-allowed;
 }
 
 .editor-project-dialog-actions {
     display: flex;
     justify-content: flex-end;
-    gap: 0.5rem;
-    margin-top: 1rem;
+    gap: var(--editor-space-2);
+    margin-top: var(--editor-space-4);
 }
 
 .editor-grid-fields {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.6rem;
-    margin: 1rem 0;
-    border: 1px solid #303946;
-    border-radius: 0.35rem;
-    padding: 0.75rem;
+    gap: var(--editor-space-2);
+    margin: var(--editor-space-4) 0;
+    border: 1px solid var(--editor-line-1);
+    border-radius: var(--editor-radius-1);
+    padding: var(--editor-space-3);
 }
 
 .editor-grid-fields legend {
-    padding: 0 0.3rem;
-    color: #aab7c8;
+    padding: 0 var(--editor-space-1);
+    color: var(--editor-text-2);
 }
 
 .editor-grid-fields label {
     display: grid;
-    gap: 0.35rem;
+    gap: var(--editor-space-1);
     min-width: 0;
-    color: #c8d2e0;
-    font-size: 0.8rem;
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-xs);
 }
 
 @media (max-width: 720px) {
     .editor-toolbar {
         grid-template-columns: auto auto minmax(0, 1fr) auto;
-        gap: 0.5rem;
-        padding: 0 0.5rem;
+        gap: var(--editor-space-2);
+        padding: 0 var(--editor-space-2);
     }
 
     .editor-version {
@@ -866,7 +990,7 @@
 
     .editor-document-controls {
         grid-column: 4;
-        gap: 0.35rem;
+        gap: var(--editor-space-1);
     }
 
     .editor-document-controls output {
@@ -883,23 +1007,30 @@
     flex: 1 1 0;
     min-width: 0;
     min-height: 12rem;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0;
     overflow: hidden;
-    border: 1px solid #303946;
-    border-radius: 0.4rem;
-    background: #171c24;
+    border: 0;
+    border-radius: 0;
+    background: var(--editor-surface-1);
+}
+
+.editor-panel + .editor-panel {
+    border-top: 1px solid var(--editor-line-1);
 }
 
 .editor-panel-header {
+    display: flex;
+    align-items: center;
     flex: 0 0 auto;
-    padding: 0.55rem 0.65rem;
-    border-bottom: 1px solid #303946;
-    background: #1c232d;
+    height: var(--editor-tabstrip-height);
+    padding: 0 var(--editor-space-4);
+    border-bottom: 1px solid var(--editor-line-1);
+    background: var(--editor-surface-2);
 }
 
 .editor-panel-header h2 {
     margin: 0;
-    font-size: 0.85rem;
+    font-size: var(--editor-type-md);
     font-weight: 600;
 }
 
@@ -915,27 +1046,115 @@
 .hierarchy-toolbar button,
 .inspector-component-authoring button,
 .inspector-component-remove {
-    border: 1px solid #414956;
-    border-radius: 0.25rem;
-    padding: 0.25rem 0.5rem;
-    background: #202631;
-    color: #e8eaf0;
+    border: 1px solid var(--editor-line-2);
+    border-radius: var(--editor-radius-1);
+    min-height: var(--editor-control-height);
+    padding: 0 var(--editor-space-2);
+    background: var(--editor-surface-3);
+    color: var(--editor-text-1);
     font: inherit;
     cursor: pointer;
+    transition:
+        border-color var(--editor-duration) var(--editor-ease),
+        background-color var(--editor-duration) var(--editor-ease),
+        color var(--editor-duration) var(--editor-ease);
 }
 
 .hierarchy-toolbar button:disabled,
 .inspector-component-authoring button:disabled,
 .inspector-component-remove:disabled {
-    color: #788394;
-    cursor: default;
+    border-color: var(--editor-line-1);
+    color: var(--editor-text-3);
+    background: var(--editor-surface-1);
+    cursor: not-allowed;
 }
 
-.hierarchy-toolbar button:focus-visible,
-.inspector-component-authoring button:focus-visible,
-.inspector-component-remove:focus-visible {
-    outline: 1px solid #72b7ff;
-    outline-offset: 1px;
+.hierarchy-toolbar button:hover:not(:disabled),
+.inspector-component-authoring button:hover:not(:disabled),
+.inspector-component-remove:hover:not(:disabled) {
+    border-color: var(--editor-line-3);
+    background: var(--editor-surface-hover);
+}
+
+.hierarchy-toolbar button:active:not(:disabled),
+.inspector-component-authoring button:active:not(:disabled),
+.inspector-component-remove:active:not(:disabled) {
+    background: var(--editor-surface-pressed);
+}
+
+.inspector-component-remove {
+    color: var(--editor-error);
+}
+
+.inspector-component-remove:hover:not(:disabled) {
+    border-color: var(--editor-error);
+    color: var(--editor-error);
+    background: var(--editor-error-wash);
+}
+
+#editor-shell :is(
+    [data-unsaved-action="save"],
+    .editor-unsaved-close-actions button[value="save"],
+    [data-scene-save-action="save"],
+    [data-prefab-save-action="save"],
+    [data-animation-create-action="create"]
+) {
+    border-color: var(--editor-accent);
+    color: var(--editor-accent-ink);
+    background: var(--editor-accent);
+}
+
+#editor-shell :is(
+    [data-unsaved-action="save"],
+    .editor-unsaved-close-actions button[value="save"],
+    [data-scene-save-action="save"],
+    [data-prefab-save-action="save"],
+    [data-animation-create-action="create"]
+):hover:not(:disabled),
+#editor-shell :is(
+    [data-unsaved-action="save"],
+    .editor-unsaved-close-actions button[value="save"],
+    [data-scene-save-action="save"],
+    [data-prefab-save-action="save"],
+    [data-animation-create-action="create"]
+):active:not(:disabled) {
+    border-color: var(--editor-accent-hover);
+    color: var(--editor-accent-ink);
+    background: var(--editor-accent-hover);
+}
+
+#editor-shell :is(
+    [data-unsaved-action="discard"],
+    button[value="discard"]
+) {
+    color: var(--editor-error);
+}
+
+#editor-shell :is(
+    [data-unsaved-action="discard"],
+    button[value="discard"]
+):hover:not(:disabled),
+#editor-shell :is(
+    [data-unsaved-action="discard"],
+    button[value="discard"]
+):active:not(:disabled) {
+    border-color: var(--editor-error);
+    color: var(--editor-error);
+    background: var(--editor-error-wash);
+}
+
+#editor-shell :is(
+    [data-unsaved-action="save"],
+    .editor-unsaved-close-actions button[value="save"],
+    [data-scene-save-action="save"],
+    [data-prefab-save-action="save"],
+    [data-animation-create-action="create"],
+    [data-unsaved-action="discard"],
+    button[value="discard"]
+):disabled {
+    border-color: var(--editor-line-1);
+    color: var(--editor-text-3);
+    background: var(--editor-surface-1);
 }
 
 @media (max-width: 760px) {
@@ -943,7 +1162,7 @@
         --editor-bottom-dock-height: min(32vh, 12rem);
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows:
-            2.75rem
+            var(--editor-toolbar-height)
             minmax(0, 1.3fr)
             minmax(0, 0.8fr)
             var(--editor-bottom-resize-handle-height)
@@ -951,8 +1170,6 @@
     }
 
     .editor-workspace {
-        grid-column: 1;
-        grid-row: 2;
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: minmax(6rem, 0.3fr) minmax(0, 1fr);
     }

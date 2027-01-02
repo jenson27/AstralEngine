@@ -1,71 +1,114 @@
 .physics-layer-settings-panel {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    padding: 0.65rem;
+    gap: var(--editor-space-3);
+    padding: var(--editor-space-3);
+    color: var(--editor-text-1);
+    font-family: var(--editor-font-ui);
+    font-size: var(--editor-type-sm);
 }
 
 .physics-layer-settings-description {
     margin: 0;
-    color: #aeb9c8;
-    font-size: 0.78rem;
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-sm);
 }
 
 .physics-layer-settings-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-    gap: 0.35rem 0.65rem;
+    gap: var(--editor-space-1) var(--editor-space-3);
 }
 
 .physics-layer-setting {
     display: grid;
     grid-template-columns: 2.2rem minmax(0, 1fr);
     align-items: center;
-    gap: 0.35rem;
-    color: #aeb9c8;
-    font-size: 0.76rem;
+    gap: var(--editor-space-2);
+    min-width: 0;
+    min-height: var(--editor-row-height);
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-sm);
 }
 
 .physics-layer-setting input {
+    box-sizing: border-box;
+    width: 100%;
     min-width: 0;
-    border: 1px solid #414956;
-    border-radius: 0.25rem;
-    padding: 0.3rem 0.4rem;
-    background: #10141b;
-    color: #e8eaf0;
+    height: var(--editor-control-height);
+    border: 1px solid var(--editor-line-2);
+    border-radius: var(--editor-radius-1);
+    padding-inline: var(--editor-space-1);
+    background: var(--editor-surface-input);
+    color: var(--editor-text-1);
     font: inherit;
 }
 
+.physics-layer-setting input:hover:not(:disabled) {
+    border-color: var(--editor-line-3);
+}
+
+.physics-layer-setting input:focus-visible {
+    border-color: var(--editor-accent);
+    outline: 1px solid var(--editor-accent);
+    outline-offset: 1px;
+}
+
 .physics-layer-setting input:disabled {
-    color: #aeb9c8;
-    opacity: 0.75;
+    border-color: var(--editor-line-1);
+    background: var(--editor-surface-1);
+    color: var(--editor-text-3);
+    cursor: default;
 }
 
 .physics-layer-settings-actions {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
-    min-height: 1.8rem;
+    gap: var(--editor-space-3);
+    min-height: var(--editor-control-height);
 }
 
 .physics-layer-settings-actions button {
-    border: 1px solid #414956;
-    border-radius: 0.25rem;
-    padding: 0.35rem 0.65rem;
-    background: #202631;
-    color: #e8eaf0;
+    min-height: var(--editor-control-height);
+    border: 1px solid var(--editor-line-2);
+    border-radius: var(--editor-radius-1);
+    padding-inline: var(--editor-space-2);
+    background: var(--editor-surface-3);
+    color: var(--editor-text-1);
     font: inherit;
+    cursor: pointer;
+    transition:
+        background-color var(--editor-duration) var(--editor-ease),
+        border-color var(--editor-duration) var(--editor-ease),
+        color var(--editor-duration) var(--editor-ease);
+}
+
+.physics-layer-settings-actions button:hover:not(:disabled) {
+    border-color: var(--editor-line-3);
+    background: var(--editor-surface-hover);
+}
+
+.physics-layer-settings-actions button:active:not(:disabled) {
+    background: var(--editor-surface-pressed);
+}
+
+.physics-layer-settings-actions button:focus-visible {
+    outline: 2px solid var(--editor-accent);
+    outline-offset: 1px;
 }
 
 .physics-layer-settings-actions button:disabled {
-    color: #8995a6;
+    border-color: var(--editor-line-1);
+    background: var(--editor-surface-1);
+    color: var(--editor-text-3);
+    cursor: default;
 }
 
 .physics-layer-settings-actions output {
-    color: #aeb9c8;
-    font-size: 0.76rem;
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-sm);
 }
 
 .physics-layer-settings-actions output[data-error="true"] {
-    color: #f08a86;
+    color: var(--editor-error);
 }

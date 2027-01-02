@@ -1,9 +1,11 @@
 .physics-collider-cooker-panel {
     display: flex;
     flex-direction: column;
-    gap: 0.7rem;
-    padding: 0.7rem;
-    color: #e8eaf0;
+    gap: var(--editor-space-3);
+    padding: var(--editor-space-3);
+    color: var(--editor-text-1);
+    font-family: var(--editor-font-ui);
+    font-size: var(--editor-type-sm);
 }
 
 .physics-collider-cooker-description,
@@ -12,28 +14,31 @@
 }
 
 .physics-collider-cooker-description {
-    color: #aeb9c8;
-    font-size: 0.78rem;
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-sm);
+}
+
+.physics-collider-cooker-panel h3 {
+    color: var(--editor-text-1);
+    font-size: var(--editor-type-md);
+    font-weight: 600;
 }
 
 .physics-collider-cooker-section {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    padding: 0.55rem;
-    border: 1px solid #303946;
-    border-radius: 0.3rem;
-}
-
-.physics-collider-cooker-panel h3 {
-    font-size: 0.82rem;
+    gap: var(--editor-space-2);
+    padding: var(--editor-space-3);
+    border: 1px solid var(--editor-line-1);
+    border-radius: var(--editor-radius-1);
+    background: var(--editor-surface-1);
 }
 
 .physics-collider-cooker-row,
 .physics-collider-cooker-actions {
     display: flex;
     align-items: end;
-    gap: 0.45rem;
+    gap: var(--editor-space-2);
 }
 
 .physics-collider-cooker-field {
@@ -41,37 +46,72 @@
     flex: 1;
     min-width: 8rem;
     flex-direction: column;
-    gap: 0.25rem;
-    color: #aeb9c8;
-    font-size: 0.74rem;
+    gap: var(--editor-space-1);
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-xs);
 }
 
 .physics-collider-cooker-panel input,
 .physics-collider-cooker-panel select,
 .physics-collider-cooker-panel button {
+    box-sizing: border-box;
     min-width: 0;
-    border: 1px solid #414956;
-    border-radius: 0.25rem;
-    padding: 0.35rem 0.45rem;
-    background: #171c24;
-    color: #e8eaf0;
+    height: var(--editor-control-height);
+    border: 1px solid var(--editor-line-2);
+    border-radius: var(--editor-radius-1);
+    padding-inline: var(--editor-space-1);
+    background: var(--editor-surface-input);
+    color: var(--editor-text-1);
     font: inherit;
+    transition:
+        background-color var(--editor-duration) var(--editor-ease),
+        border-color var(--editor-duration) var(--editor-ease),
+        color var(--editor-duration) var(--editor-ease);
 }
 
 .physics-collider-cooker-panel button {
+    flex: 0 0 auto;
+    padding-inline: var(--editor-space-2);
+    background: var(--editor-surface-3);
     cursor: pointer;
     white-space: nowrap;
 }
 
+.physics-collider-cooker-panel button:hover:not(:disabled) {
+    border-color: var(--editor-line-3);
+    background: var(--editor-surface-hover);
+}
+
+.physics-collider-cooker-panel button:active:not(:disabled) {
+    background: var(--editor-surface-pressed);
+}
+
+.physics-collider-cooker-panel input:hover:not(:disabled),
+.physics-collider-cooker-panel select:hover:not(:disabled) {
+    border-color: var(--editor-line-3);
+}
+
+.physics-collider-cooker-panel input:focus-visible,
+.physics-collider-cooker-panel select:focus-visible,
+.physics-collider-cooker-panel button:focus-visible {
+    border-color: var(--editor-accent);
+    outline: 1px solid var(--editor-accent);
+    outline-offset: 1px;
+}
+
+.physics-collider-cooker-panel input:disabled,
+.physics-collider-cooker-panel select:disabled,
 .physics-collider-cooker-panel button:disabled {
+    border-color: var(--editor-line-1);
+    background: var(--editor-surface-1);
+    color: var(--editor-text-3);
     cursor: default;
-    opacity: 0.55;
 }
 
 .physics-collider-primitive-list {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
+    gap: 0;
     max-height: 15rem;
     overflow: auto;
 }
@@ -80,19 +120,27 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(8rem, 11rem);
     align-items: center;
-    gap: 0.5rem;
-    color: #aeb9c8;
-    font-size: 0.74rem;
+    gap: var(--editor-space-2);
+    min-height: var(--editor-row-height);
+    padding: var(--editor-space-1) var(--editor-space-2);
+    border-bottom: 1px solid var(--editor-line-1);
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-sm);
+}
+
+.physics-collider-primitive-row:hover {
+    background: var(--editor-surface-hover);
 }
 
 .physics-collider-cooker-actions output,
 .physics-collider-cooker-panel [data-role="cooker-status"] {
-    color: #aeb9c8;
-    font-size: 0.76rem;
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-xs);
+    overflow-wrap: anywhere;
 }
 
 .physics-collider-cooker-panel [data-role="cooker-status"][data-error="true"] {
-    color: #f08a86;
+    color: var(--editor-error);
 }
 
 @media (max-width: 700px) {

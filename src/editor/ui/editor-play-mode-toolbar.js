@@ -24,6 +24,9 @@ export class EditorPlayModeToolbar {
         this._restartButton = rootElement.querySelector(
             '[data-play-action="restart"]',
         );
+        this._playStateLabel = rootElement.querySelector(
+            '[data-role="play-state"]',
+        );
         this._unsubscribers = [];
         this._isMounted = false;
         this._isDisposed = false;
@@ -102,6 +105,14 @@ export class EditorPlayModeToolbar {
         }
 
         const state = this._playMode.State;
+        if (this._playStateLabel) {
+            this._playStateLabel.textContent = {
+                [PlayModeState.Edit]: "Editing",
+                [PlayModeState.Starting]: "Starting",
+                [PlayModeState.Playing]: "Playing",
+                [PlayModeState.Paused]: "Paused",
+            }[state];
+        }
         const isActive =
             state === PlayModeState.Playing || state === PlayModeState.Paused;
         const isPaused = state === PlayModeState.Paused;
@@ -122,7 +133,8 @@ export class EditorPlayModeToolbar {
             return;
         }
 
-        this._playButton.textContent = isActive ? "■" : "▶";
+        this._playButton.dataset.icon = isActive ? "stop" : "play";
+        this._playButton.textContent = "";
         this._playButton.title = isActive ? "Stop" : "Play";
         this._playButton.setAttribute(
             "aria-label",
@@ -137,7 +149,8 @@ export class EditorPlayModeToolbar {
             return;
         }
 
-        this._pauseButton.textContent = "⏸";
+        this._pauseButton.dataset.icon = "pause";
+        this._pauseButton.textContent = "";
         this._pauseButton.title = isPaused ? "Resume" : "Pause";
         this._pauseButton.setAttribute(
             "aria-label",
@@ -152,7 +165,8 @@ export class EditorPlayModeToolbar {
             return;
         }
 
-        this._restartButton.textContent = "↻";
+        this._restartButton.dataset.icon = "restart";
+        this._restartButton.textContent = "";
         this._restartButton.title = "Restart";
         this._restartButton.setAttribute("aria-label", "Restart");
         this._restartButton.disabled = !canUse || !isActive;

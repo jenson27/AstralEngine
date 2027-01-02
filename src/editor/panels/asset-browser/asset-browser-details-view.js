@@ -2,6 +2,7 @@ import { CreateElement } from "../../ui/dom-utils.js";
 import {
     FormatAssetFileSize,
     GetAssetFileTypeLabel,
+    GetAssetIconName,
     GetAssetFileUrl,
 } from "./asset-browser-model.js";
 
@@ -100,6 +101,7 @@ export class AssetBrowserDetailsView {
             "asset-browser-preview-icon",
         );
         typeIcon.setAttribute("aria-hidden", "true");
+        typeIcon.dataset.icon = GetAssetIconName(entry);
         typeIcon.textContent = GetAssetFileTypeLabel(entry.type).toUpperCase();
         preview.append(typeIcon);
         return preview;
@@ -114,6 +116,7 @@ export class AssetBrowserDetailsView {
                 "span",
                 "asset-browser-preview-icon",
             );
+            fallback.dataset.icon = GetAssetIconName(entry);
             fallback.textContent = "Image preview unavailable.";
             preview.append(fallback);
         }, { once: true });

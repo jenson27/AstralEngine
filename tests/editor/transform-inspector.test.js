@@ -56,6 +56,7 @@ test("transform inspector displays clean rotation degrees", () => {
         const rotationY = FindInput(container, "transform.rotation.1");
         assert.ok(rotationY);
         assert.equal(rotationY.value, "15");
+        assert.equal(rotationY.dataset.inspectorScrubStep, "0.5");
         assert.equal(
             TransformInspector.sync({ component })["transform.rotation.1"],
             15,

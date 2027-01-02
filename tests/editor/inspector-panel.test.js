@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { EditorCommandHistory } from "../../src/editor/state/editor-command-history.js";
 import { InspectorPanel } from "../../src/editor/panels/inspector/panel.js";
+import { CreateField } from "../../src/editor/panels/inspector/field-controls.js";
 
 const ENTITY_ID = "10203040-aaaa-4aaa-8aaa-102030405060";
 const OTHER_ENTITY_ID = "20304050-bbbb-4bbb-9bbb-203040506070";
@@ -35,6 +36,8 @@ class FakeElement {
         this.required = false;
         this.isConnected = true;
         this.title = "";
+        this.style = {};
+        this.capturedPointers = new Set();
     }
 
     set textContent(value) {
@@ -44,6 +47,19 @@ class FakeElement {
 
     get textContent() {
         return this._textContent + this.children.map((child) => child.textContent).join("");
+    }
+
+    get nextElementSibling() {
+        const siblings = this.parentElement?.children ?? [];
+        return siblings[siblings.indexOf(this) + 1] ?? null;
+    }
+
+    get valueAsNumber() {
+        return this.value.trim() === "" ? Number.NaN : Number(this.value);
+    }
+
+    focus() {
+        document.activeElement = this;
     }
 
     set innerHTML(value) {
@@ -91,15 +107,76 @@ class FakeElement {
         this.listeners.get(name)?.delete(handler);
     }
 
-    Dispatch(name, event = {}) {
-        for (const handler of this.listeners.get(name) ?? []) {
-            handler({
-                currentTarget: this,
-                target: this,
-                preventDefault() {},
-                ...event,
+    setPointerCapture(pointerId) {
+        this.capturedPointers.add(pointerId);
+    }
+
+    hasPointerCapture(pointerId) {
+        return this.capturedPointers.has(pointerId);
+    }
+
+    releasePointerCapture(pointerId) {
+        this.capturedPointers.delete(pointerId);
+    }
+
+    dispatchEvent(event) {
+        if (!event.target) {
+            Object.defineProperty(event, "target", {
+                configurable: true,
+                value: this,
             });
         }
+        for (let element = this; element; element = element.parentElement) {
+            Object.defineProperty(event, "currentTarget", {
+                configurable: true,
+                value: element,
+            });
+            for (const handler of element.listeners.get(event.type) ?? []) {
+                handler(event);
+                if (event.immediatePropagationStopped) break;
+            }
+            if (!event.bubbles || event.propagationStopped) break;
+        }
+        return !event.defaultPrevented;
+    }
+
+    Dispatch(name, event = {}) {
+        const dispatchedEvent = {
+            type: name,
+            target: event.target ?? this,
+            defaultPrevented: false,
+            immediatePropagationStopped: false,
+            preventDefault() {
+                this.defaultPrevented = true;
+            },
+            stopPropagation() {
+                this.propagationStopped = true;
+            },
+            stopImmediatePropagation() {
+                this.immediatePropagationStopped = true;
+                this.propagationStopped = true;
+            },
+            ...event,
+        };
+        for (
+            let element = dispatchedEvent.target;
+            element;
+            element = element.parentElement
+        ) {
+            dispatchedEvent.currentTarget = element;
+            for (const handler of element.listeners.get(name) ?? []) {
+                handler(dispatchedEvent);
+                if (dispatchedEvent.immediatePropagationStopped) break;
+            }
+            if (
+                element === this ||
+                dispatchedEvent.propagationStopped ||
+                dispatchedEvent.immediatePropagationStopped
+            ) {
+                break;
+            }
+        }
+        return dispatchedEvent;
     }
 
     closest(selector) {
@@ -143,6 +220,9 @@ class FakeElement {
 
 function MatchesSelector(element, selector) {
     if (selector === "button") return element.tagName === "BUTTON";
+    if (selector.startsWith(".")) {
+        return element.className.split(" ").includes(selector.slice(1));
+    }
     const attributes = [...selector.matchAll(/\[([^\]]+)\]/g)];
     if (attributes.length === 0) return false;
     return attributes.every(([, expression]) => {
@@ -175,6 +255,7 @@ function CreateRoot(selectors) {
                 element.dataset[key] = match[2];
             }
         }
+        element.parentElement = root;
         root._selectors.set(selector, element);
     }
     return root;
@@ -197,6 +278,7 @@ function InstallFakeDom() {
         configurable: true,
         value: {
             createElement: (tagName) => new FakeElement(tagName),
+            body: new FakeElement("body"),
         },
     });
     globalThis.setInterval = (callback, interval) => {
@@ -242,7 +324,15 @@ function CreateScene(components = []) {
     return { EntityManager: entityManager };
 }
 
-function CreateFixture(context, { components = [], authoringOverrides = {} } = {}) {
+function CreateFixture(
+    context,
+    {
+        components = [],
+        authoringOverrides = {},
+        inspectorDefinition = null,
+        uiStateStore = null,
+    } = {},
+) {
     const dom = InstallFakeDom();
     const scene = CreateScene(components);
     const sceneManager = {
@@ -292,8 +382,10 @@ function CreateFixture(context, { components = [], authoringOverrides = {} } = {
             componentType === TestComponent
                 ? { typeId: "test-component", canRemove: true }
                 : null,
-        GetInspectorByType: () => null,
+        GetInspectorByType: (componentType) =>
+            componentType === TestComponent ? inspectorDefinition : null,
         GetAssetIds: () => [],
+        GetAssetIdsForState: () => [],
         CanRemove: () => true,
     };
     const root = CreateRoot([
@@ -316,6 +408,10 @@ function CreateFixture(context, { components = [], authoringOverrides = {} } = {
         history,
         componentCatalog,
         authoringController,
+        null,
+        null,
+        null,
+        uiStateStore,
     );
     let disposed = false;
     const dispose = () => {
@@ -343,6 +439,168 @@ function CreateFixture(context, { components = [], authoringOverrides = {} } = {
 function FlushAsyncHandler() {
     return new Promise((resolve) => setImmediate(resolve));
 }
+
+function WaitForUndoEntry(history) {
+    return new Promise((resolve) => {
+        let unsubscribe = () => {};
+        const timeoutId = setTimeout(() => {
+            unsubscribe();
+            resolve(false);
+        }, 100);
+        unsubscribe = history.Subscribe(() => {
+            if (!history.CanUndo) return;
+            clearTimeout(timeoutId);
+            unsubscribe();
+            resolve(true);
+        });
+    });
+}
+
+test("inspector toggle works without a state store and labels its body", (context) => {
+    const fixture = CreateFixture(context, {
+        components: [{ componentType: TestComponent, component: {} }],
+    });
+    const componentRoot = fixture.root.querySelector('[data-role="components"]');
+    const section = componentRoot.children[0];
+    const header = section.children.find(
+        (child) => child.className === "inspector-component-header",
+    );
+    const heading = header.children.find((child) => child.tagName === "H3");
+    const toggle = heading.children[0];
+    const body = section.children.find(
+        (child) => child.className === "inspector-component-body",
+    );
+
+    assert.equal(toggle.className, "inspector-component-toggle");
+    assert.equal(toggle.getAttribute("aria-expanded"), "true");
+    assert.equal(toggle.getAttribute("aria-controls"), body.id);
+    assert.equal(body.hidden, false);
+    assert.equal(heading.textContent, TestComponent.name);
+
+    fixture.root.Dispatch("click", { target: toggle });
+
+    assert.equal(toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(body.hidden, true);
+});
+
+test("collapsed state survives a selection rebuild and a panel reload", (context) => {
+    let savedState = null;
+    const uiStateStore = {
+        Read(key, fallbackValue) {
+            assert.equal(key, "inspector.v1");
+            return savedState ?? fallbackValue;
+        },
+        Write(key, value) {
+            assert.equal(key, "inspector.v1");
+            savedState = value;
+        },
+    };
+    const components = [{ componentType: TestComponent, component: {} }];
+    const fixture = CreateFixture(context, { components, uiStateStore });
+
+    const getSection = (panelRoot) =>
+        panelRoot.querySelector('[data-role="components"]').children[0];
+    const getToggle = (section) =>
+        section.children.find(
+            (child) => child.className === "inspector-component-header",
+        ).children[0].children[0];
+    const getBody = (section) =>
+        section.children.find(
+            (child) => child.className === "inspector-component-body",
+        );
+
+    fixture.root.Dispatch("click", {
+        target: getToggle(getSection(fixture.root)),
+    });
+    fixture.selection.Current = { scene: fixture.scene, entityId: OTHER_ENTITY_ID };
+    fixture.panel._Refresh(true);
+
+    assert.equal(
+        getToggle(getSection(fixture.root)).getAttribute("aria-expanded"),
+        "false",
+    );
+    assert.equal(getBody(getSection(fixture.root)).hidden, true);
+    fixture.dispose();
+
+    const reloadedFixture = CreateFixture(context, { components, uiStateStore });
+    const reloadedSection = getSection(reloadedFixture.root);
+
+    assert.equal(getToggle(reloadedSection).getAttribute("aria-expanded"), "false");
+    assert.equal(getBody(reloadedSection).hidden, true);
+});
+
+test("collapsing a component section hides its body and saves state by type", (context) => {
+    const writes = [];
+    const fixture = CreateFixture(context, {
+        components: [{ componentType: TestComponent, component: {} }],
+        uiStateStore: {
+            Read: (_key, fallbackValue) => fallbackValue,
+            Write: (key, value) => writes.push({ key, value }),
+        },
+    });
+    const componentRoot = fixture.root.querySelector('[data-role="components"]');
+    const section = componentRoot.children[0];
+    const header = section.children.find(
+        (child) => child.className === "inspector-component-header",
+    );
+    const toggle = header.children[0].children[0];
+    const body = section.children.find(
+        (child) => child.className === "inspector-component-body",
+    );
+
+    fixture.root.Dispatch("click", { target: toggle });
+
+    assert.equal(toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(body.hidden, true);
+    assert.deepEqual(writes, [
+        {
+            key: "inspector.v1",
+            value: { collapsed: { TestComponent: true } },
+        },
+    ]);
+});
+
+test("component render errors expand and save their section", (context) => {
+    const writes = [];
+    const fixture = CreateFixture(context, {
+        components: [{ componentType: TestComponent, component: {} }],
+        uiStateStore: {
+            Read: (key) => {
+                assert.equal(key, "inspector.v1");
+                return { collapsed: { TestComponent: true } };
+            },
+            Write: (key, value) => writes.push({ key, value }),
+        },
+    });
+    fixture.componentCatalog.GetInspectorByType = () => ({
+        title: "Test Component",
+        render() {
+            throw new Error("field render failed");
+        },
+    });
+
+    fixture.panel._Refresh(true);
+
+    const componentRoot = fixture.root.querySelector('[data-role="components"]');
+    const section = componentRoot.children[0];
+    const header = section.children.find(
+        (child) => child.className === "inspector-component-header",
+    );
+    const toggle = header.children[0].children[0];
+    const body = section.children.find(
+        (child) => child.className === "inspector-component-body",
+    );
+    const error = section.children.find(
+        (child) => child.dataset.inspectorError === "render",
+    );
+
+    assert.equal(toggle.getAttribute("aria-expanded"), "true");
+    assert.equal(body.hidden, false);
+    assert.equal(error.getAttribute("role"), "alert");
+    assert.deepEqual(writes, [
+        { key: "inspector.v1", value: { collapsed: {} } },
+    ]);
+});
 
 test("inspector rebuilds only for scene, entity, revision changes or force", (context) => {
     const fixture = CreateFixture(context);
@@ -509,4 +767,76 @@ test("unknown authoring actions do nothing, including inherited names", async (c
         fixture.root.querySelector('[data-role="authoring-status"]').textContent,
         "",
     );
+});
+
+test("one number scrub creates one Inspector history entry", async (context) => {
+    const component = { value: 1 };
+    const fixture = CreateFixture(context, {
+        components: [{ componentType: TestComponent, component }],
+        inspectorDefinition: {
+            title: "Test Component",
+            fieldPrefix: "test.",
+            render(container, { component: renderedComponent }) {
+                CreateField(
+                    container,
+                    "Value",
+                    "test.value",
+                    renderedComponent.value,
+                );
+            },
+            capture: ({ component: currentComponent }) => currentComponent.value,
+            apply: ({ component: currentComponent, input }) => {
+                currentComponent.value = Number(input.value);
+            },
+            restore: ({ component: currentComponent, value }) => {
+                currentComponent.value = value;
+            },
+            equals: (left, right) => left === right,
+            sync: ({ component: currentComponent }) => ({
+                "test.value": currentComponent.value,
+            }),
+            getEditLabel: () => "Change test value",
+        },
+    });
+    const input = fixture.root.querySelector(
+        '[data-inspector-field="test.value"]',
+    );
+    const label = input.parentElement.children[0];
+    const inputChanges = [];
+    const rootChanges = [];
+    input.addEventListener("change", () => inputChanges.push(input.value));
+    fixture.root.addEventListener("change", () => rootChanges.push(true));
+
+    fixture.root.Dispatch("pointerdown", {
+        target: label,
+        button: 0,
+        pointerId: 2,
+        clientX: 10,
+    });
+    fixture.root.Dispatch("pointermove", {
+        target: label,
+        pointerId: 2,
+        clientX: 13,
+    });
+    assert.equal(input.value, "1.03");
+    fixture.panel._Refresh();
+    assert.equal(input.value, "1.03");
+    const historyEntry = WaitForUndoEntry(fixture.history);
+    fixture.root.Dispatch("pointerup", {
+        target: label,
+        pointerId: 2,
+        clientX: 13,
+    });
+
+    const didRecordHistory = await historyEntry;
+    assert.deepEqual(inputChanges, ["1.03"]);
+    assert.equal(rootChanges.length, 1);
+    assert.equal(component.value, 1.03);
+    const fieldError = fixture.root.querySelector('[data-error-for="test.value"]');
+    assert.equal(fieldError.textContent, "");
+    assert.equal(didRecordHistory, true);
+    assert.equal(fixture.history.UndoLabel, "Change test value");
+    assert.equal(await fixture.history.Undo(), true);
+    assert.equal(component.value, 1);
+    assert.equal(fixture.history.CanUndo, false);
 });

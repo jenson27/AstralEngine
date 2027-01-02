@@ -94,6 +94,7 @@ export function RegisterEditorPanels(editorShell) {
                 context.assetTracker,
                 context.physicsLayerSettings,
                 context.getInputActionNames ?? null,
+                context.uiStateStore,
             ),
     });
 }

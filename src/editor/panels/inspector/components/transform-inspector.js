@@ -28,6 +28,7 @@ function Render(container, { component }) {
         component.rotation.ToArray(),
         "transform.rotation",
         (value) => RemoveFloatNoise(RadiansToDegrees(value)),
+        0.5,
     );
     CreateVectorFields(container, "Scale", component.scale.ToArray(), "transform.scale");
 }

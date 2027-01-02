@@ -26,6 +26,7 @@ The transform gizmo provides Move, Rotate, and Scale tools for the selected enti
 
 ## Tools and shortcuts
 
+- The Move, Rotate, and Scale controls are icon buttons. Their accessible names and the W, E, and R shortcuts stay the same.
 - The Move, Rotate, and Scale buttons select their tool and expose the current choice through `aria-pressed`; the buttons are disabled outside Edit mode
 - `W` selects Move, `E` selects Rotate, and `R` selects Scale when Edit mode is active, the canvas has focus, the key is not repeated, no Ctrl, Meta, or Alt modifier is held, and no camera or gizmo drag is active
 - The shortcut handler prevents the key's default action only when those conditions pass

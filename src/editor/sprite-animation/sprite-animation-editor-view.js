@@ -330,8 +330,10 @@ export class SpriteAnimationEditorView {
                 option.selected = clipName === name;
                 select.append(option);
             }
-            const remove = CreateButton("remove-event", "×", "sprite-animation-icon-button");
+            const remove = CreateButton("remove-event", "", "sprite-animation-icon-button");
+            remove.dataset.icon = "close";
             remove.setAttribute("aria-label", `Remove ${eventName} event mapping`);
+            remove.title = `Remove ${eventName} event mapping`;
             controls.append(select, remove);
             row.append(prompt, controls);
             section.append(row);

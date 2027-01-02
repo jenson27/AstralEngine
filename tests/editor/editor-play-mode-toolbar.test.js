@@ -75,7 +75,11 @@ function CreateObservable(value) {
     return value;
 }
 
-function CreateHarness(state = PlayModeState.Edit, documentKind = "scene") {
+function CreateHarness(
+    state = PlayModeState.Edit,
+    documentKind = "scene",
+    includePlayStateLabel = true,
+) {
     let currentState = state;
     const calls = [];
     const playMode = CreateObservable({
@@ -123,10 +127,19 @@ function CreateHarness(state = PlayModeState.Edit, documentKind = "scene") {
         ]),
     );
     const status = new FakeElement({ role: "editor-document-status" });
+    const playStateLabel = includePlayStateLabel
+        ? new FakeElement({ role: "play-state" })
+        : null;
     documentWorkspace.ShowStatusMessage = (message) => {
         status.textContent = message;
     };
-    rootElement.append(buttons.play, buttons.pause, buttons.restart, status);
+    rootElement.append(
+        buttons.play,
+        buttons.pause,
+        buttons.restart,
+        ...(playStateLabel ? [playStateLabel] : []),
+        status,
+    );
     const canvas = new FakeElement();
     const toolbar = new EditorPlayModeToolbar({
         rootElement,
@@ -145,6 +158,7 @@ function CreateHarness(state = PlayModeState.Edit, documentKind = "scene") {
         commandHistory,
         documentWorkspace,
         playMode,
+        playStateLabel,
         rootElement,
         sceneWorkspace,
         status,
@@ -169,13 +183,24 @@ test("renders the correct controls in every play mode state", () => {
         const isPaused = state === PlayModeState.Paused;
 
         assert.equal(harness.rootElement.dataset.playState, state);
-        assert.equal(play.textContent, isActive ? "■" : "▶");
+        assert.equal(
+            harness.playStateLabel.textContent,
+            {
+                [PlayModeState.Edit]: "Editing",
+                [PlayModeState.Starting]: "Starting",
+                [PlayModeState.Playing]: "Playing",
+                [PlayModeState.Paused]: "Paused",
+            }[state],
+        );
+        assert.equal(play.dataset.icon, isActive ? "stop" : "play");
+        assert.equal(play.textContent, "");
         assert.equal(play.title, isActive ? "Stop" : "Play");
         assert.equal(play.getAttribute("aria-label"), isActive ? "Stop" : "Play");
         assert.equal(play.getAttribute("aria-pressed"), String(isActive));
         assert.equal(play.disabled, isStarting);
 
-        assert.equal(pause.textContent, "⏸");
+        assert.equal(pause.dataset.icon, "pause");
+        assert.equal(pause.textContent, "");
         assert.equal(pause.title, isPaused ? "Resume" : "Pause");
         assert.equal(
             pause.getAttribute("aria-label"),
@@ -184,12 +209,21 @@ test("renders the correct controls in every play mode state", () => {
         assert.equal(pause.getAttribute("aria-pressed"), String(isPaused));
         assert.equal(pause.disabled, !isActive || isStarting);
 
-        assert.equal(restart.textContent, "↻");
+        assert.equal(restart.dataset.icon, "restart");
+        assert.equal(restart.textContent, "");
         assert.equal(restart.title, "Restart");
         assert.equal(restart.getAttribute("aria-label"), "Restart");
         assert.equal(restart.disabled, !isActive || isStarting);
         harness.toolbar.Dispose();
     }
+});
+
+test("renders when the play-state label is missing", () => {
+    const harness = CreateHarness(PlayModeState.Starting, "scene", false);
+
+    assert.doesNotThrow(() => harness.playMode.SetState(PlayModeState.Playing));
+    assert.equal(harness.rootElement.dataset.playState, PlayModeState.Playing);
+    harness.toolbar.Dispose();
 });
 
 test("rerenders when play mode, active document, or editor work changes", () => {

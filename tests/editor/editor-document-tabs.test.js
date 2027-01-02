@@ -198,3 +198,32 @@ test("renders tab labels, dirty state, and keyboard selection", (context) => {
     assert.equal(defaultPrevented, true);
     assert.equal(secondTab.isFocused, true);
 });
+
+
+test("renders close buttons with the close icon", (context) => {
+    InstallFakeDom(context);
+    const root = new FakeElement("nav");
+    const tabs = new EditorDocumentTabs(root, {
+        onSelect() {},
+        onClose() {},
+    });
+    context.after(() => tabs.Dispose());
+
+    tabs.Render({
+        documents: [
+            {
+                id: "scene-1",
+                title: "scene.json",
+                relativePath: "scene.json",
+                isDirty: false,
+            },
+        ],
+        activeDocumentId: "scene-1",
+    });
+
+    const close = root.children[0].children[1];
+    assert.equal(close.dataset.icon, "close");
+    assert.equal(close.textContent, "");
+    assert.equal(close.getAttribute("aria-label"), "Close scene.json");
+    assert.equal(close.title, "Close scene.json");
+});

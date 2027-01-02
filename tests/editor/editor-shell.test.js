@@ -163,26 +163,34 @@ function InstallFakeDom(testContext) {
     return { fakeWindow };
 }
 
-function CreateEditorShell() {
+function CreateEditorShell(uiStateStore = null) {
     const root = new FakeElement("main");
     const workspace = new FakeElement("div");
     const leftDock = new FakeElement("aside");
+    const rightDock = new FakeElement("aside");
     const bottomDock = new FakeElement("section");
     const tabs = new FakeElement("nav");
+    const rightTabs = new FakeElement("nav");
     const leftSplitter = new FakeElement("div");
+    const rightSplitter = new FakeElement("div");
     const bottomSplitter = new FakeElement("div");
     leftSplitter.dataset.editorSplitter = "left";
+    rightSplitter.dataset.editorSplitter = "right";
     bottomSplitter.dataset.editorSplitter = "bottom";
     const toolbar = new FakeElement("header");
     leftDock.rect.width = 272;
+    rightDock.rect.width = 320;
     bottomDock.rect.height = 320;
     toolbar.rect.height = 44;
     const elements = new Map([
         [".editor-workspace", workspace],
         ['[data-editor-dock="left"]', leftDock],
+        ['[data-editor-dock="right"]', rightDock],
         ['[data-editor-dock="bottom"]', new FakeElement("div")],
         ['[data-editor-dock-tabs="bottom"]', tabs],
+        ['[data-editor-dock-tabs="right"]', rightTabs],
         ['[data-editor-splitter="left"]', leftSplitter],
+        ['[data-editor-splitter="right"]', rightSplitter],
         ['[data-editor-splitter="bottom"]', bottomSplitter],
         [".editor-bottom-dock", bottomDock],
         [".editor-toolbar", toolbar],
@@ -190,16 +198,18 @@ function CreateEditorShell() {
     root.querySelector = (selector) => elements.get(selector) ?? null;
 
     return {
-        shell: new EditorShell(root),
+        shell: new EditorShell(root, { uiStateStore }),
         elements: {
+            root,
             workspace,
             tabs,
+            rightTabs,
             leftSplitter,
         },
     };
 }
 
-test("editor shell switches tabs and supports keyboard dock resizing", (context) => {
+test("editor shell works without a state store, switches tabs and supports keyboard dock resizing", (context) => {
     InstallFakeDom(context);
     const { shell, elements } = CreateEditorShell();
     const disposed = [];
@@ -235,6 +245,88 @@ test("editor shell switches tabs and supports keyboard dock resizing", (context)
 
     shell.Dispose();
     assert.deepEqual(disposed, ["profiler", "console"]);
+});
+
+test("editor shell restores registered saved tabs and ignores unknown IDs", (context) => {
+    InstallFakeDom(context);
+    const savedState = {
+        dockSizes: { left: 360, right: 336, bottom: 288 },
+        activeTabs: { bottom: "profiler", right: "unknown-panel" },
+    };
+    const { shell, elements } = CreateEditorShell({
+        Read: (key) => {
+            assert.equal(key, "layout.v1");
+            return savedState;
+        },
+        Write() {},
+    });
+
+    shell.RegisterPanel("console", {
+        title: "Console",
+        create: () => ({ Dispose() {} }),
+    });
+    shell.RegisterPanel("profiler", {
+        title: "Profiler",
+        create: () => ({ Dispose() {} }),
+    });
+    shell.RegisterPanel("inspector", {
+        title: "Inspector",
+        dock: "right",
+        create: () => ({ Dispose() {} }),
+    });
+    shell.RegisterPanel("hierarchy", {
+        title: "Hierarchy",
+        dock: "right",
+        create: () => ({ Dispose() {} }),
+    });
+
+    shell.Mount();
+
+    assert.equal(elements.tabs.children[1].getAttribute("aria-selected"), "true");
+    assert.equal(elements.rightTabs.children[0].getAttribute("aria-selected"), "true");
+    assert.equal(elements.rightTabs.children[1].getAttribute("aria-selected"), "false");
+    assert.equal(elements.workspace.styleValues.get("--editor-left-dock-width"), "360px");
+    assert.equal(elements.root.styleValues.get("--editor-right-dock-width"), "336px");
+    assert.equal(elements.root.styleValues.get("--editor-bottom-dock-height"), "288px");
+
+    shell.Dispose();
+});
+
+test("editor shell writes the active tabs and dock sizes when a tab changes", (context) => {
+    InstallFakeDom(context);
+    const writes = [];
+    const { shell, elements } = CreateEditorShell({
+        Read: (_key, fallbackValue) => fallbackValue,
+        Write: (key, value) => writes.push({ key, value }),
+    });
+
+    shell.RegisterPanel("console", {
+        title: "Console",
+        create: () => ({ Dispose() {} }),
+    });
+    shell.RegisterPanel("profiler", {
+        title: "Profiler",
+        create: () => ({ Dispose() {} }),
+    });
+    shell.RegisterPanel("inspector", {
+        title: "Inspector",
+        dock: "right",
+        create: () => ({ Dispose() {} }),
+    });
+    shell.Mount();
+    elements.tabs.Dispatch("click", { target: elements.tabs.children[1] });
+
+    assert.deepEqual(writes, [
+        {
+            key: "layout.v1",
+            value: {
+                dockSizes: { left: 272, right: 320, bottom: 320 },
+                activeTabs: { bottom: "profiler", right: "inspector" },
+            },
+        },
+    ]);
+
+    shell.Dispose();
 });
 
 test("editor shell completes a tab switch when a lifecycle hook throws", (context) => {

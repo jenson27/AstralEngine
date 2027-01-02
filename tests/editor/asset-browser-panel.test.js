@@ -339,6 +339,10 @@ test("panel shows a fallback when an image preview fails", async (context) => {
 
     await panel.Refresh();
     const entryButton = entryList.children[0].children[0];
+    const entryIcon = entryButton.children[0];
+    entryIcon.children[0].Dispatch("error");
+    assert.equal(entryIcon.dataset.icon, "image");
+    assert.equal(entryIcon.textContent, "");
     entryList.Dispatch("click", { target: entryButton });
 
     const preview = FindByClass(details, "asset-browser-preview");
@@ -351,6 +355,10 @@ test("panel shows a fallback when an image preview fails", async (context) => {
     assert.equal(
         FindByClass(preview, "asset-browser-preview-icon").textContent,
         "Image preview unavailable.",
+    );
+    assert.equal(
+        FindByClass(preview, "asset-browser-preview-icon").dataset.icon,
+        "image",
     );
 });
 
@@ -626,4 +634,56 @@ test("placing a prefab shows its result message and status state", async (contex
         "prefabs/crate.prefab.json",
         "prefabs/crate.prefab.json",
     ]);
+});
+
+
+test("panel uses SVG icons for directories and non-image assets", async (context) => {
+    InstallFakeDom(context);
+    const entries = [
+        {
+            name: "audio",
+            relativePath: "audio",
+            kind: "directory",
+            type: "folder",
+            sizeBytes: 0,
+        },
+        {
+            name: "theme.ogg",
+            relativePath: "theme.ogg",
+            kind: "file",
+            type: "audio",
+            sizeBytes: 10,
+        },
+    ];
+    const root = new FakeElement();
+    const panel = new AssetBrowserPanel(root, {
+        fetcher: async () => CreateAssetResponse(entries),
+    });
+    context.after(() => panel.Dispose());
+    const { details, entryList, typeSelect } = GetPanelElements(root);
+    typeSelect.value = "all";
+
+    await panel.Refresh();
+
+    const directoryButton = entryList.children
+        .map((item) => item.children[0])
+        .find((button) => button.dataset.assetKind === "directory");
+    const directoryIcon = directoryButton.children[0];
+    assert.equal(directoryIcon.className, "asset-browser-entry-icon");
+    assert.equal(directoryIcon.dataset.icon, "folder");
+    assert.equal(directoryIcon.textContent, "");
+    assert.equal(directoryIcon.children.length, 0);
+
+    const audioButton = entryList.children
+        .map((item) => item.children[0])
+        .find((button) => button.dataset.assetType === "audio");
+    const audioIcon = audioButton.children[0];
+    assert.equal(audioIcon.className, "asset-browser-entry-icon");
+    assert.equal(audioIcon.dataset.icon, "audio");
+    assert.equal(audioIcon.textContent, "");
+
+    entryList.Dispatch("click", { target: audioButton });
+    const previewIcon = FindByClass(details, "asset-browser-preview-icon");
+    assert.equal(previewIcon.dataset.icon, "audio");
+    assert.equal(previewIcon.textContent, "AUDIO");
 });

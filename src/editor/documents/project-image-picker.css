@@ -2,102 +2,171 @@
     width: min(58rem, calc(100vw - 2rem));
     max-height: min(80dvh, 52rem);
     overflow: hidden;
-    border: 1px solid #455266;
-    border-radius: 0.6rem;
-    padding: 1rem;
-    color: #e8eaf0;
-    background: #171c24;
+    border: 1px solid var(--editor-line-2);
+    border-radius: var(--editor-radius-3);
+    padding: var(--editor-space-4);
+    color: var(--editor-text-1);
+    background: var(--editor-surface-3);
+    font-family: var(--editor-font-ui);
+    font-size: var(--editor-type-sm);
+    line-height: 1.4;
 }
 
 .project-image-picker::backdrop {
-    background: rgb(0 0 0 / 65%);
+    background: var(--editor-backdrop);
 }
 
 .project-image-picker-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 0.85rem;
+    gap: var(--editor-space-2);
+    margin-bottom: var(--editor-space-3);
 }
 
 .project-image-picker-header h2 {
     margin: 0;
-    font-size: 1rem;
+    font-size: var(--editor-type-lg);
+    font-weight: 600;
 }
 
 .project-image-picker input,
 .project-image-picker button {
-    border: 1px solid #455266;
-    border-radius: 0.3rem;
-    padding: 0.5rem 0.65rem;
-    color: #e8eaf0;
-    background: #10141a;
+    box-sizing: border-box;
+    min-width: 0;
+    height: var(--editor-control-height);
+    border: 1px solid var(--editor-line-2);
+    border-radius: var(--editor-radius-1);
+    padding-inline: var(--editor-space-2);
+    color: var(--editor-text-1);
     font: inherit;
 }
 
+.project-image-picker input {
+    background: var(--editor-surface-input);
+}
+
 .project-image-picker button {
-    background: #252e3b;
+    background: var(--editor-surface-3);
     cursor: pointer;
 }
 
-.project-image-picker button:hover,
+.project-image-picker button:hover:not(:disabled) {
+    border-color: var(--editor-line-3);
+    background: var(--editor-surface-hover);
+}
+
+.project-image-picker button:active:not(:disabled) {
+    background: var(--editor-surface-pressed);
+}
+
+.project-image-picker input:focus-visible,
 .project-image-picker button:focus-visible {
-    border-color: #72b7ff;
+    border-color: var(--editor-accent);
+    outline: 1px solid var(--editor-accent);
+    outline-offset: 1px;
+}
+
+.project-image-picker button:disabled,
+.project-image-picker input:disabled {
+    border-color: var(--editor-line-1);
+    background: var(--editor-surface-1);
+    color: var(--editor-text-3);
+    cursor: default;
 }
 
 .project-image-picker > input {
     width: 100%;
-    margin-bottom: 0.65rem;
+    margin-bottom: var(--editor-space-2);
 }
 
 .project-image-picker-status {
     display: block;
-    min-height: 1.4rem;
-    margin-bottom: 0.6rem;
-    color: #aab7c8;
-    font-size: 0.85rem;
+    min-height: var(--editor-row-height);
+    margin-bottom: var(--editor-space-2);
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-sm);
 }
 
 .project-image-picker-entries {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-    gap: 0.6rem;
+    gap: var(--editor-space-2);
     max-height: 60dvh;
     overflow: auto;
-    padding: 0.1rem;
+    padding: var(--editor-space-1);
 }
 
 .project-image-picker-entry {
+    position: relative;
     display: grid;
     grid-template-rows: 7rem auto;
-    gap: 0.4rem;
+    gap: var(--editor-space-1);
     min-width: 0;
+    border: 1px solid var(--editor-line-1);
+    border-radius: var(--editor-radius-1);
+    padding: var(--editor-space-1);
+    background: var(--editor-surface-1);
+    color: var(--editor-text-1);
+    font: inherit;
     text-align: left;
+    cursor: pointer;
+    transition:
+        background-color var(--editor-duration) var(--editor-ease),
+        border-color var(--editor-duration) var(--editor-ease);
+}
+
+.project-image-picker-entry::before {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 2px;
+    background: transparent;
+    content: "";
+}
+
+.project-image-picker-entry:hover:not([aria-pressed="true"]) {
+    border-color: var(--editor-line-2);
+    background: var(--editor-surface-hover);
 }
 
 .project-image-picker-entry[aria-pressed="true"] {
-    border-color: #72b7ff;
-    box-shadow: 0 0 0 1px #72b7ff;
+    border-color: var(--editor-accent);
+    background: var(--editor-accent-wash);
+}
+
+.project-image-picker-entry[aria-pressed="true"]::before {
+    background: var(--editor-accent);
+}
+
+.project-image-picker-entry:focus-visible {
+    outline: 2px solid var(--editor-accent);
+    outline-offset: -2px;
 }
 
 .project-image-picker-entry img {
     width: 100%;
     height: 7rem;
     object-fit: contain;
-    background-color: #252b35;
-    background-image: linear-gradient(45deg, #313844 25%, transparent 25%),
-        linear-gradient(-45deg, #313844 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, #313844 75%),
-        linear-gradient(-45deg, transparent 75%, #313844 75%);
-    background-size: 1rem 1rem;
-    background-position: 0 0, 0 0.5rem, 0.5rem -0.5rem, -0.5rem 0;
+    background-color: var(--editor-surface-1);
+    background-image:
+        linear-gradient(45deg, var(--editor-surface-2) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--editor-surface-2) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--editor-surface-2) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--editor-surface-2) 75%);
+    background-size: var(--editor-space-4) var(--editor-space-4);
+    background-position:
+        0 0,
+        0 var(--editor-space-2),
+        var(--editor-space-2) calc(var(--editor-space-2) * -1),
+        calc(var(--editor-space-2) * -1) 0;
 }
 
 .project-image-picker-entry span {
+    min-width: 0;
     overflow: hidden;
-    color: #c8d2e0;
-    font-size: 0.76rem;
+    color: var(--editor-text-2);
+    font-size: var(--editor-type-xs);
     text-overflow: ellipsis;
     white-space: nowrap;
 }

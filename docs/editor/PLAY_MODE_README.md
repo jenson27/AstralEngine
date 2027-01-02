@@ -61,9 +61,13 @@ The authored session remains owned by the scene document. Play-time changes belo
 
 The controller keeps the selected entity across Play, Restart, and Stop when that entity exists in the new scene.
 
-## Tint and canvas focus
+## Cue light and canvas focus
 
-The editor adds a blue tint while Playing and an amber tint while Paused. The tint is removed in Edit mode.
+The toolbar uses `output[data-role="play-state"]` for the state word and a lamp. The viewport frame shows the active play state.
+
+In Edit mode, the output reads `Editing` and the lamp is an outline. Starting uses a blinking green lamp and reads `Starting`. Playing uses a solid green lamp and a green viewport frame. Paused uses a solid pale lamp and a pale viewport frame.
+
+Reduced motion stops the lamp animation. The Starting lamp uses a dim solid green.
 
 Successful Play and Restart focus the game canvas. This lets the canvas receive gameplay keys without requiring another click.
 

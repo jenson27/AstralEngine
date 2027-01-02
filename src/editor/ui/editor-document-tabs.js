@@ -93,7 +93,8 @@ export class EditorDocumentTabs {
         const close = CreateElement("button", "editor-document-tab-close");
         close.type = "button";
         close.dataset.documentClose = document.id;
-        close.textContent = "×";
+        close.dataset.icon = "close";
+        close.textContent = "";
         close.setAttribute("aria-label", `Close ${title.textContent}`);
         close.title = `Close ${title.textContent}`;
         item.append(tab, close);

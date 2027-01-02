@@ -231,13 +231,22 @@ export class SpriteAnimationTimelineActionController {
     }
 
     HandleDragOver(event) {
-        if (event.target.closest("[data-step-index]")) {
-            event.preventDefault();
+        const target = event.target.closest(".sprite-animation-frame");
+        this._ClearDropTarget(target);
+        if (!target) {
+            return;
         }
+        event.preventDefault();
+        target.dataset.dropTarget = "true";
+    }
+
+    HandleDragEnd() {
+        this._ClearDropTarget();
     }
 
     HandleDrop(event) {
-        const target = event.target.closest("[data-step-index]");
+        const target = event.target.closest(".sprite-animation-frame");
+        this._ClearDropTarget();
         if (!target || !this._activeDocument) {
             return;
         }
@@ -266,6 +275,16 @@ export class SpriteAnimationTimelineActionController {
             this._onRender();
         } catch (error) {
             this._handleError(error);
+        }
+    }
+
+    _ClearDropTarget(exceptTarget = null) {
+        for (const frame of this._root.querySelectorAll(
+            '.sprite-animation-frame[data-drop-target="true"]',
+        )) {
+            if (frame !== exceptTarget) {
+                delete frame.dataset.dropTarget;
+            }
         }
     }
 

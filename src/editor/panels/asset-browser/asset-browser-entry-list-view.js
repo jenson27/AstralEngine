@@ -3,7 +3,7 @@ import {
     ASSET_FILE_TYPE_OPTIONS,
     FilterAssetEntries,
     FormatAssetFileSize,
-    GetAssetFileTypeLabel,
+    GetAssetIconName,
     GetAssetFileUrl,
 } from "./asset-browser-model.js";
 
@@ -251,7 +251,8 @@ export class AssetBrowserEntryListView {
         icon.setAttribute("aria-hidden", "true");
         icon.dataset.assetKind = entry.kind;
         if (entry.kind === "directory") {
-            icon.append(CreateElement("span", "asset-browser-folder-icon"));
+            icon.dataset.icon = GetAssetIconName(entry);
+            icon.textContent = "";
         } else if (entry.type === "image") {
             const image = document.createElement("img");
             image.alt = "";
@@ -259,12 +260,14 @@ export class AssetBrowserEntryListView {
             image.decoding = "async";
             image.addEventListener("error", () => {
                 image.remove();
-                icon.textContent = GetAssetFileTypeLabel(entry.type).toUpperCase();
+                icon.dataset.icon = GetAssetIconName(entry);
+                icon.textContent = "";
             }, { once: true });
             image.src = GetAssetFileUrl(entry.relativePath);
             icon.append(image);
         } else {
-            icon.textContent = GetAssetFileTypeLabel(entry.type).toUpperCase();
+            icon.dataset.icon = GetAssetIconName(entry);
+            icon.textContent = "";
         }
         return icon;
     }

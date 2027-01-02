@@ -35,8 +35,8 @@ function DrawCheckerboard(context, width, height, checkerSize) {
     for (let y = 0; y < height; y += checkerSize) {
         for (let x = 0; x < width; x += checkerSize) {
             context.fillStyle = ((x / checkerSize + y / checkerSize) % 2) < 1
-                ? "#252b34"
-                : "#1a1f27";
+                ? "#262628"
+                : "#1b1b1d";
             context.fillRect(x, y, checkerSize, checkerSize);
         }
     }

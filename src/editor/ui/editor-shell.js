@@ -7,7 +7,7 @@ function RequireNonEmptyString(value, name) {
 }
 
 export class EditorShell {
-    constructor(rootElement) {
+    constructor(rootElement, { uiStateStore = null } = {}) {
         if (!(rootElement instanceof HTMLElement)) {
             throw new TypeError("EditorShell requires a root element.");
         }
@@ -56,12 +56,9 @@ export class EditorShell {
                 this._dockTabs.set("right", rightDockTabs);
             }
         }
-        this._dockResizer = new EditorDockResizeController({
-            rootElement: this._root,
-            workspaceElement: this._workspace,
-            docks: this._docks,
-            splitters: this._splitters,
-        });
+        this._uiStateStore = uiStateStore;
+        this._dockResizer = null;
+        this._layoutState = { dockSizes: {}, activeTabs: {} };
         this._activePanelIds = new Map();
         this._panelDefinitions = [];
         this._panelIds = new Set();
@@ -154,6 +151,7 @@ export class EditorShell {
 
         if (isActive && isTabbedPanel) {
             this._activePanelIds.set(definition.dock, definition.id);
+            this._layoutState.activeTabs[definition.dock] ??= definition.id;
         }
 
         panelElement.hidden = !isActive;
@@ -197,11 +195,28 @@ export class EditorShell {
         this._isMounted = true;
 
         try {
+            this._ReadUiState();
+            this._dockResizer = new EditorDockResizeController({
+                rootElement: this._root,
+                workspaceElement: this._workspace,
+                docks: this._docks,
+                splitters: this._splitters,
+                initialSizes: this._layoutState.dockSizes,
+                onResizeEnd: (sizes) => {
+                    this._layoutState.dockSizes = sizes;
+                    this._WriteUiState();
+                },
+            });
             this._dockResizer.Mount();
+            this._layoutState.dockSizes = this._dockResizer.GetDockSizes();
             this._AttachDockTabListeners("addEventListener");
 
             for (const definition of this._panelDefinitions) {
                 this._MountPanel(definition, context);
+            }
+
+            for (const panelId of Object.values(this._layoutState.activeTabs)) {
+                this._SetActivePanel(panelId);
             }
         } catch (error) {
             try {
@@ -215,7 +230,7 @@ export class EditorShell {
     }
 
     Dispose() {
-        this._dockResizer.Dispose();
+        this._dockResizer?.Dispose();
         this._AttachDockTabListeners("removeEventListener");
         let disposeError = null;
 
@@ -360,6 +375,8 @@ export class EditorShell {
         this._activePanelIds.set(dockName, panelId);
         this._UpdateDockPanelVisibility(panelId, dockName);
         this._UpdateDockTabSelection(panelId, dockName);
+        this._layoutState.activeTabs[dockName] = panelId;
+        this._WriteUiState();
 
         try {
             mountedPanel.instance.OnShow?.();
@@ -370,6 +387,45 @@ export class EditorShell {
         if (lifecycleError) {
             throw lifecycleError;
         }
+    }
+
+    _ReadUiState() {
+        const savedState = this._uiStateStore?.Read("layout.v1", null);
+
+        if (
+            !savedState ||
+            typeof savedState !== "object" ||
+            Array.isArray(savedState)
+        ) {
+            return;
+        }
+
+        for (const dockName of this._docks.keys()) {
+            const size = savedState.dockSizes?.[dockName];
+
+            if (Number.isFinite(size)) {
+                this._layoutState.dockSizes[dockName] = size;
+            }
+        }
+
+        for (const dockName of this._dockTabs.keys()) {
+            const panelId = savedState.activeTabs?.[dockName];
+            const panelIsRegistered = this._panelDefinitions.some(
+                (definition) =>
+                    definition.id === panelId && definition.dock === dockName,
+            );
+
+            if (panelIsRegistered) {
+                this._layoutState.activeTabs[dockName] = panelId;
+            }
+        }
+    }
+
+    _WriteUiState() {
+        this._uiStateStore?.Write("layout.v1", {
+            dockSizes: { ...this._layoutState.dockSizes },
+            activeTabs: { ...this._layoutState.activeTabs },
+        });
     }
 
     _UpdateDockPanelVisibility(panelId, dockName) {

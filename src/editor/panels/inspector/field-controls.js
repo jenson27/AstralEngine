@@ -76,6 +76,7 @@ export function CreateVectorFields(
     values,
     fieldName,
     formatValue = (value) => value,
+    scrubStep = null,
 ) {
     // values is a plain array of three numbers.
     const group = CreateElement("fieldset", "inspector-vector");
@@ -84,12 +85,15 @@ export function CreateVectorFields(
     group.append(legend);
 
     for (let axis = 0; axis < 3; axis += 1) {
-        CreateField(
+        const input = CreateField(
             group,
             ["X", "Y", "Z"][axis],
             `${fieldName}.${axis}`,
             formatValue(values[axis]),
         );
+        if (scrubStep !== null) {
+            input.dataset.inspectorScrubStep = String(scrubStep);
+        }
     }
 
     container.append(group);
