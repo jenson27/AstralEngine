@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { AstralLogger } from "../../src/diagnostics/logger.js";
 import { CreateBrowserAudioRuntime } from "../../src/browser/browser-audio-runtime.js";
-import { FakeAudioContext } from "./fakes/fake-web-audio.js";
+import {
+    CreateFakeAudioBuffer,
+    FakeAudioContext,
+} from "./fakes/fake-web-audio.js";
 
 class FakeEventTarget {
     constructor() {
@@ -63,6 +66,186 @@ class PendingAudioContext extends SuspendedAudioContext {
         });
     }
 }
+
+test("SetPaused validates its input and ignores calls after disposal", async () => {
+    let suspendCount = 0;
+    const runtime = CreateBrowserAudioRuntime({
+        AudioContextClass: class extends FakeAudioContext {
+            async suspend() {
+                suspendCount += 1;
+                return super.suspend();
+            }
+        },
+        gestureTarget: new FakeEventTarget(),
+    });
+
+    assert.throws(
+        () => runtime.SetPaused("true"),
+        {
+            name: "TypeError",
+            message: "Browser audio runtime paused state must be a boolean.",
+        },
+    );
+
+    await runtime.Dispose();
+    runtime.SetPaused(true);
+
+    assert.equal(suspendCount, 0);
+});
+
+test("SetPaused suspends and resumes a running context once", async () => {
+    class CountingAudioContext extends FakeAudioContext {
+        constructor() {
+            super();
+            this.SuspendCount = 0;
+            this.ResumeCount = 0;
+        }
+
+        async suspend() {
+            this.SuspendCount += 1;
+            return super.suspend();
+        }
+
+        async resume() {
+            this.ResumeCount += 1;
+            return super.resume();
+        }
+    }
+
+    const runtime = CreateBrowserAudioRuntime({
+        AudioContextClass: CountingAudioContext,
+        gestureTarget: new FakeEventTarget(),
+    });
+
+    try {
+        runtime.SetPaused(true);
+        runtime.SetPaused(true);
+        assert.equal(runtime.Context.SuspendCount, 1);
+
+        runtime.SetPaused(false);
+        runtime.SetPaused(false);
+        assert.equal(runtime.Context.ResumeCount, 1);
+    } finally {
+        await runtime.Dispose();
+    }
+});
+
+test("SetPaused leaves a context suspended by autoplay locked", async () => {
+    class LockedAudioContext extends FakeAudioContext {
+        constructor() {
+            super({ state: "suspended" });
+            this.SuspendCount = 0;
+            this.ResumeCount = 0;
+        }
+
+        async suspend() {
+            this.SuspendCount += 1;
+            return super.suspend();
+        }
+
+        async resume() {
+            this.ResumeCount += 1;
+            return super.resume();
+        }
+    }
+
+    const runtime = CreateBrowserAudioRuntime({
+        AudioContextClass: LockedAudioContext,
+        gestureTarget: new FakeEventTarget(),
+    });
+
+    try {
+        runtime.SetPaused(true);
+        runtime.SetPaused(false);
+
+        assert.equal(runtime.Context.SuspendCount, 0);
+        assert.equal(runtime.Context.ResumeCount, 0);
+        assert.equal(runtime.Context.state, "suspended");
+    } finally {
+        await runtime.Dispose();
+    }
+});
+
+test("paused playback ignores gestures until it is unpaused", async () => {
+    class LockedAudioContext extends FakeAudioContext {
+        constructor() {
+            super({ state: "suspended" });
+            this.ResumeCount = 0;
+        }
+
+        async resume() {
+            this.ResumeCount += 1;
+            return super.resume();
+        }
+    }
+
+    const gestureTarget = new FakeEventTarget();
+    const runtime = CreateBrowserAudioRuntime({
+        AudioContextClass: LockedAudioContext,
+        gestureTarget,
+    });
+
+    try {
+        runtime.SetPaused(true);
+        gestureTarget.Dispatch("pointerdown");
+
+        assert.equal(runtime.Context.ResumeCount, 0);
+        assert.equal(
+            runtime.Mixer.Play({ buffer: CreateFakeAudioBuffer() }),
+            null,
+        );
+
+        runtime.SetPaused(false);
+        gestureTarget.Dispatch("pointerdown");
+        assert.equal(runtime.Context.ResumeCount, 1);
+    } finally {
+        await runtime.Dispose();
+    }
+});
+
+test("logs failures when pausing or resuming after pause", async () => {
+    const suspendError = new Error("suspend failed");
+    const resumeError = new Error("resume failed");
+    const loggerEntries = [];
+    const originalWarn = AstralLogger.Warn;
+    AstralLogger.Warn = (message, details) => {
+        loggerEntries.push({ message, details });
+    };
+
+    class FailingPauseAudioContext extends FakeAudioContext {
+        async suspend() {
+            throw suspendError;
+        }
+
+        async resume() {
+            throw resumeError;
+        }
+    }
+
+    const runtime = CreateBrowserAudioRuntime({
+        AudioContextClass: FailingPauseAudioContext,
+        gestureTarget: new FakeEventTarget(),
+    });
+
+    try {
+        runtime.SetPaused(true);
+        runtime.SetPaused(false);
+        await new Promise((resolve) => setImmediate(resolve));
+
+        assert.deepEqual(
+            loggerEntries.map(({ message }) => message),
+            [
+                "Could not suspend the Web Audio context.",
+                "Could not resume the Web Audio context after pause.",
+            ],
+        );
+        assert.strictEqual(loggerEntries[0].details, suspendError);
+        assert.strictEqual(loggerEntries[1].details, resumeError);
+    } finally {
+        await runtime.Dispose();
+        AstralLogger.Warn = originalWarn;
+    }
+});
 
 test("a pending resume permits one-shots only during the grace window", async () => {
     const gestureTarget = new FakeEventTarget();

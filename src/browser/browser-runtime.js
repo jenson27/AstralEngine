@@ -40,7 +40,8 @@ function HasValidAudioRuntime(modules) {
     return (
         modules.audioRuntime === undefined ||
         modules.audioRuntime === null ||
-        typeof modules.audioRuntime.Dispose === "function"
+        (typeof modules.audioRuntime.Dispose === "function" &&
+            typeof modules.audioRuntime.SetPaused === "function")
     );
 }
 
@@ -219,6 +220,7 @@ export class BrowserRuntime {
                 this._renderer.SetSceneGridCellSize(cellSize),
             SetTransformGizmoSource: (source) =>
                 this._renderer.SetTransformGizmoSource(source),
+            SetAudioPaused: (paused) => this._audioRuntime?.SetPaused(paused),
         });
     }
 
@@ -392,7 +394,7 @@ export class BrowserRuntime {
         }
         if (!HasValidAudioRuntime(modules)) {
             throw new TypeError(
-                "Runtime modules audio runtime must provide Dispose().",
+                "Runtime modules audio runtime must provide Dispose() and SetPaused().",
             );
         }
 

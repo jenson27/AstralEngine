@@ -17,7 +17,7 @@ The audio system loads audio assets and plays them through the browser Web Audio
 | `AudioSource.SetAudioHandle()` / `SetSettings()` | Sets a handle or validates and stores source settings |
 | `AudioSystem.API` | Exposes `Play(entityId)` and `Stop(voiceId)` to game code |
 | `AudioSystem.Initialize()` / `FixedUpdate()` / `Shutdown()` | Checks action names, starts configured playback, and stops scene-owned voices |
-| `CreateBrowserAudioRuntime()` | Creates the browser audio context and mixer, and unlocks and closes the context |
+| `CreateBrowserAudioRuntime()` / `SetPaused(paused)` | Creates, unlocks, pauses, resumes, and closes the browser audio context |
 
 ## Ownership
 
@@ -306,7 +306,7 @@ audio.Play(entityId);
 - A `playOnStart` loop starts again when the entity becomes active. Other `playOnStart` sounds start once per component instance
 - If stopping a voice fails, the mixer logs `Audio source failed to stop.` and still cleans up the voice. During disposal, it logs `Audio source failed to stop during disposal.`
 - The audio system runs after sprite animation in the fixed-update phase
-- Editor Pause stops simulation updates. It does not pause voices that are already playing
+- Editor Pause and Restart suspend the audio context. Resume, Stop, and a finished Restart resume it
 
 ## Errors
 
@@ -351,8 +351,13 @@ Scene-data errors can be wrapped. `SceneBuilder` wraps component factory errors 
 | Source fails to stop | `Audio source failed to stop.` | ERROR log and voice cleanup |
 | Source fails to stop during disposal | `Audio source failed to stop during disposal.` | ERROR log and voice cleanup |
 | Resume fails | `Could not resume the Web Audio context after a user gesture.` | WARN log |
+| Invalid paused state | `Browser audio runtime paused state must be a boolean.` | `SetPaused()` TypeError |
+| Pause suspension fails | `Could not suspend the Web Audio context.` | WARN log |
+| Resume after pause fails | `Could not resume the Web Audio context after pause.` | WARN log |
 | Context close fails | `Could not close the Web Audio context.` | WARN log |
 | Web Audio unavailable | `Web Audio is not available. AstralEngine needs AudioContext for audio playback.` | Runtime error |
+| Invalid browser audio clock | `Browser audio runtime now must be a function.` | Runtime TypeError |
+| Runtime audio module lacks pause support | `Runtime modules audio runtime must provide Dispose() and SetPaused().` | Runtime module TypeError |
 | Entity has no audio source | `Entity "<entityId>" has no AudioSource component.` | Audio API error |
 | Invalid audio system mixer | `AudioSystem requires an audio mixer.` | Constructor TypeError |
 | Invalid audio system input | `AudioSystem requires an input manager.` | Constructor TypeError |
@@ -364,7 +369,7 @@ The error in the log details is the loader cause. `Failed to load asset ...` is 
 
 - There are no buses or master-volume control
 - There is no spatial audio
-- Editor Pause does not pause audio
+- Pause suspends the whole audio context, so any future editor audio preview would also be paused
 - The editor has no audio preview
 - Each clip is decoded in full. The system does not stream audio
 - Decoded sample memory is approximately seconds × sample rate × channels × 4 bytes

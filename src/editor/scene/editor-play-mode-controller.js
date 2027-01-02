@@ -4,6 +4,13 @@ import { AstralLogger } from "../../diagnostics/logger.js";
 
 export { PlayModeState };
 
+export function IsPlayModeAudioPaused(state) {
+    return (
+        state === PlayModeState.Paused ||
+        state === PlayModeState.Starting
+    );
+}
+
 function IsSceneWorkspaceValid(sceneWorkspace) {
     return (
         !!sceneWorkspace &&

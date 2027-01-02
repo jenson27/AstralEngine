@@ -24,6 +24,7 @@ import { EditorSceneWorkspace } from "./scene/editor-scene-workspace.js";
 import { EditorSceneChangePolicy } from "./scene/editor-scene-change-policy.js";
 import {
     EditorPlayModeController,
+    IsPlayModeAudioPaused,
     PlayModeState,
 } from "./scene/editor-play-mode-controller.js";
 import { EditorSceneCameras } from "./viewport/editor-scene-cameras.js";
@@ -225,6 +226,13 @@ async function MountRunningApplication(runningApplication) {
         onExitPlayMode: () =>
             runningApplication.NotifyManifestReloadMayProceed(),
         logger: AstralLogger,
+    });
+    editorPlayModeController.Subscribe((_playMode, change) => {
+        if (change.type === "state") {
+            runningApplication.SetAudioPaused(
+                IsPlayModeAudioPaused(change.state),
+            );
+        }
     });
     editorSceneCameras = new EditorSceneCameras({
         playMode: editorPlayModeController,

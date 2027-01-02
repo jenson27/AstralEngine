@@ -26,6 +26,8 @@ export function CreateBrowserAudioRuntime({
     });
     let disposed = false;
     let disposePromise = null;
+    let paused = false;
+    let suspendedByPause = false;
 
     function RemoveUnlockListeners() {
         gestureTarget?.removeEventListener?.("pointerdown", Unlock);
@@ -33,7 +35,7 @@ export function CreateBrowserAudioRuntime({
     }
 
     function Unlock() {
-        if (disposed) {
+        if (disposed || paused) {
             return;
         }
         if (context.state === "running") {
@@ -76,6 +78,55 @@ export function CreateBrowserAudioRuntime({
         Context: context,
         Mixer: mixer,
         DecodeAudio: (arrayBuffer) => context.decodeAudioData(arrayBuffer),
+        SetPaused(nextPaused) {
+            if (typeof nextPaused !== "boolean") {
+                throw new TypeError(
+                    "Browser audio runtime paused state must be a boolean.",
+                );
+            }
+            if (disposed || paused === nextPaused) {
+                return;
+            }
+
+            paused = nextPaused;
+            if (paused) {
+                resumeWindowEndsAt = 0;
+                if (context.state === "running") {
+                    suspendedByPause = true;
+                    try {
+                        Promise.resolve(context.suspend()).catch((error) => {
+                            AstralLogger.Warn(
+                                "Could not suspend the Web Audio context.",
+                                error,
+                            );
+                        });
+                    } catch (error) {
+                        AstralLogger.Warn(
+                            "Could not suspend the Web Audio context.",
+                            error,
+                        );
+                    }
+                }
+                return;
+            }
+
+            if (suspendedByPause) {
+                suspendedByPause = false;
+                try {
+                    Promise.resolve(context.resume()).catch((error) => {
+                        AstralLogger.Warn(
+                            "Could not resume the Web Audio context after pause.",
+                            error,
+                        );
+                    });
+                } catch (error) {
+                    AstralLogger.Warn(
+                        "Could not resume the Web Audio context after pause.",
+                        error,
+                    );
+                }
+            }
+        },
         Dispose() {
             if (!disposePromise) {
                 disposed = true;

@@ -146,6 +146,7 @@ function CreateRuntimeFixture({
 test("disposes an optional audio runtime after the scene", async () => {
     const fixture = CreateRuntimeFixture({
         audioRuntime: {
+            SetPaused() {},
             Dispose() {
                 fixture.calls.push("audio.dispose");
             },
@@ -261,6 +262,47 @@ test("editor transform gizmo capability forwards its source to the renderer", as
         [["renderer.transform-gizmo-source", source]],
     );
     await fixture.runtime.Dispose();
+});
+
+test("forwards editor audio pause and accepts no audio runtime", async () => {
+    const pausedStates = [];
+    const audioFixture = CreateRuntimeFixture({
+        audioRuntime: {
+            SetPaused(paused) {
+                pausedStates.push(paused);
+            },
+            Dispose() {},
+        },
+    });
+    await audioFixture.runtime.Start();
+
+    audioFixture.runtime.GetEditorCapabilities().SetAudioPaused(true);
+
+    assert.deepEqual(pausedStates, [true]);
+    await audioFixture.runtime.Dispose();
+
+    const fixtureWithoutAudio = CreateRuntimeFixture();
+    await fixtureWithoutAudio.runtime.Start();
+    assert.doesNotThrow(() =>
+        fixtureWithoutAudio.runtime
+            .GetEditorCapabilities()
+            .SetAudioPaused(true),
+    );
+    await fixtureWithoutAudio.runtime.Dispose();
+});
+
+test("rejects an audio runtime without SetPaused", async () => {
+    const fixture = CreateRuntimeFixture({
+        audioRuntime: {
+            Dispose() {},
+        },
+    });
+
+    await assert.rejects(fixture.runtime.Start(), {
+        name: "TypeError",
+        message:
+            "Runtime modules audio runtime must provide Dispose() and SetPaused().",
+    });
 });
 
 test("cleans initialized modules after renderer startup fails", async () => {

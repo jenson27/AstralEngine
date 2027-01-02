@@ -42,6 +42,7 @@ stateDiagram-v2
 | `TransformSnapshotSystem` | Run | Run | Run | Run |
 | `CameraControlSystem` | Gated | Gated | Run on the play copy | Gated |
 | Viewport camera | Editor camera | Active scene camera | Play-copy camera | Play-copy camera |
+| Audio | No play-copy audio | Suspended | Plays | Suspended |
 | PrepareRender systems | Run | Run | Run | Run |
 | `Scene.FixedUpdate()` and deferred scene work | Run | Run | Run | Run |
 
