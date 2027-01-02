@@ -1,7 +1,7 @@
 import { SceneBuilder } from "./scene-builder.js";
 import { SceneDocumentValidator } from "./scene-document-validator.js";
 import { AstralLogger } from "../../diagnostics/logger.js";
-import { JsonFormat } from "../../serialization/json-format.js";
+import { JsonFormat } from "../serialization/json-format.js";
 
 export class SceneLoader {
     constructor(

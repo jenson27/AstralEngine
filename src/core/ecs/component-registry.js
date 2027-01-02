@@ -1,5 +1,5 @@
-import { SerializationContext } from "../../serialization/serialization-context.js";
-import { TypeSerializerRegistry } from "../../serialization/type-serializer-registry.js";
+import { SerializationContext } from "../serialization/serialization-context.js";
+import { TypeSerializerRegistry } from "../serialization/type-serializer-registry.js";
 import {
     CreateComponentTypeMetadata,
     ValidateComponentTypeRequirements,
