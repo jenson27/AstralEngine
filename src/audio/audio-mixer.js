@@ -41,19 +41,7 @@ export class AudioMixer {
         if (this._disposed) {
             throw new Error("AudioMixer has been disposed.");
         }
-        const buffer = clip?.buffer;
-        if (buffer === undefined || buffer === null) {
-            throw new TypeError("AudioMixer Play requires a clip with a buffer.");
-        }
-        if (typeof loop !== "boolean") {
-            throw new TypeError("AudioMixer loop must be a boolean.");
-        }
-        if (!Number.isFinite(volume) || volume < 0 || volume > 1) {
-            throw new RangeError("AudioMixer volume must be finite and between 0 and 1.");
-        }
-        if (typeof startWhenSuspended !== "boolean") {
-            throw new TypeError("AudioMixer startWhenSuspended must be a boolean.");
-        }
+        const buffer = this._ValidatePlayRequest(clip, loop, volume, startWhenSuspended);
         if (!loop && !startWhenSuspended &&
             this._audioContext.state !== "running" && !this._isResumePending()) {
             this._logger.Debug("Audio context is not running. The one-shot sound was skipped.");
@@ -88,6 +76,23 @@ export class AudioMixer {
             throw error;
         }
         return voiceId;
+    }
+
+    _ValidatePlayRequest(clip, loop, volume, startWhenSuspended) {
+        const buffer = clip?.buffer;
+        if (buffer === undefined || buffer === null) {
+            throw new TypeError("AudioMixer Play requires a clip with a buffer.");
+        }
+        if (typeof loop !== "boolean") {
+            throw new TypeError("AudioMixer loop must be a boolean.");
+        }
+        if (!Number.isFinite(volume) || volume < 0 || volume > 1) {
+            throw new RangeError("AudioMixer volume must be finite and between 0 and 1.");
+        }
+        if (typeof startWhenSuspended !== "boolean") {
+            throw new TypeError("AudioMixer startWhenSuspended must be a boolean.");
+        }
+        return buffer;
     }
 
     Stop(voiceId) {

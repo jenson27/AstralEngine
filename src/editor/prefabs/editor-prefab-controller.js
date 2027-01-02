@@ -11,29 +11,16 @@ function IsObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function ValidateOptions(options) {
-    if (!IsObject(options)) {
-        throw new TypeError("Editor prefab controller requires an options object.");
-    }
-
-    const {
-        sceneManager,
-        selection,
-        documentAdapter,
-        fileStore,
-        authoring,
-        sceneChangePolicy,
-        showStatus,
-        eventTarget,
-        logger,
-    } = options;
-
+function ValidateSceneReferences(sceneManager, selection) {
     if (!IsObject(sceneManager)) {
         throw new TypeError("Editor prefab controller requires a scene manager.");
     }
     if (!IsObject(selection)) {
         throw new TypeError("Editor prefab controller requires a selection.");
     }
+}
+
+function ValidatePrefabServices(documentAdapter, fileStore, authoring) {
     if (
         !documentAdapter ||
         typeof documentAdapter.SerializePrefab !== "function"
@@ -50,6 +37,14 @@ function ValidateOptions(options) {
     if (!IsObject(authoring) || typeof authoring.PlacePrefab !== "function") {
         throw new TypeError("Editor prefab controller requires prefab authoring.");
     }
+}
+
+function ValidateControllerServices(
+    sceneChangePolicy,
+    showStatus,
+    eventTarget,
+    logger,
+) {
     if (
         !sceneChangePolicy ||
         typeof sceneChangePolicy.GetPlayModeBlockMessage !== "function" ||
@@ -70,6 +65,33 @@ function ValidateOptions(options) {
     if (!logger || typeof logger.Error !== "function") {
         throw new TypeError("Editor prefab controller requires a logger.");
     }
+}
+
+function ValidateOptions(options) {
+    if (!IsObject(options)) {
+        throw new TypeError("Editor prefab controller requires an options object.");
+    }
+
+    const {
+        sceneManager,
+        selection,
+        documentAdapter,
+        fileStore,
+        authoring,
+        sceneChangePolicy,
+        showStatus,
+        eventTarget,
+        logger,
+    } = options;
+
+    ValidateSceneReferences(sceneManager, selection);
+    ValidatePrefabServices(documentAdapter, fileStore, authoring);
+    ValidateControllerServices(
+        sceneChangePolicy,
+        showStatus,
+        eventTarget,
+        logger,
+    );
 }
 
 export class EditorPrefabController {

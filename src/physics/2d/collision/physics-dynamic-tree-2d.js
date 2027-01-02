@@ -656,12 +656,11 @@ function ValidateLeafSubtree(tree, node, nodeIndex, visitedProxies) {
     return 0;
 }
 
-function ValidateSubtree(
+function ValidateSubtreeNode(
     tree,
     nodeIndex,
     parentIndex,
     visitedNodes,
-    visitedProxies,
 ) {
     if (
         !Number.isInteger(nodeIndex) ||
@@ -677,6 +676,56 @@ function ValidateSubtree(
         throw new TypeError("Dynamic tree parent or height is invalid.");
     }
     visitedNodes.add(nodeIndex);
+    return node;
+}
+
+function ValidateInternalSubtreeNode(node) {
+    if (
+        node.left === NullIndex ||
+        node.right === NullIndex ||
+        node.proxyId !== NullIndex
+    ) {
+        throw new TypeError("Dynamic tree internal node is invalid.");
+    }
+}
+
+function ValidateInternalSubtreeBounds(
+    node,
+    left,
+    right,
+    leftHeight,
+    rightHeight,
+) {
+    if (
+        !AabbContains2D(node.aabb, left.aabb) ||
+        !AabbContains2D(node.aabb, right.aabb) ||
+        node.height !== 1 + Math.max(leftHeight, rightHeight)
+    ) {
+        throw new TypeError("Dynamic tree bounds or height are invalid.");
+    }
+    if (
+        node.aabb.lowerBound.x !== Math.min(left.aabb.lowerBound.x, right.aabb.lowerBound.x) ||
+        node.aabb.lowerBound.y !== Math.min(left.aabb.lowerBound.y, right.aabb.lowerBound.y) ||
+        node.aabb.upperBound.x !== Math.max(left.aabb.upperBound.x, right.aabb.upperBound.x) ||
+        node.aabb.upperBound.y !== Math.max(left.aabb.upperBound.y, right.aabb.upperBound.y)
+    ) {
+        throw new TypeError("Dynamic tree bounds do not match the child bounds.");
+    }
+}
+
+function ValidateSubtree(
+    tree,
+    nodeIndex,
+    parentIndex,
+    visitedNodes,
+    visitedProxies,
+) {
+    const node = ValidateSubtreeNode(
+        tree,
+        nodeIndex,
+        parentIndex,
+        visitedNodes,
+    );
 
     if (IsLeaf(node)) {
         return ValidateLeafSubtree(
@@ -687,14 +736,7 @@ function ValidateSubtree(
         );
     }
 
-    if (
-        node.left === NullIndex ||
-        node.right === NullIndex ||
-        node.proxyId !== NullIndex
-    ) {
-        throw new TypeError("Dynamic tree internal node is invalid.");
-    }
-
+    ValidateInternalSubtreeNode(node);
     const leftHeight = ValidateSubtree(
         tree,
         node.left,
@@ -711,21 +753,13 @@ function ValidateSubtree(
     );
     const left = tree.nodes[node.left];
     const right = tree.nodes[node.right];
-    if (
-        !AabbContains2D(node.aabb, left.aabb) ||
-        !AabbContains2D(node.aabb, right.aabb) ||
-        node.height !== 1 + Math.max(leftHeight, rightHeight)
-    ) {
-        throw new TypeError("Dynamic tree bounds or height are invalid.");
-    }
-    if (
-        node.aabb.lowerBound.x !== Math.min(left.aabb.lowerBound.x, right.aabb.lowerBound.x) ||
-        node.aabb.lowerBound.y !== Math.min(left.aabb.lowerBound.y, right.aabb.lowerBound.y) ||
-        node.aabb.upperBound.x !== Math.max(left.aabb.upperBound.x, right.aabb.upperBound.x) ||
-        node.aabb.upperBound.y !== Math.max(left.aabb.upperBound.y, right.aabb.upperBound.y)
-    ) {
-        throw new TypeError("Dynamic tree bounds do not match the child bounds.");
-    }
+    ValidateInternalSubtreeBounds(
+        node,
+        left,
+        right,
+        leftHeight,
+        rightHeight,
+    );
     return node.height;
 }
 

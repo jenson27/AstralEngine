@@ -103,6 +103,49 @@ function PrepareContactConstraintPoints2D(constraint, manifold, warmStartScale) 
     }
 }
 
+function PrepareContactConstraint2D(
+    contact,
+    stamps,
+    stepNumber,
+    pool,
+    constraintCount,
+    warmStartScale,
+    contactSoftness,
+    staticSoftness,
+    preparation,
+) {
+    if (!contact.touching || contact.isTrigger || contact.manifold.pointCount === 0) {
+        return false;
+    }
+
+    const bodyA = GetAwakeBody(contact.bodyA, stamps, stepNumber);
+    const bodyB = GetAwakeBody(contact.bodyB, stamps, stepNumber);
+    if (bodyA?.bodyType !== "dynamic" && bodyB?.bodyType !== "dynamic") {
+        return false;
+    }
+
+    const manifold = contact.manifold;
+    const constraint = pool[constraintCount];
+    constraint.bodyA = bodyA;
+    constraint.bodyB = bodyB;
+    constraint.normal.x = manifold.normal.x;
+    constraint.normal.y = manifold.normal.y;
+    constraint.friction = contact.friction;
+    constraint.restitution = contact.restitution;
+    if (constraint.restitution > 0) {
+        preparation.anyRestitution = true;
+    }
+    constraint.softness = bodyA === null || bodyB === null ? staticSoftness : contactSoftness;
+    constraint.pointCount = manifold.pointCount;
+    constraint.inverseMassA = bodyA === null ? 0 : bodyA.inverseMass;
+    constraint.inverseInertiaA = bodyA === null ? 0 : bodyA.inverseInertia;
+    constraint.inverseMassB = bodyB === null ? 0 : bodyB.inverseMass;
+    constraint.inverseInertiaB = bodyB === null ? 0 : bodyB.inverseInertia;
+
+    PrepareContactConstraintPoints2D(constraint, manifold, warmStartScale);
+    return true;
+}
+
 export function PrepareContactConstraints2D(
     contacts,
     stamps,
@@ -119,38 +162,20 @@ export function PrepareContactConstraints2D(
     preparation.anyRestitution = false;
 
     for (let contactIndex = 0; contactIndex < contacts.length; contactIndex += 1) {
-        const contact = contacts[contactIndex];
-        if (!contact.touching || contact.isTrigger || contact.manifold.pointCount === 0) {
-            continue;
+        const prepared = PrepareContactConstraint2D(
+            contacts[contactIndex],
+            stamps,
+            stepNumber,
+            pool,
+            constraintCount,
+            warmStartScale,
+            contactSoftness,
+            staticSoftness,
+            preparation,
+        );
+        if (prepared) {
+            constraintCount += 1;
         }
-
-        const bodyA = GetAwakeBody(contact.bodyA, stamps, stepNumber);
-        const bodyB = GetAwakeBody(contact.bodyB, stamps, stepNumber);
-        if (bodyA?.bodyType !== "dynamic" && bodyB?.bodyType !== "dynamic") {
-            continue;
-        }
-
-        const manifold = contact.manifold;
-        const constraint = pool[constraintCount];
-        constraint.bodyA = bodyA;
-        constraint.bodyB = bodyB;
-        constraint.normal.x = manifold.normal.x;
-        constraint.normal.y = manifold.normal.y;
-        constraint.friction = contact.friction;
-        constraint.restitution = contact.restitution;
-        if (constraint.restitution > 0) {
-            preparation.anyRestitution = true;
-        }
-        constraint.softness = bodyA === null || bodyB === null ? staticSoftness : contactSoftness;
-        constraint.pointCount = manifold.pointCount;
-        constraint.inverseMassA = bodyA === null ? 0 : bodyA.inverseMass;
-        constraint.inverseInertiaA = bodyA === null ? 0 : bodyA.inverseInertia;
-        constraint.inverseMassB = bodyB === null ? 0 : bodyB.inverseMass;
-        constraint.inverseInertiaB = bodyB === null ? 0 : bodyB.inverseInertia;
-
-        PrepareContactConstraintPoints2D(constraint, manifold, warmStartScale);
-
-        constraintCount += 1;
     }
 
     return constraintCount;

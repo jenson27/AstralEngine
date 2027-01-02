@@ -102,9 +102,7 @@ function CreateBodyColliderData(body, currentBody) {
     return { colliderDefinitions, colliderShapes, colliderDataChanged };
 }
 
-export function CreateBodyDescriptor(body, currentBody = null) {
-    ValidateBodyDescriptorInput(body);
-
+function ResolveBodyMotionState(body, currentBody) {
     const ownsDynamicPose =
         currentBody?.bodyType === PhysicsBodyType.Dynamic &&
         body.bodyType === PhysicsBodyType.Dynamic;
@@ -117,10 +115,25 @@ export function CreateBodyDescriptor(body, currentBody = null) {
         throw new TypeError("Physics body rotation must be a finite number.");
     }
 
-    const linearVelocity = ownsDynamicPose
-        ? currentBody.linearVelocity
-        : body.linearVelocity ?? ZeroBodyVector2;
-    const angularVelocity = ownsDynamicPose ? currentBody.angularVelocity : body.angularVelocity;
+    return {
+        position,
+        rotation,
+        linearVelocity: ownsDynamicPose
+            ? currentBody.linearVelocity
+            : body.linearVelocity ?? ZeroBodyVector2,
+        angularVelocity: ownsDynamicPose ? currentBody.angularVelocity : body.angularVelocity,
+    };
+}
+
+export function CreateBodyDescriptor(body, currentBody = null) {
+    ValidateBodyDescriptorInput(body);
+
+    const {
+        position,
+        rotation,
+        linearVelocity,
+        angularVelocity,
+    } = ResolveBodyMotionState(body, currentBody);
     ValidatePhysicsBody2DSettings({
         bodyType: body.bodyType,
         mass: body.mass,

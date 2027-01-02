@@ -1,30 +1,42 @@
 import { PlayModeState } from "../scene/editor-play-mode-controller.js";
 
+function IsValidSnapSettings(snapSettings) {
+    if (!snapSettings || typeof snapSettings !== "object") {
+        return false;
+    }
+
+    return (
+        "IsEnabled" in snapSettings &&
+        "RotationStepDegrees" in snapSettings &&
+        "ScaleStep" in snapSettings &&
+        typeof snapSettings.SetEnabled === "function" &&
+        typeof snapSettings.SetRotationStepDegrees === "function" &&
+        typeof snapSettings.SetScaleStep === "function" &&
+        typeof snapSettings.Subscribe === "function"
+    );
+}
+
+function IsValidPlayMode(playMode) {
+    if (!playMode || typeof playMode !== "object") {
+        return false;
+    }
+
+    return (
+        "State" in playMode &&
+        typeof playMode.Subscribe === "function"
+    );
+}
+
 function ValidateDependencies({ rootElement, snapSettings, playMode }) {
     if (!rootElement || typeof rootElement.querySelector !== "function") {
         throw new TypeError("Editor snap controls require a root element.");
     }
-    if (
-        !snapSettings ||
-        typeof snapSettings !== "object" ||
-        !("IsEnabled" in snapSettings) ||
-        !("RotationStepDegrees" in snapSettings) ||
-        !("ScaleStep" in snapSettings) ||
-        typeof snapSettings.SetEnabled !== "function" ||
-        typeof snapSettings.SetRotationStepDegrees !== "function" ||
-        typeof snapSettings.SetScaleStep !== "function" ||
-        typeof snapSettings.Subscribe !== "function"
-    ) {
+    if (!IsValidSnapSettings(snapSettings)) {
         throw new TypeError(
             "Editor snap controls require valid snap settings.",
         );
     }
-    if (
-        !playMode ||
-        typeof playMode !== "object" ||
-        !("State" in playMode) ||
-        typeof playMode.Subscribe !== "function"
-    ) {
+    if (!IsValidPlayMode(playMode)) {
         throw new TypeError("Editor snap controls require valid play mode.");
     }
 }

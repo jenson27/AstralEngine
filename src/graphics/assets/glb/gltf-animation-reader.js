@@ -6,8 +6,7 @@ import {
 } from "./gltf-accessor-reader.js";
 import { AnimationClip } from "../../animation/animation-clip.js";
 
-function ReadChannel(document, buffers, gltfNodeMap, animation, channelIndex, onWarning, targets) {
-    const channel = RequireObject(animation.channels[channelIndex], "Animation channel");
+function ReadChannelTarget(document, gltfNodeMap, channel, channelIndex, onWarning, targets) {
     const target = RequireObject(channel.target, "Animation target");
     if (target.path === "weights") {
         onWarning("Skipping GLB animation weights channel.", { channelIndex });
@@ -33,6 +32,31 @@ function ReadChannel(document, buffers, gltfNodeMap, animation, channelIndex, on
     if (targets.has(targetKey)) {
         throw new TypeError("Animation targets the same node path more than once.");
     }
+    return { target, nodeIndex, targetKey };
+}
+
+function ValidateAnimationTimes(times, interpolation) {
+    if (interpolation === "CUBICSPLINE" && times.length < 2) {
+        throw new RangeError("Cubic animation requires at least two keys.");
+    }
+    for (let index = 0; index < times.length; index += 1) {
+        if (times[index] < 0 || (index > 0 && times[index] <= times[index - 1])) {
+            throw new RangeError("Animation times must be non-negative and strictly increasing.");
+        }
+    }
+}
+
+function ValidateRotationKeys(values, times, stride, components, interpolation, targetPath) {
+    if (targetPath !== "rotation") return;
+    for (let index = 0; index < times.length; index += 1) {
+        const offset = index * stride + (interpolation === "CUBICSPLINE" ? components : 0);
+        if (Math.hypot(values[offset], values[offset + 1], values[offset + 2], values[offset + 3]) === 0) {
+            throw new RangeError("Animation rotation keys cannot be zero.");
+        }
+    }
+}
+
+function ReadChannelData(document, buffers, animation, channel, targetPath) {
     const samplers = animation.samplers ?? [];
     if (!Array.isArray(samplers)) {
         throw new TypeError("Animation samplers must be an array.");
@@ -46,30 +70,53 @@ function ReadChannel(document, buffers, gltfNodeMap, animation, channelIndex, on
         throw new TypeError("Animation interpolation is unsupported.");
     }
     const times = ReadAnimationTimes(document, buffers, sampler.input);
-    const values = ReadAnimationValues(document, buffers, sampler.output, target.path);
-    if (interpolation === "CUBICSPLINE" && times.length < 2) {
-        throw new RangeError("Cubic animation requires at least two keys.");
-    }
-    for (let index = 0; index < times.length; index += 1) {
-        if (times[index] < 0 || (index > 0 && times[index] <= times[index - 1])) {
-            throw new RangeError("Animation times must be non-negative and strictly increasing.");
-        }
-    }
-    const components = target.path === "rotation" ? 4 : 3;
+    const values = ReadAnimationValues(document, buffers, sampler.output, targetPath);
+    ValidateAnimationTimes(times, interpolation);
+    const components = targetPath === "rotation" ? 4 : 3;
     const stride = components * (interpolation === "CUBICSPLINE" ? 3 : 1);
     if (values.length !== times.length * stride) {
         throw new RangeError("Animation output count does not match the input and interpolation.");
     }
-    if (target.path === "rotation") {
-        for (let index = 0; index < times.length; index += 1) {
-            const offset = index * stride + (interpolation === "CUBICSPLINE" ? components : 0);
-            if (Math.hypot(values[offset], values[offset + 1], values[offset + 2], values[offset + 3]) === 0) {
-                throw new RangeError("Animation rotation keys cannot be zero.");
-            }
-        }
-    }
+    ValidateRotationKeys(values, times, stride, components, interpolation, targetPath);
+    return { interpolation, times, values };
+}
+
+function ReadChannel(document, buffers, gltfNodeMap, animation, channelIndex, onWarning, targets) {
+    const channel = RequireObject(animation.channels[channelIndex], "Animation channel");
+    const resolvedTarget = ReadChannelTarget(
+        document,
+        gltfNodeMap,
+        channel,
+        channelIndex,
+        onWarning,
+        targets,
+    );
+    if (resolvedTarget === null) return null;
+    const { target, nodeIndex, targetKey } = resolvedTarget;
+    const { interpolation, times, values } = ReadChannelData(
+        document,
+        buffers,
+        animation,
+        channel,
+        target.path,
+    );
     targets.add(targetKey);
     return { nodeIndex, path: target.path, interpolation, times, values };
+}
+
+function ReadAnimationChannels(document, buffers, gltfNodeMap, animation, baseName, channels, onWarning) {
+    const validChannels = [];
+    const targets = new Set();
+    for (let channelIndex = 0; channelIndex < channels.length; channelIndex += 1) {
+        try {
+            const channel = ReadChannel(document, buffers, gltfNodeMap, animation, channelIndex, onWarning, targets);
+            if (channel !== null) validChannels.push(channel);
+        } catch (error) {
+            const ErrorType = error instanceof RangeError ? RangeError : TypeError;
+            throw new ErrorType(`Animation "${baseName}" channel ${channelIndex}: ${error.message}`, { cause: error });
+        }
+    }
+    return validChannels;
 }
 
 export function ReadGlbAnimations(document, buffers, gltfNodeMap, onWarning = () => {}) {
@@ -89,17 +136,15 @@ export function ReadGlbAnimations(document, buffers, gltfNodeMap, onWarning = ()
         if (!Array.isArray(channels)) {
             throw new TypeError(`Animation "${baseName}" channels must be an array.`);
         }
-        const validChannels = [];
-        const targets = new Set();
-        for (let channelIndex = 0; channelIndex < channels.length; channelIndex += 1) {
-            try {
-                const channel = ReadChannel(document, buffers, gltfNodeMap, animation, channelIndex, onWarning, targets);
-                if (channel !== null) validChannels.push(channel);
-            } catch (error) {
-                const ErrorType = error instanceof RangeError ? RangeError : TypeError;
-                throw new ErrorType(`Animation "${baseName}" channel ${channelIndex}: ${error.message}`, { cause: error });
-            }
-        }
+        const validChannels = ReadAnimationChannels(
+            document,
+            buffers,
+            gltfNodeMap,
+            animation,
+            baseName,
+            channels,
+            onWarning,
+        );
         if (validChannels.length === 0) {
             onWarning("Skipping GLB animation with no valid channels.", { animation: baseName, animationIndex: index });
             continue;

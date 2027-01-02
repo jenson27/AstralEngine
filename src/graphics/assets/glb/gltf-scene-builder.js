@@ -295,6 +295,29 @@ function BuildTriangleList(mode, sourceIndices, vertexCount) {
     return vertexCount <= 0x10000 ? Uint16Array.from(result) : result;
 }
 
+function ValidateAndNormalizeSkinWeights(weights, vertexCount, meshIndex, primitiveIndex) {
+    if (weights === null) {
+        return;
+    }
+    for (let vertexIndex = 0; vertexIndex < vertexCount; vertexIndex += 1) {
+        const offset = vertexIndex * 4;
+        for (let componentIndex = 0; componentIndex < 4; componentIndex += 1) {
+            if (weights[offset + componentIndex] < 0) {
+                throw new RangeError(`Mesh ${meshIndex} primitive ${primitiveIndex} vertex ${vertexIndex} has a negative skin weight.`);
+            }
+        }
+        const sum = weights[offset] + weights[offset + 1] + weights[offset + 2] + weights[offset + 3];
+        if (sum === 0) {
+            throw new RangeError(`Mesh ${meshIndex} primitive ${primitiveIndex} vertex ${vertexIndex} has a zero skin weight sum.`);
+        }
+        if (sum !== 1) {
+            for (let componentIndex = 0; componentIndex < 4; componentIndex += 1) {
+                weights[offset + componentIndex] /= sum;
+            }
+        }
+    }
+}
+
 function GetOrCreatePrimitiveMesh(context, meshIndex, primitiveIndex, primitive) {
     let cachedMeshes = context.meshesByIndex.get(meshIndex);
     if (!cachedMeshes) {
@@ -334,28 +357,26 @@ function GetOrCreatePrimitiveMesh(context, meshIndex, primitiveIndex, primitive)
         const ErrorType = error instanceof RangeError ? RangeError : TypeError;
         throw new ErrorType(`Mesh ${meshIndex} primitive ${primitiveIndex}: ${error.message}`, { cause: error });
     }
-    if (weights !== null) {
-        for (let vertexIndex = 0; vertexIndex < vertexCount; vertexIndex += 1) {
-            const offset = vertexIndex * 4;
-            for (let componentIndex = 0; componentIndex < 4; componentIndex += 1) {
-                if (weights[offset + componentIndex] < 0) {
-                    throw new RangeError(`Mesh ${meshIndex} primitive ${primitiveIndex} vertex ${vertexIndex} has a negative skin weight.`);
-                }
-            }
-            const sum = weights[offset] + weights[offset + 1] + weights[offset + 2] + weights[offset + 3];
-            if (sum === 0) {
-                throw new RangeError(`Mesh ${meshIndex} primitive ${primitiveIndex} vertex ${vertexIndex} has a zero skin weight sum.`);
-            }
-            if (sum !== 1) {
-                for (let componentIndex = 0; componentIndex < 4; componentIndex += 1) {
-                    weights[offset + componentIndex] /= sum;
-                }
-            }
-        }
-    }
+    ValidateAndNormalizeSkinWeights(weights, vertexCount, meshIndex, primitiveIndex);
     const mesh = new Mesh(positions, uvs, null, indices, { normals, texCoord1, colors, joints, weights });
     cachedMeshes[primitiveIndex] = mesh;
     return mesh;
+}
+
+function ValidatePrimitiveSkin(context, definitionIndex, primitiveIndex, nodeIndex, skinIndex, mesh) {
+    if (skinIndex === null) {
+        return;
+    }
+    const skin = context.skins[skinIndex];
+    if (!Array.isArray(skin?.joints) || skin.joints.length === 0) {
+        throw new TypeError(`Node ${nodeIndex} skin ${skinIndex} must define a non-empty joints array.`);
+    }
+    const joints = mesh.GetJoints();
+    for (let jointValueIndex = 0; jointValueIndex < joints.length; jointValueIndex += 1) {
+        if (joints[jointValueIndex] >= skin.joints.length) {
+            throw new RangeError(`Mesh ${definitionIndex} primitive ${primitiveIndex} node ${nodeIndex} has a joint index outside skin ${skinIndex}.`);
+        }
+    }
 }
 
 async function AppendMeshPrimitives(context, nodeIndex, meshIndex, skinIndex, worldTransform, poseNodeIndex) {
@@ -380,18 +401,7 @@ async function AppendMeshPrimitives(context, nodeIndex, meshIndex, skinIndex, wo
             throw new TypeError(`Mesh ${definitionIndex} primitive ${primitiveIndex} and node ${nodeIndex} must both define skin data or neither must define it.`);
         }
         const mesh = GetOrCreatePrimitiveMesh(context, definitionIndex, primitiveIndex, primitive);
-        if (skinIndex !== null) {
-            const skin = context.skins[skinIndex];
-            if (!Array.isArray(skin?.joints) || skin.joints.length === 0) {
-                throw new TypeError(`Node ${nodeIndex} skin ${skinIndex} must define a non-empty joints array.`);
-            }
-            const joints = mesh.GetJoints();
-            for (let jointValueIndex = 0; jointValueIndex < joints.length; jointValueIndex += 1) {
-                if (joints[jointValueIndex] >= skin.joints.length) {
-                    throw new RangeError(`Mesh ${definitionIndex} primitive ${primitiveIndex} node ${nodeIndex} has a joint index outside skin ${skinIndex}.`);
-                }
-            }
-        }
+        ValidatePrimitiveSkin(context, definitionIndex, primitiveIndex, nodeIndex, skinIndex, mesh);
         const material = await context.resolveMaterial(primitive.material);
         if (material.BaseColorTexture !== null &&
             attributes[`TEXCOORD_${material.BaseColorTexCoord}`] === undefined) {

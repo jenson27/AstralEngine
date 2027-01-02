@@ -17,6 +17,17 @@ function ValidateOptionalBooleanSetting(settings, settingName, message) {
     }
 }
 
+function ValidateLinearVelocity(velocity) {
+    if (Array.isArray(velocity)
+        ? velocity.length !== 2 ||
+            !Number.isFinite(velocity[0]) || !Number.isFinite(velocity[1])
+        : !velocity || typeof velocity !== "object" ||
+            !Number.isFinite(velocity.x) || !Number.isFinite(velocity.y)
+    ) {
+        throw new TypeError("Physics body linear velocity must contain two finite numbers.");
+    }
+}
+
 export function ValidatePhysicsBody2DSettings(settings) {
     if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
         throw new TypeError("Physics body settings must be an object.");
@@ -28,15 +39,7 @@ export function ValidatePhysicsBody2DSettings(settings) {
         throw new RangeError("Physics body mass must be greater than zero.");
     }
 
-    const velocity = settings.linearVelocity;
-    if (Array.isArray(velocity)
-        ? velocity.length !== 2 ||
-            !Number.isFinite(velocity[0]) || !Number.isFinite(velocity[1])
-        : !velocity || typeof velocity !== "object" ||
-            !Number.isFinite(velocity.x) || !Number.isFinite(velocity.y)
-    ) {
-        throw new TypeError("Physics body linear velocity must contain two finite numbers.");
-    }
+    ValidateLinearVelocity(settings.linearVelocity);
     if (!Number.isFinite(settings.angularVelocity ?? 0)) {
         throw new RangeError("Physics body angular velocity must be a finite number.");
     }

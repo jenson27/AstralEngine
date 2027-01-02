@@ -105,17 +105,7 @@ export class ModelAnimator {
     }
 
     Play(model, clipName, { loop = true, speed = 1, fadeSeconds = 0, restart = false } = {}) {
-        if (typeof loop !== "boolean") {
-            throw new TypeError("ModelAnimator loop must be a boolean.");
-        }
-        if (typeof speed !== "number") {
-            throw new TypeError("ModelAnimator speed must be a number.");
-        }
-        if (!Number.isFinite(speed) || speed < 0) {
-            throw new RangeError(
-                "ModelAnimator speed must be finite and non-negative.",
-            );
-        }
+        this._ValidatePlayOptions(loop, speed);
 
         this._HandleModelChange(model);
         const sourceLoop = this._loop;
@@ -158,6 +148,20 @@ export class ModelAnimator {
         this._SetTarget(clip, clipName);
     }
 
+    _ValidatePlayOptions(loop, speed) {
+        if (typeof loop !== "boolean") {
+            throw new TypeError("ModelAnimator loop must be a boolean.");
+        }
+        if (typeof speed !== "number") {
+            throw new TypeError("ModelAnimator speed must be a number.");
+        }
+        if (!Number.isFinite(speed) || speed < 0) {
+            throw new RangeError(
+                "ModelAnimator speed must be finite and non-negative.",
+            );
+        }
+    }
+
     Stop(model, { fadeSeconds = 0 } = {}) {
         this._HandleModelChange(model);
         this._hasStarted = true;
@@ -192,24 +196,33 @@ export class ModelAnimator {
 
         this._HandleModelChange(model);
         if (!this._hasStarted) {
-            this._hasStarted = true;
-            this._clipName = this.InitialClip;
-            this._loop = this.Loop;
-            this._speed = this.Speed;
-            if (this.InitialClip !== null) {
-                this._clip = model.GetClip(this.InitialClip);
-                if (this._clip === null) {
-                    this._WarnUnknownClip(this.InitialClip, model);
-                } else {
-                    this._duration = this._clip.Duration;
-                    this._isPlaying = true;
-                    if (!this._loop && this._duration === 0) {
-                        this._isPlaying = false;
-                    }
+            this._StartInitialPlayback(model);
+        }
+
+        this._AdvancePlayback(deltaTime);
+        this._AdvanceFade(deltaTime);
+    }
+
+    _StartInitialPlayback(model) {
+        this._hasStarted = true;
+        this._clipName = this.InitialClip;
+        this._loop = this.Loop;
+        this._speed = this.Speed;
+        if (this.InitialClip !== null) {
+            this._clip = model.GetClip(this.InitialClip);
+            if (this._clip === null) {
+                this._WarnUnknownClip(this.InitialClip, model);
+            } else {
+                this._duration = this._clip.Duration;
+                this._isPlaying = true;
+                if (!this._loop && this._duration === 0) {
+                    this._isPlaying = false;
                 }
             }
         }
+    }
 
+    _AdvancePlayback(deltaTime) {
         if (this._isPlaying && this._duration > 0) {
             this._time += deltaTime * this._speed;
             if (!this._loop && this._time >= this._duration) {
@@ -217,7 +230,9 @@ export class ModelAnimator {
                 this._isPlaying = false;
             }
         }
+    }
 
+    _AdvanceFade(deltaTime) {
         if (this._isFading) {
             if (
                 this._fadeSourceClip !== null &&
