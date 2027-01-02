@@ -1,7 +1,7 @@
 import { Transform } from "../../components/transform.js";
 import { Quaternion } from "../../math/quaternion.js";
 import { Vector3 } from "../../math/vector3.js";
-import { PlayModeState } from "../scene/editor-play-mode-controller.js";
+import { PlayModeState } from "../shared/play-mode-state.js";
 import { ReadEntityWorldPoseInto } from "../scene/entity-world-position.js";
 
 const MIN_VIEW_DEPTH = 0.1;

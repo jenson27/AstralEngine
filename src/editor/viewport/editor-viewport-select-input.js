@@ -1,5 +1,5 @@
 import { AstralLogger } from "../../diagnostics/logger.js";
-import { PlayModeState } from "../scene/editor-play-mode-controller.js";
+import { PlayModeState } from "../shared/play-mode-state.js";
 import { GetCanvasWindow, SetEventListeners } from "./viewport-input.js";
 
 const CLICK_TOLERANCE_PIXELS = 4;

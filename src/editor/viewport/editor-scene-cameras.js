@@ -1,5 +1,5 @@
 import { Transform } from "../../components/transform.js";
-import { PlayModeState } from "../scene/editor-play-mode-controller.js";
+import { PlayModeState } from "../shared/play-mode-state.js";
 import { EditorCamera } from "./editor-camera.js";
 
 export class EditorSceneCameras {

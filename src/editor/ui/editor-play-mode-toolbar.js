@@ -1,4 +1,4 @@
-import { PlayModeState } from "../scene/editor-play-mode-controller.js";
+import { PlayModeState } from "../shared/play-mode-state.js";
 
 export class EditorPlayModeToolbar {
     constructor({

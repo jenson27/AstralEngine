@@ -12,7 +12,7 @@ import {
 import { Matrix4 } from "../../math/matrix4.js";
 import { Ray3 } from "../../math/ray3.js";
 import { Vector3 } from "../../math/vector3.js";
-import { PlayModeState } from "../scene/editor-play-mode-controller.js";
+import { PlayModeState } from "../shared/play-mode-state.js";
 
 function ValidateDependencies({ canvas, cameras, sceneManager, playMode }) {
     if (

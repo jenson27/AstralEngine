@@ -1,6 +1,6 @@
-import { PlayModeState } from "../scene/editor-play-mode-controller.js";
+import { PlayModeState } from "../shared/play-mode-state.js";
 import { TransformTool } from "../state/editor-transform-tool-state.js";
-import { GetCanvasWindow } from "../viewport/viewport-input.js";
+import { GetCanvasWindow } from "../shared/canvas-window.js";
 
 // One row per tool: its toolbar button and its keyboard shortcut.
 const TOOL_CONTROLS = Object.freeze([

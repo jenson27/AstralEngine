@@ -1,12 +1,8 @@
 import { GetErrorMessage } from "../shared/error-message.js";
+import { PlayModeState } from "../shared/play-mode-state.js";
 import { AstralLogger } from "../../diagnostics/logger.js";
 
-export const PlayModeState = Object.freeze({
-    Edit: "edit",
-    Starting: "starting",
-    Playing: "playing",
-    Paused: "paused",
-});
+export { PlayModeState };
 
 function IsSceneWorkspaceValid(sceneWorkspace) {
     return (

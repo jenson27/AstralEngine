@@ -3,7 +3,7 @@ import { ComputeEntityRenderBounds } from "./entity-render-bounds.js";
 import { Transform } from "../../components/transform.js";
 import { Vector3 } from "../../math/vector3.js";
 import { EditorCameraFlyLoop } from "./editor-camera-fly-loop.js";
-import { PlayModeState } from "../scene/editor-play-mode-controller.js";
+import { PlayModeState } from "../shared/play-mode-state.js";
 import { GetCanvasWindow, SetEventListeners } from "./viewport-input.js";
 
 const WHEEL_OPTIONS = { passive: false };

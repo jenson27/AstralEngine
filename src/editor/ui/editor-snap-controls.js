@@ -1,4 +1,4 @@
-import { PlayModeState } from "../scene/editor-play-mode-controller.js";
+import { PlayModeState } from "../shared/play-mode-state.js";
 
 function IsValidSnapSettings(snapSettings) {
     if (!snapSettings || typeof snapSettings !== "object") {
